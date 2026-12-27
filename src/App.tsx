@@ -1,0 +1,858 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Bell,
+  BookOpen,
+  Compass,
+  Home,
+  Library,
+  Search,
+  Settings,
+  User,
+} from 'lucide-react';
+import { AzkarView } from './components/AzkarView';
+import { OfflineBanner, PWAInstallButton, ResilientImage } from './components/CommonUI';
+import { ContentHubView, EncyclopediaView, StoriesView } from './components/ContentViews';
+import { HadithView } from './components/HadithView';
+import { HomeView } from './components/HomeView';
+import { InteractiveGuide } from './components/InteractiveGuide';
+import { KhatmaView } from './components/KhatmaView';
+import { MemorizeView, TajweedView } from './components/LearningViews';
+import { OnboardingFlow } from './components/OnboardingFlow';
+import { AdhanOverlay, DhikrReminderBanner } from './components/Overlays';
+import { QuranListenFlow } from './components/QuranListenFlow';
+import { QuranMushafView } from './components/QuranMushafView';
+import { RadioView } from './components/RadioView';
+import {
+  AccountView,
+  AndroidDownloadView,
+  GlobalSearchView,
+  SettingsView,
+} from './components/SearchSettingsViews';
+import { SheikhChatView } from './components/SheikhChatView';
+import { TasbeehView } from './components/TasbeehView';
+import {
+  LearnPrayerView,
+  PrayerTimesView,
+  QiblaView,
+  SeasonalOccasionsView,
+  WorshipHubView,
+} from './components/WorshipViews';
+import { APP_ASSETS } from './data/assets';
+import { getCityById } from './data/cities';
+import {
+  ADHAN_SPEECH_TEXT,
+  ADHAN_STYLE,
+  prefetchSpeech,
+  SALAWAT_STYLE,
+} from './services/fastSpeech';
+import {
+  fetchPrayerTimes,
+  formatTimeArabic12h,
+  getActiveOrUpcomingOccasions,
+  OBLIGATORY_PRAYERS,
+  PRAYER_LABELS,
+} from './services/prayerService';
+import { storage } from './services/storage';
+import {
+  AppScreen,
+  BookmarkItem,
+  KhatmaPlan,
+  MainTab,
+  PrayerTimesData,
+  UserSettings,
+} from './types/app';
+
+const NAV_TABS: Array<{
+  id: MainTab;
+  label: string;
+  screen: AppScreen;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'home', label: 'الرئيسية', screen: 'home', icon: Home },
+  { id: 'quran', label: 'القرآن الكريم', screen: 'quran', icon: BookOpen },
+  { id: 'worship', label: 'العبادة', screen: 'worship', icon: Compass },
+  { id: 'content', label: 'المحتوى الإسلامي', screen: 'stories', icon: Library },
+  { id: 'account', label: 'حسابي', screen: 'account', icon: User },
+];
+
+function getActiveTab(screen: AppScreen): MainTab {
+  if (screen === 'home' || screen === 'search') return 'home';
+  if (screen === 'quran' || screen === 'quran-listen' || screen === 'khatma') return 'quran';
+  if (
+    screen === 'worship' ||
+    screen === 'prayers' ||
+    screen === 'qibla' ||
+    screen === 'learn-prayer' ||
+    screen === 'azkar' ||
+    screen === 'tasbeeh' ||
+    screen === 'seasonal'
+  ) {
+    return 'worship';
+  }
+  if (screen === 'account' || screen === 'settings' || screen === 'android-download') {
+    return 'account';
+  }
+  return 'content';
+}
+
+export default function App() {
+  const [settings, setSettings] = useState<UserSettings>(() => storage.getSettings());
+  const [screen, setScreen] = useState<AppScreen>('home');
+  const [listenInitialSurah, setListenInitialSurah] = useState(1);
+  const [mushafTargetPage, setMushafTargetPage] = useState<number | undefined>(undefined);
+  const [khatma, setKhatma] = useState<KhatmaPlan | null>(() => storage.getKhatma());
+  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() => storage.getBookmarks());
+  const [prayerData, setPrayerData] = useState<PrayerTimesData | null>(null);
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [showNotifNote, setShowNotifNote] = useState(false);
+  const [tajweedAlert, setTajweedAlert] = useState(false);
+  const [adhanAlert, setAdhanAlert] = useState<{
+    prayerName: string;
+    prayerTime: string;
+    cityName: string;
+    isPreview?: boolean;
+  } | null>(null);
+  const [dhikrAlert, setDhikrAlert] = useState<{
+    phrase: string;
+    repeats: number;
+  } | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+  const lastTajweedAlertDateRef = useRef<string>('');
+  const lastAdhanKeyRef = useRef<string>('');
+  const dhikrCycleIdxRef = useRef(0);
+  const transitionLockRef = useRef(false);
+  const fadeTimersRef = useRef<number[]>([]);
+
+  // Sync Tailwind v4 `.dark` class with user theme preference
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else if (settings.theme === 'light') {
+      root.classList.remove('dark');
+    } else {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      root.classList.toggle('dark', prefersDark);
+    }
+  }, [settings.theme]);
+
+  // 1-second live clock for countdown + daily Tajweed reminder check
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (!settings.tajweedReminderEnabled || !settings.tajweedReminderTime) return;
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const currentHm = `${hh}:${mm}`;
+    const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    if (currentHm === settings.tajweedReminderTime && lastTajweedAlertDateRef.current !== todayKey) {
+      lastTajweedAlertDateRef.current = todayKey;
+      setTajweedAlert(true);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('موعد درس التجويد اليومي', {
+            body: 'حان الآن وقت درس التجويد القصير في تطبيق الدين الإسلامي.',
+          });
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, [now, settings.tajweedReminderEnabled, settings.tajweedReminderTime]);
+
+  // Silently prefetch primary Salawat phrase & Adhan voice so alerts sound natural immediately
+  useEffect(() => {
+    if (!settings.onboardingDone) return;
+    const t = window.setTimeout(() => {
+      const primaryPhrase =
+        settings.dhikrReminderCustomPhrase?.trim() ||
+        settings.dhikrReminderPhrases?.[0] ||
+        'اللهم صلِّ وسلّم على سيّدنا محمد';
+      prefetchSpeech(primaryPhrase, { style: SALAWAT_STYLE });
+      prefetchSpeech(ADHAN_SPEECH_TEXT, { style: ADHAN_STYLE });
+    }, 3500);
+    return () => window.clearTimeout(t);
+  }, [settings.onboardingDone, settings.dhikrReminderCustomPhrase, settings.dhikrReminderPhrases]);
+
+  // Full-screen Adhan Alert trigger on exact obligatory prayer time (once per prayer per day)
+  useEffect(() => {
+    if (!settings.onboardingDone || !prayerData) return;
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const currentHm = `${hh}:${mm}`;
+    const todayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+
+    for (const pKey of OBLIGATORY_PRAYERS) {
+      if (settings.prayerModes[pKey] === 'silent') continue;
+      const targetHm = (prayerData.timings[pKey] || '').slice(0, 5);
+      const triggerKey = `${todayKey}-${pKey}`;
+      if (targetHm === currentHm && lastAdhanKeyRef.current !== triggerKey) {
+        lastAdhanKeyRef.current = triggerKey;
+        const prayerName = PRAYER_LABELS[pKey];
+        const prayerTime = formatTimeArabic12h(prayerData.timings[pKey]);
+        setAdhanAlert({
+          prayerName,
+          prayerTime,
+          cityName: prayerData.cityName,
+          isPreview: false,
+        });
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(`حان الآن وقت صلاة ${prayerName}`, {
+              body: `الله أكبر، الله أكبر · ${prayerTime} بتوقيت ${prayerData.cityName}`,
+            });
+          } catch {
+            // ignore
+          }
+        }
+        break;
+      }
+    }
+  }, [now, prayerData, settings.onboardingDone, settings.prayerModes]);
+
+  // Periodic Salawat & Dhikr Voice Reminder scheduler
+  const getNextDhikrPhrase = () => {
+    const list = [
+      ...(settings.dhikrReminderPhrases || []),
+      ...(settings.dhikrReminderCustomPhrase?.trim() ? [settings.dhikrReminderCustomPhrase.trim()] : []),
+    ].filter(Boolean);
+    const pool = list.length > 0 ? list : ['اللهم صلِّ وسلّم على سيّدنا محمد'];
+    const idx = dhikrCycleIdxRef.current % pool.length;
+    dhikrCycleIdxRef.current = idx + 1;
+    return pool[idx];
+  };
+
+  useEffect(() => {
+    if (!settings.onboardingDone || !settings.dhikrReminderEnabled) return;
+    const intervalMin = Math.max(1, Number(settings.dhikrReminderIntervalMin) || 15);
+    const timer = window.setInterval(() => {
+      // Do not interrupt an active mandatory Adhan overlay
+      if (adhanAlert) return;
+      const phrase = getNextDhikrPhrase();
+      const repeats = Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 3));
+      setDhikrAlert({ phrase, repeats });
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('تذكير بالصلاة على النبي ﷺ والذكر', { body: phrase });
+        } catch {
+          // ignore
+        }
+      }
+    }, intervalMin * 60_000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    settings.onboardingDone,
+    settings.dhikrReminderEnabled,
+    settings.dhikrReminderIntervalMin,
+    settings.dhikrReminderRepeats,
+    settings.dhikrReminderPhrases,
+    settings.dhikrReminderCustomPhrase,
+    adhanAlert,
+  ]);
+
+  // Clean up any pending black-fade transition timers on unmount
+  useEffect(() => {
+    return () => {
+      fadeTimersRef.current.forEach((id) => window.clearTimeout(id));
+      fadeTimersRef.current = [];
+    };
+  }, []);
+
+  // Automatically start the real interactive spotlight guide once entering Home after onboarding
+  useEffect(() => {
+    if (settings.onboardingDone && !settings.tourDone && screen === 'home' && !transitioning) {
+      const id = window.setTimeout(() => {
+        setTourOpen(true);
+      }, 360);
+      return () => window.clearTimeout(id);
+    }
+  }, [settings.onboardingDone, settings.tourDone, screen, transitioning]);
+
+  // Load prayer times (API + offline astronomical fallback)
+  useEffect(() => {
+    const city = getCityById(settings.cityId);
+    const coords = settings.useGps ? settings.gpsCoords : null;
+    fetchPrayerTimes(city, coords, settings.daylightSavingAdjust)
+      .then(setPrayerData)
+      .catch(() => {});
+  }, [settings.cityId, settings.useGps, settings.gpsCoords, settings.daylightSavingAdjust]);
+
+  // Auto-detect real Islamic occasions ONLY within 10 days before start through end
+  const occasions = useMemo(() => {
+    if (!prayerData) return [];
+    return getActiveOrUpcomingOccasions(prayerData.hijriMonth, prayerData.hijriDay);
+  }, [prayerData]);
+
+  const updateSettings = (patch: Partial<UserSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      storage.saveSettings(next);
+      return next;
+    });
+  };
+
+  const handleSaveKhatma = (plan: KhatmaPlan | null) => {
+    setKhatma(plan);
+    storage.saveKhatma(plan);
+  };
+
+  const handleSaveBookmark = (item: BookmarkItem) => {
+    setBookmarks((prev) => {
+      const next = [item, ...prev.filter((b) => b.id !== item.id)];
+      storage.saveBookmarks(next);
+      return next;
+    });
+  };
+
+  const handleDeleteBookmark = (id: string) => {
+    setBookmarks((prev) => {
+      const next = prev.filter((b) => b.id !== id);
+      storage.saveBookmarks(next);
+      return next;
+    });
+  };
+
+  const navigate = (nextScreen: AppScreen, afterSwitch?: () => void) => {
+    setShowNotifNote(false);
+    if (nextScreen === screen) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      afterSwitch?.();
+      return;
+    }
+    if (transitionLockRef.current) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      setScreen(nextScreen);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      afterSwitch?.();
+      return;
+    }
+
+    transitionLockRef.current = true;
+    fadeTimersRef.current.forEach((id) => window.clearTimeout(id));
+    fadeTimersRef.current = [];
+
+    // Smooth fade out to black -> switch section -> smooth fade back in
+    setTransitioning(true);
+    const t1 = window.setTimeout(() => {
+      setScreen(nextScreen);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      const t2 = window.setTimeout(() => {
+        setTransitioning(false);
+        transitionLockRef.current = false;
+        if (afterSwitch) {
+          const t3 = window.setTimeout(afterSwitch, 280);
+          fadeTimersRef.current.push(t3);
+        }
+      }, 50);
+      fadeTimersRef.current.push(t2);
+    }, 260);
+    fadeTimersRef.current.push(t1);
+  };
+
+  const openMushafPage = (page: number) => {
+    setMushafTargetPage(page);
+    navigate('quran');
+  };
+
+  const openListen = (surahNumber?: number) => {
+    setListenInitialSurah(surahNumber || settings.lastSurahRead || 1);
+    navigate('quran-listen');
+  };
+
+  // First-time 6-step onboarding flow (no mandatory login!)
+  if (!settings.onboardingDone) {
+    return (
+      <OnboardingFlow
+        initialSettings={settings}
+        onComplete={(completed) => {
+          const nextSettings: UserSettings = {
+            ...completed,
+            onboardingDone: true,
+            tourDone: false,
+          };
+          storage.saveSettings(nextSettings);
+          setSettings(nextSettings);
+          setScreen('home');
+        }}
+      />
+    );
+  }
+
+  const activeTab = getActiveTab(screen);
+
+  return (
+    <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#081511] text-[#12241E] dark:text-[#ECF2EF] flex flex-col">
+      {/* Top Bar (Hidden on mobile Home where the atmospheric banner already houses title, bell & settings) */}
+      <header
+        className={`sticky top-0 z-30 h-14 bg-[#F7F6F2]/95 dark:bg-[#081511]/95 backdrop-blur-md border-b border-[#064E3B]/10 dark:border-white/10 ${
+          screen === 'home' ? 'hidden md:block' : ''
+        }`}
+      >
+        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+          {/* Zone 1: Brand wordmark */}
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="flex items-center gap-2.5 cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#C5A059]/40">
+              <ResilientImage src={APP_ASSETS.appIcon} alt="الدين الإسلامي" className="w-full h-full object-cover" />
+            </div>
+            <span className="text-lg font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              الدين الإسلامي
+            </span>
+          </button>
+
+          {/* Zone 2: Desktop concise 5-tab navigation */}
+          <nav
+            data-tour-id="tour-nav"
+            className="hidden md:flex items-center gap-6 text-sm"
+            aria-label="التنقل الرئيسي"
+          >
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
+                activeTab === 'home'
+                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
+                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+              }`}
+            >
+              الرئيسية
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('quran')}
+              className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
+                activeTab === 'quran'
+                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
+                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+              }`}
+            >
+              القرآن الكريم
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('worship')}
+              className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
+                activeTab === 'worship'
+                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
+                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+              }`}
+            >
+              العبادة
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('stories')}
+              className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
+                activeTab === 'content'
+                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
+                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+              }`}
+            >
+              المحتوى الإسلامي
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('account')}
+              className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
+                activeTab === 'account'
+                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
+                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+              }`}
+            >
+              حسابي
+            </button>
+          </nav>
+
+          {/* Zone 3: Compact global search, notifications, settings, PWA install */}
+          <div
+            data-tour-id="tour-header-tools"
+            className="flex items-center gap-1.5 shrink-0"
+          >
+            <div className="hidden lg:block">
+              <PWAInstallButton compact />
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('search')}
+              aria-label="البحث الشامل"
+              title="البحث الشامل"
+              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <Search className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNotifNote((v) => !v)}
+              aria-label="التنبيهات"
+              title="التنبيهات"
+              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <Bell className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('settings')}
+              aria-label="الإعدادات"
+              title="الإعدادات"
+              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Lightweight Notifications Popover */}
+      {showNotifNote && (
+        <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-2">
+          <div className="rounded-xl p-4 bg-white dark:bg-[#0F231C] border border-[#C5A059]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>
+              {settings.notificationsEnabled
+                ? `تنبيهات الصلاة مفعّلة للمدينة: ${prayerData?.cityName || 'القاهرة'}.`
+                : 'التنبيهات غير مفعّلة حاليًا. يمكنك تفعيلها وضبط كل صلاة من صفحة مواقيت الصلاة.'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowNotifNote(false);
+                navigate('prayers');
+              }}
+              className="text-[#064E3B] dark:text-[#DFC389] font-semibold underline cursor-pointer"
+            >
+              إعدادات الأذان
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Gentle Daily Tajweed Lesson Reminder Banner */}
+      {tajweedAlert && (
+        <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-2">
+          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#04281E] to-[#064E3B] border border-[#F0D58B]/60 text-white flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm shadow-md">
+            <span className="font-semibold text-[#F5DE9E]">
+              حان الآن موعد درس التجويد اليومي ({settings.tajweedReminderTime}) — جاهز تبدأ؟
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTajweedAlert(false);
+                  navigate('tajweed');
+                }}
+                className="px-4 py-1.5 rounded-lg bg-[#F0D58B] text-[#05231B] font-bold cursor-pointer"
+              >
+                افتح درس اليوم
+              </button>
+              <button
+                type="button"
+                onClick={() => setTajweedAlert(false)}
+                className="px-3 py-1.5 rounded-lg border border-white/25 text-white/85 cursor-pointer"
+              >
+                لاحقًا
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content Container */}
+      <main
+        className={`flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 ${
+          screen === 'home'
+            ? 'pt-3 sm:pt-5 pb-24 md:pb-10'
+            : screen === 'quran'
+            ? 'pt-2 pb-20 md:pb-8'
+            : 'pt-5 pb-24 md:pb-10'
+        }`}
+      >
+        {screen === 'home' && (
+          <HomeView
+            settings={settings}
+            prayerData={prayerData}
+            now={now}
+            khatma={khatma}
+            occasions={occasions}
+            onNavigate={navigate}
+            onToggleNotifications={() => setShowNotifNote((v) => !v)}
+          />
+        )}
+
+        {screen === 'quran' && (
+          <QuranMushafView
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            onOpenListen={openListen}
+            onSaveBookmark={handleSaveBookmark}
+            khatma={khatma}
+            initialPage={mushafTargetPage}
+          />
+        )}
+
+        {screen === 'quran-listen' && (
+          <QuranListenFlow
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            initialSurah={listenInitialSurah}
+            onCloseToQuran={() => navigate('quran')}
+          />
+        )}
+
+        {screen === 'khatma' && (
+          <KhatmaView
+            khatma={khatma}
+            onSaveKhatma={handleSaveKhatma}
+            onOpenMushafPage={openMushafPage}
+            onBack={() => navigate('home')}
+          />
+        )}
+
+        {screen === 'worship' && (
+          <WorshipHubView
+            prayerData={prayerData}
+            now={now}
+            occasions={occasions}
+            onNavigate={navigate}
+          />
+        )}
+
+        {screen === 'prayers' && (
+          <PrayerTimesView
+            prayerData={prayerData}
+            settings={settings}
+            now={now}
+            onUpdateSettings={updateSettings}
+            onOpenSettings={() => navigate('settings')}
+            onPreviewAdhan={() => {
+              const pName = prayerData ? PRAYER_LABELS.Maghrib : 'المغرب';
+              const pTime = prayerData ? formatTimeArabic12h(prayerData.timings.Maghrib) : formatTimeArabic12h(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+              setAdhanAlert({
+                prayerName: pName,
+                prayerTime: pTime,
+                cityName: prayerData?.cityName || 'القاهرة',
+                isPreview: true,
+              });
+            }}
+            onBack={() => navigate('worship')}
+          />
+        )}
+
+        {screen === 'qibla' && (
+          <QiblaView settings={settings} onBack={() => navigate('worship')} />
+        )}
+
+        {screen === 'learn-prayer' && (
+          <LearnPrayerView
+            prayerData={prayerData}
+            now={now}
+            onBack={() => navigate('worship')}
+          />
+        )}
+
+        {screen === 'azkar' && (
+          <AzkarView
+            onSaveBookmark={handleSaveBookmark}
+            onOpenTasbeeh={() => navigate('tasbeeh')}
+            onBack={() => navigate('worship')}
+          />
+        )}
+
+        {screen === 'tasbeeh' && (
+          <TasbeehView
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            onOpenReminders={() => navigate('settings')}
+            onBack={() => navigate('home')}
+          />
+        )}
+
+        {screen === 'seasonal' && (
+          <SeasonalOccasionsView
+            occasions={occasions}
+            prayerData={prayerData}
+            onBack={() => navigate('home')}
+            onOpenKhatma={() => navigate('khatma')}
+          />
+        )}
+
+        {screen === 'hadith' && (
+          <HadithView
+            onSaveBookmark={handleSaveBookmark}
+            onBack={() => navigate('home')}
+          />
+        )}
+
+        {screen === 'stories' && (
+          <div className="space-y-6">
+            <ContentHubView onNavigate={(s) => {
+              if (s === 'stories') {
+                const el = document.getElementById('stories-list-section');
+                el?.scrollIntoView({ behavior: 'smooth' });
+              } else {
+                navigate(s);
+              }
+            }} />
+            <div id="stories-list-section">
+              <StoriesView
+                settings={settings}
+                onOpenMushafPage={openMushafPage}
+                onBack={() => navigate('home')}
+              />
+            </div>
+          </div>
+        )}
+
+        {screen === 'encyclopedia' && (
+          <EncyclopediaView onBack={() => navigate('stories')} />
+        )}
+
+        {screen === 'tajweed' && (
+          <TajweedView
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            onBack={() => navigate('stories')}
+          />
+        )}
+
+        {screen === 'memorize' && (
+          <MemorizeView settings={settings} onBack={() => navigate('stories')} />
+        )}
+
+        {screen === 'radio' && (
+          <RadioView onBack={() => navigate('home')} />
+        )}
+
+        {screen === 'sheikh' && (
+          <SheikhChatView
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            onBack={() => navigate('home')}
+          />
+        )}
+
+        {screen === 'search' && (
+          <GlobalSearchView
+            onNavigate={navigate}
+            onOpenMushafPage={openMushafPage}
+            onBack={() => navigate('home')}
+          />
+        )}
+
+        {screen === 'account' && (
+          <AccountView
+            settings={settings}
+            khatma={khatma}
+            bookmarks={bookmarks}
+            onDeleteBookmark={handleDeleteBookmark}
+            onNavigate={navigate}
+            onOpenMushafPage={openMushafPage}
+          />
+        )}
+
+        {screen === 'settings' && (
+          <SettingsView
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            onReplayOnboarding={() => {
+              setTourOpen(false);
+              updateSettings({ onboardingDone: false, tourDone: false });
+            }}
+            onReplayTour={() => {
+              navigate('home', () => setTourOpen(true));
+            }}
+            onPreviewDhikrReminder={() => {
+              const phrase = getNextDhikrPhrase();
+              const repeats = Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 3));
+              setDhikrAlert({ phrase, repeats });
+            }}
+            onBack={() => navigate('account')}
+            onOpenAndroid={() => navigate('android-download')}
+          />
+        )}
+
+        {screen === 'android-download' && (
+          <AndroidDownloadView onBack={() => navigate('account')} />
+        )}
+      </main>
+
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
+      <nav
+        data-tour-id="tour-nav"
+        aria-label="شريط التنقل السفلي"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-[#F7F6F2]/95 dark:bg-[#081511]/95 backdrop-blur-md border-t border-[#064E3B]/12 dark:border-white/12 grid grid-cols-5 items-center"
+      >
+        {NAV_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => navigate(tab.screen)}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                isActive
+                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold'
+                  : 'text-[#5B6F67] dark:text-[#8CA39A]'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className="text-[10px] leading-tight truncate max-w-full px-0.5">
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <OfflineBanner />
+
+      {/* Live interactive spotlight walkthrough with pointing arrows */}
+      <InteractiveGuide
+        open={tourOpen}
+        onClose={() => {
+          setTourOpen(false);
+          updateSettings({ tourDone: true });
+        }}
+      />
+
+      {/* Full-screen mandatory Adhan overlay ("الله أكبر") — only dismissible by "انتهيت" or "صليت" */}
+      <AdhanOverlay
+        open={Boolean(adhanAlert)}
+        prayerName={adhanAlert?.prayerName || 'الصلاة'}
+        prayerTime={adhanAlert?.prayerTime || ''}
+        cityName={adhanAlert?.cityName || 'القاهرة'}
+        isPreview={adhanAlert?.isPreview}
+        onDismiss={() => setAdhanAlert(null)}
+      />
+
+      {/* Floating luxury Salawat & Dhikr periodic voice reminder */}
+      <DhikrReminderBanner
+        open={Boolean(dhikrAlert) && !adhanAlert}
+        phrase={dhikrAlert?.phrase || ''}
+        repeats={dhikrAlert?.repeats || 1}
+        onClose={() => setDhikrAlert(null)}
+      />
+
+      {/* Smooth black fade transition overlay between sections */}
+      <div
+        aria-hidden="true"
+        className={`fixed inset-0 z-[100] bg-black pointer-events-none transition-opacity duration-250 ease-in-out ${
+          transitioning ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+    </div>
+  );
+}

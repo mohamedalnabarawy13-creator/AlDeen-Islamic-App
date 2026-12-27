@@ -1,0 +1,789 @@
+import React, { useState } from 'react';
+import {
+  Bell,
+  Bookmark,
+  ChevronLeft,
+  Download,
+  ExternalLink,
+  Moon,
+  MousePointerClick,
+  RotateCcw,
+  Search,
+  Settings,
+  Smartphone,
+  Sun,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
+import { CITIES, getCityById } from '../data/cities';
+import { ENCYCLOPEDIA_TOPICS, STORIES_DATA, TAJWEED_LESSONS } from '../data/contentData';
+import { DUAS_LIST } from '../data/duasData';
+import { HADITH_LIST } from '../data/hadithData';
+import { MAQAMAT, RECITERS, SURAHS } from '../data/quranMeta';
+import { WORSHIP_GUIDES } from '../data/worshipData';
+import { formatBytes, removeDownloadedAudio, storage } from '../services/storage';
+import {
+  AppScreen,
+  BookmarkItem,
+  DownloadedSurah,
+  KhatmaPlan,
+  UserSettings,
+} from '../types/app';
+import { PageHeader, PWAInstallButton } from './CommonUI';
+
+// 1. Global Search View (searches across every section in the app!)
+export function GlobalSearchView({
+  onNavigate,
+  onOpenMushafPage,
+  onBack,
+}: {
+  onNavigate: (s: AppScreen) => void;
+  onOpenMushafPage: (p: number) => void;
+  onBack: () => void;
+}) {
+  const [q, setQ] = useState('');
+  const term = q.trim();
+
+  const surahHits = term ? SURAHS.filter((s) => s.name.includes(term)).slice(0, 6) : [];
+  const hadithHits = term
+    ? HADITH_LIST.filter((h) => h.text.includes(term) || h.explanation.includes(term)).slice(0, 5)
+    : [];
+  const duaHits = term
+    ? DUAS_LIST.filter((d) => d.text.includes(term) || d.meaning.includes(term)).slice(0, 5)
+    : [];
+  const storyHits = term
+    ? STORIES_DATA.filter((s) => s.title.includes(term) || s.summary.includes(term)).slice(0, 4)
+    : [];
+  const encHits = term
+    ? ENCYCLOPEDIA_TOPICS.filter((e) => e.title.includes(term) || e.summary.includes(term)).slice(0, 4)
+    : [];
+  const tajweedHits = term
+    ? TAJWEED_LESSONS.filter((t) => t.title.includes(term) || t.summary.includes(term)).slice(0, 4)
+    : [];
+  const worshipHits = term
+    ? WORSHIP_GUIDES.filter((w) => w.title.includes(term) || w.whatIsIt.includes(term)).slice(0, 4)
+    : [];
+  const reciterHits = term
+    ? RECITERS.filter((r) => r.name.includes(term)).slice(0, 4)
+    : [];
+
+  const total =
+    surahHits.length +
+    hadithHits.length +
+    duaHits.length +
+    storyHits.length +
+    encHits.length +
+    tajweedHits.length +
+    worshipHits.length +
+    reciterHits.length;
+
+  return (
+    <div className="space-y-5 pb-10 max-w-3xl mx-auto">
+      <PageHeader title="البحث الشامل" subtitle="ابحث في القرآن، الحديث، الأدعية، القصص، الموسوعة، التجويد، والقراء" onBack={onBack} />
+
+      <div className="relative">
+        <Search className="w-5 h-5 absolute right-3.5 top-1/2 -translate-y-1/2 opacity-50" />
+        <input
+          type="text"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="مثال: البقرة، الصبر، الوضوء، المنشاوي، النون الساكنة..."
+          className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] pr-11 pl-4 py-3 text-sm"
+          autoFocus
+        />
+      </div>
+
+      {!term ? (
+        <p className="text-sm text-center text-[#5B6F67] dark:text-[#9CB0A7] py-10">
+          ابدأ بالكتابة للبحث الفوري في جميع أقسام التطبيق.
+        </p>
+      ) : total === 0 ? (
+        <p className="text-sm text-center text-[#5B6F67] dark:text-[#9CB0A7] py-10">
+          لم يُعثر على نتائج مطابقة لـ «{term}».
+        </p>
+      ) : (
+        <div className="space-y-4">
+          {surahHits.length > 0 && (
+            <ResultGroup title="سور القرآن الكريم">
+              {surahHits.map((s) => (
+                <button key={s.number} type="button" onClick={() => onOpenMushafPage(s.startPage)} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 flex justify-between cursor-pointer">
+                  <span className="font-semibold">سورة {s.name}</span>
+                  <span className="text-xs opacity-65">ص {s.startPage}</span>
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+          {reciterHits.length > 0 && (
+            <ResultGroup title="القراء والتلاوات">
+              {reciterHits.map((r) => (
+                <button key={r.id} type="button" onClick={() => onNavigate('quran-listen')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                  {r.name} · {r.regionLabel}
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+          {hadithHits.length > 0 && (
+            <ResultGroup title="الأحاديث النبوية">
+              {hadithHits.map((h) => (
+                <button key={h.id} type="button" onClick={() => onNavigate('hadith')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                  <p className="text-sm line-clamp-2">{h.text}</p>
+                  <p className="text-xs opacity-65 mt-0.5">{h.source} · {h.grade}</p>
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+          {duaHits.length > 0 && (
+            <ResultGroup title="الأذكار والأدعية">
+              {duaHits.map((d) => (
+                <button key={d.id} type="button" onClick={() => onNavigate('azkar')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                  <p className="text-sm line-clamp-2">{d.text}</p>
+                  <p className="text-xs opacity-65 mt-0.5">{d.source}</p>
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+          {worshipHits.length > 0 && (
+            <ResultGroup title="الصلاة والعبادات">
+              {worshipHits.map((w) => (
+                <button key={w.id} type="button" onClick={() => onNavigate('learn-prayer')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                  {w.title}
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+          {tajweedHits.length > 0 && (
+            <ResultGroup title="دروس التجويد">
+              {tajweedHits.map((t) => (
+                <button key={t.id} type="button" onClick={() => onNavigate('tajweed')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                  {t.title}
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+          {storyHits.length > 0 && (
+            <ResultGroup title="القصص الإسلامية">
+              {storyHits.map((st) => (
+                <button key={st.id} type="button" onClick={() => onNavigate('stories')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                  {st.title}
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+          {encHits.length > 0 && (
+            <ResultGroup title="الموسوعة الإسلامية">
+              {encHits.map((e) => (
+                <button key={e.id} type="button" onClick={() => onNavigate('encyclopedia')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                  {e.title}
+                </button>
+              ))}
+            </ResultGroup>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ResultGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl p-4 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-1">
+      <h3 className="text-xs font-bold text-[#8A6721] dark:text-[#DFC389] px-2 pb-1">{title}</h3>
+      <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">{children}</div>
+    </div>
+  );
+}
+
+// 2. Account / My Space View (حسابي — local only, no forced external account!)
+export function AccountView({
+  settings,
+  khatma,
+  bookmarks,
+  onDeleteBookmark,
+  onNavigate,
+  onOpenMushafPage,
+}: {
+  settings: UserSettings;
+  khatma: KhatmaPlan | null;
+  bookmarks: BookmarkItem[];
+  onDeleteBookmark: (id: string) => void;
+  onNavigate: (s: AppScreen) => void;
+  onOpenMushafPage: (p: number) => void;
+}) {
+  const city = getCityById(settings.cityId);
+  const [downloads, setDownloads] = useState<DownloadedSurah[]>(() => storage.getDownloads());
+
+  return (
+    <div className="space-y-5 pb-10">
+      <PageHeader
+        title="حسابي"
+        subtitle="بياناتك ومفضلتك وتنزيلاتك محفوظة محليًا على جهازك دون حساب إجباري"
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => onNavigate('settings')}
+            className="min-h-[42px] px-3.5 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          >
+            <Settings className="w-4 h-4" />
+            <span>الإعدادات</span>
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-2">
+          <h2 className="text-xl font-display font-bold">
+            {settings.name || 'مستخدم الدين الإسلامي'}
+          </h2>
+          <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+            المدينة: {settings.useGps ? 'موقعك (GPS)' : `${city.city}، ${city.country}`}
+          </p>
+          <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+            آخر موضع قراءة: صفحة {settings.lastMushafPage} · {khatma ? `ختمة ${khatma.totalDays} يومًا` : 'لا توجد ختمة نشطة'}
+          </p>
+        </div>
+
+        {/* Install Web App / Android Download Entry */}
+        <div className="rounded-2xl p-5 bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/40 space-y-3">
+          <div className="flex items-center gap-2 text-[#064E3B] dark:text-[#DFC389]">
+            <Smartphone className="w-5 h-5" />
+            <h2 className="text-base font-display font-bold">نسخة أندرويد وتثبيت التطبيق</h2>
+          </div>
+          <p className="text-xs text-[#3C5149] dark:text-[#C5D6CF] leading-6">
+            ثبّت نسخة الويب على الشاشة الرئيسية مباشرة أو اطّلع على ملف إعداد تطبيق Android APK من نفس المشروع.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <PWAInstallButton compact />
+            <button
+              type="button"
+              onClick={() => onNavigate('android-download')}
+              className="px-3.5 py-2 rounded-xl border border-[#064E3B]/25 dark:border-white/25 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>دليل نسخة أندرويد APK</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Saved Bookmarks */}
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
+        <h3 className="text-base font-display font-bold flex items-center gap-2">
+          <Bookmark className="w-4 h-4 text-[#C5A059]" />
+          <span>المحتوى المحفوظ والمفضلة ({bookmarks.length})</span>
+        </h3>
+        {bookmarks.length === 0 ? (
+          <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+            لم تحفظ أي آية أو حديث أو دعاء بعد. اضغط على أيقونة الحفظ في أي قسم لإضافته هنا.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">
+            {bookmarks.map((b) => (
+              <div key={b.id} className="py-3 flex items-start justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (b.type === 'ayah' && typeof b.meta?.page === 'number') {
+                      onOpenMushafPage(b.meta.page);
+                    }
+                  }}
+                  className="text-right space-y-1 cursor-pointer flex-1"
+                >
+                  <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">{b.title} · {b.source}</p>
+                  <p className="text-sm font-display leading-7 line-clamp-2">{b.text}</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteBookmark(b.id)}
+                  className="p-2 text-red-600 cursor-pointer"
+                  aria-label="إزالة من المفضلة"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Downloaded Audio Files */}
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
+        <h3 className="text-base font-display font-bold">التلاوات المحمّلة ({downloads.length})</h3>
+        {downloads.length === 0 ? (
+          <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+            لا توجد تلاوات محمّلة بعد. افتح قسم الاستماع لتنزيل أي سورة للعمل دون إنترنت.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">
+            {downloads.map((d) => (
+              <div key={d.key} className="py-2.5 flex items-center justify-between text-sm">
+                <div>
+                  <p className="font-semibold">سورة {d.surahName}</p>
+                  <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+                    {d.reciterName} · {formatBytes(d.sizeBytes)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await removeDownloadedAudio(d.key, d.url);
+                    setDownloads(storage.getDownloads());
+                  }}
+                  className="p-2 text-red-600 cursor-pointer"
+                  aria-label="حذف"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const REMINDER_PRESET_PHRASES = [
+  'اللهم صلِّ وسلّم على سيّدنا محمد',
+  'سبحان الله وبحمده، سبحان الله العظيم',
+  'الحمد لله رب العالمين',
+  'أستغفر الله العظيم وأتوب إليه',
+  'لا حول ولا قوة إلا بالله العلي العظيم',
+  'الله أكبر كبيرًا',
+];
+
+const REMINDER_INTERVALS = [5, 10, 15, 30, 60, 120];
+const REMINDER_REPEATS = [1, 3, 5, 7];
+
+// 3. Settings View (all requested setting sections + periodic Salawat/Dhikr reminder)
+export function SettingsView({
+  settings,
+  onUpdateSettings,
+  onReplayOnboarding,
+  onReplayTour,
+  onPreviewDhikrReminder,
+  onBack,
+  onOpenAndroid,
+}: {
+  settings: UserSettings;
+  onUpdateSettings: (patch: Partial<UserSettings>) => void;
+  onReplayOnboarding: () => void;
+  onReplayTour?: () => void;
+  onPreviewDhikrReminder?: () => void;
+  onBack: () => void;
+  onOpenAndroid: () => void;
+}) {
+  const [cacheMsg, setCacheMsg] = useState('');
+  const storageUsed = formatBytes(storage.estimateStorageBytes());
+  const selectedPhrases = settings.dhikrReminderPhrases || [REMINDER_PRESET_PHRASES[0]];
+
+  const toggleReminderPhrase = (phrase: string) => {
+    const exists = selectedPhrases.includes(phrase);
+    if (exists && selectedPhrases.length === 1 && !settings.dhikrReminderCustomPhrase?.trim()) {
+      return; // keep at least one active phrase
+    }
+    const next = exists
+      ? selectedPhrases.filter((p) => p !== phrase)
+      : [...selectedPhrases, phrase];
+    onUpdateSettings({ dhikrReminderPhrases: next });
+  };
+
+  return (
+    <div className="space-y-5 pb-10 max-w-3xl mx-auto">
+      <PageHeader title="الإعدادات" subtitle="تخصيص كامل لتطبيق الدين الإسلامي" onBack={onBack} />
+
+      <div className="rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 divide-y divide-[#064E3B]/10 dark:divide-white/10">
+        {/* Profile: Name, Age & Gender */}
+        <div className="p-5 space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-sm font-bold block">الاسم (يستخدمه التطبيق لمناداتك)</label>
+            <input
+              type="text"
+              value={settings.name}
+              onChange={(e) => onUpdateSettings({ name: e.target.value })}
+              placeholder="اكتب اسمك..."
+              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold block">السن</label>
+              <input
+                type="number"
+                min={5}
+                max={110}
+                value={settings.age ?? ''}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    age: e.target.value === '' ? null : Math.max(5, Math.min(110, Number(e.target.value))),
+                  })
+                }
+                placeholder="مثال: 20"
+                className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-3.5 py-2 text-sm tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold block">النوع</label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onUpdateSettings({ gender: 'male' })}
+                  className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                    settings.gender === 'male'
+                      ? 'bg-[#064E3B] text-white border-[#064E3B]'
+                      : 'border-[#064E3B]/20 dark:border-white/20'
+                  }`}
+                >
+                  ذكر
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateSettings({ gender: 'female' })}
+                  className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                    settings.gender === 'female'
+                      ? 'bg-[#064E3B] text-white border-[#064E3B]'
+                      : 'border-[#064E3B]/20 dark:border-white/20'
+                  }`}
+                >
+                  أنثى
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* City */}
+        <div className="p-5 space-y-2">
+          <label className="text-sm font-bold block">المحافظة والمدينة</label>
+          <select
+            value={settings.cityId}
+            onChange={(e) => onUpdateSettings({ cityId: e.target.value, useGps: false, gpsCoords: null })}
+            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3.5 py-2.5 text-sm"
+          >
+            {CITIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.city} — {c.governorate} ({c.country})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Theme */}
+        <div className="p-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold">الوضع الليلي والنهاري</p>
+            <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">مريح للعين في جميع الأوقات</p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ theme: 'light' })}
+              className={`px-3.5 py-2 rounded-xl border text-xs flex items-center gap-1.5 cursor-pointer ${
+                settings.theme === 'light' ? 'bg-[#064E3B] text-white border-[#064E3B]' : 'border-[#064E3B]/20 dark:border-white/20'
+              }`}
+            >
+              <Sun className="w-4 h-4" />
+              <span>نهاري</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ theme: 'dark' })}
+              className={`px-3.5 py-2 rounded-xl border text-xs flex items-center gap-1.5 cursor-pointer ${
+                settings.theme === 'dark' ? 'bg-[#C5A059] text-[#081511] border-[#C5A059]' : 'border-[#064E3B]/20 dark:border-white/20'
+              }`}
+            >
+              <Moon className="w-4 h-4" />
+              <span>ليلي</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Quran Font */}
+        <div className="p-5 space-y-2">
+          <div className="flex justify-between text-sm">
+            <span className="font-bold">حجم خط المصحف</span>
+            <span className="tabular-nums">{settings.mushafFontSize}px</span>
+          </div>
+          <input
+            type="range"
+            min={20}
+            max={36}
+            value={settings.mushafFontSize}
+            onChange={(e) => onUpdateSettings({ mushafFontSize: Number(e.target.value) })}
+            className="w-full accent-[#064E3B]"
+          />
+        </div>
+
+        {/* Default Reciter & Maqam */}
+        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs font-bold block mb-1">القارئ المفضل</label>
+            <select
+              value={settings.defaultReciterId}
+              onChange={(e) => onUpdateSettings({ defaultReciterId: e.target.value })}
+              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3 py-2 text-sm"
+            >
+              {RECITERS.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-xs font-bold block mb-1">المقام المفضل</label>
+            <select
+              value={settings.defaultMaqamId}
+              onChange={(e) => onUpdateSettings({ defaultMaqamId: e.target.value })}
+              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3 py-2 text-sm"
+            >
+              {MAQAMAT.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Periodic Salawat & Dhikr Voice Reminder */}
+        <div className="p-5 space-y-4 bg-[#FBF8EF]/70 dark:bg-[#0D1E18]">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-sm font-display font-bold text-[#064E3B] dark:text-[#F5DE9E] flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#C5A059]" />
+                <span>التذكير الصوتي بالصلاة على النبي ﷺ والذكر</span>
+              </p>
+              <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+                يُذكّرك التطبيق تلقائيًا بصوت طبيعي دافئ كل مدة تختارها، وتحدد عدد التكرارات بنفسك.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                const nextEnabled = !settings.dhikrReminderEnabled;
+                if (nextEnabled && 'Notification' in window && Notification.permission === 'default') {
+                  try {
+                    await Notification.requestPermission();
+                  } catch {
+                    // ignore
+                  }
+                }
+                onUpdateSettings({ dhikrReminderEnabled: nextEnabled });
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors ${
+                settings.dhikrReminderEnabled
+                  ? 'bg-[#064E3B] text-[#F5DE9E]'
+                  : 'border border-[#064E3B]/20 dark:border-white/20'
+              }`}
+            >
+              {settings.dhikrReminderEnabled ? 'مفعّل ✓' : 'إيقاف'}
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold">اختر الأذكار التي يذكّرك بها (يمكن اختيار أكثر من ذكر):</p>
+            <div className="flex flex-wrap gap-2">
+              {REMINDER_PRESET_PHRASES.map((phrase) => {
+                const active = selectedPhrases.includes(phrase);
+                return (
+                  <button
+                    key={phrase}
+                    type="button"
+                    onClick={() => toggleReminderPhrase(phrase)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#064E3B] text-[#F5DE9E] border-[#064E3B]'
+                        : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20 dark:border-white/15'
+                    }`}
+                  >
+                    {phrase}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="text"
+              value={settings.dhikrReminderCustomPhrase || ''}
+              onChange={(e) => onUpdateSettings({ dhikrReminderCustomPhrase: e.target.value })}
+              placeholder="أو أضف صيغة ذكر خاصة بك هنا..."
+              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3.5 py-2 text-xs"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold">كل كم دقيقة؟</p>
+              <div className="flex flex-wrap gap-1.5">
+                {REMINDER_INTERVALS.map((min) => (
+                  <button
+                    key={min}
+                    type="button"
+                    onClick={() => onUpdateSettings({ dhikrReminderIntervalMin: min })}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold tabular-nums border cursor-pointer ${
+                      (settings.dhikrReminderIntervalMin || 15) === min
+                        ? 'bg-[#C5A059] text-[#05231B] border-[#C5A059]'
+                        : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20 dark:border-white/15'
+                    }`}
+                  >
+                    {min >= 60 ? `${min / 60} س` : `${min} د`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold">عدد التكرارات في كل مرة:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {REMINDER_REPEATS.map((rep) => (
+                  <button
+                    key={rep}
+                    type="button"
+                    onClick={() => onUpdateSettings({ dhikrReminderRepeats: rep })}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums border cursor-pointer ${
+                      (settings.dhikrReminderRepeats || 3) === rep
+                        ? 'bg-[#C5A059] text-[#05231B] border-[#C5A059]'
+                        : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20 dark:border-white/15'
+                    }`}
+                  >
+                    {rep}×
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {onPreviewDhikrReminder && (
+            <button
+              type="button"
+              onClick={onPreviewDhikrReminder}
+              className="min-h-[42px] px-4 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] text-[#F5DE9E] border border-[#C5A059]/50 text-xs font-bold flex items-center gap-2 cursor-pointer hover:brightness-110"
+            >
+              <Volume2 className="w-4 h-4" />
+              <span>جرّب التذكير الصوتي الآن</span>
+            </button>
+          )}
+        </div>
+
+        {/* Wi-Fi only & Notifications */}
+        <div className="p-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold">التنزيل عبر Wi-Fi فقط</p>
+            <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">التحكم في استهلاك باقة الإنترنت</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ wifiOnlyDownload: !settings.wifiOnlyDownload })}
+            className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${
+              settings.wifiOnlyDownload ? 'bg-[#064E3B] text-white' : 'border border-[#064E3B]/20 dark:border-white/20'
+            }`}
+          >
+            {settings.wifiOnlyDownload ? 'مفعّل' : 'متوقف'}
+          </button>
+        </div>
+
+        {/* Storage & Cache */}
+        <div className="p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold">إدارة الذاكرة المؤقتة والمساحة</p>
+            <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">المساحة المستخدمة للبيانات المحلية: {storageUsed}</p>
+            {cacheMsg && <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">{cacheMsg}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              storage.clearCaches();
+              setCacheMsg('تم مسح صفحات الذاكرة المؤقتة بنجاح.');
+            }}
+            className="px-3.5 py-2 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+          >
+            تفريغ الذاكرة المؤقتة
+          </button>
+        </div>
+
+        {/* Android Guide & Tour Replay */}
+        <div className="p-5 space-y-2.5">
+          <button
+            type="button"
+            onClick={onOpenAndroid}
+            className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer"
+          >
+            <span>تحميل نسخة Android وتثبيت تطبيق الويب</span>
+            <ChevronLeft className="w-4 h-4 opacity-60" />
+          </button>
+          {onReplayTour && (
+            <button
+              type="button"
+              onClick={onReplayTour}
+              className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer border-t border-[#064E3B]/8 dark:border-white/8"
+            >
+              <span className="flex items-center gap-2">
+                <MousePointerClick className="w-4 h-4 text-[#064E3B] dark:text-[#DFC389]" />
+                إعادة الدليل التعليمي التفاعلي (الأسهم)
+              </span>
+              <ChevronLeft className="w-4 h-4 opacity-60" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onReplayOnboarding}
+            className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer border-t border-[#064E3B]/8 dark:border-white/8"
+          >
+            <span className="flex items-center gap-2">
+              <RotateCcw className="w-4 h-4" />
+              إعادة الجولة الإرشادية وبداية الاستخدام
+            </span>
+            <ChevronLeft className="w-4 h-4 opacity-60" />
+          </button>
+        </div>
+
+        {/* Privacy & Help */}
+        <div className="p-5 space-y-2 text-xs text-[#5B6F67] dark:text-[#9CB0A7] leading-6">
+          <p><strong>الخصوصية:</strong> تُحفظ إعداداتك وختمتك ومفضلتك وسجل محادثاتك محليًا على جهازك فقط. لا يتطلب التطبيق تسجيل حساب خارجي أو إرسال موقعك إلا عند موافقتك الصريحة على استخدام GPS.</p>
+          <p><strong>المساعدة والمصادر:</strong> النص القرآني والتفسير عبر AlQuran Cloud، التلاوات والإذاعات المباشرة عبر MP3Quran، مواقيت الصلاة عبر Aladhan (الهيئة المصرية العامة للمساحة) مع حساب فلكي محلي دون إنترنت.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 4. Dual System Android APK + Web App Installation Guide
+export function AndroidDownloadView({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="space-y-5 pb-10 max-w-3xl mx-auto">
+      <PageHeader
+        title="تطبيق الدين الإسلامي — Android & Web"
+        subtitle="نظام مزدوج موحد يعمل مباشرة على المتصفح وعلى هواتف أندرويد"
+        onBack={onBack}
+      />
+
+      <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-4">
+        <h2 className="text-xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+          ١. التثبيت الفوري على الهاتف أو الكمبيوتر (Web App / PWA)
+        </h2>
+        <p className="text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
+          تطبيق «الدين الإسلامي» جاهز للتثبيت المباشر كـ Web App كامل من خلال Google Chrome أو Edge أو Safari، ويعمل كأيقونة مستقلة على الشاشة الرئيسية مع دعم العمل دون إنترنت.
+        </p>
+        <PWAInstallButton />
+        <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+          في Chrome على Android: افتح القائمة (⋮) ← اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ليُنشئ النظام نسخة WebAPK أصلية فورًا.
+        </p>
+      </div>
+
+      <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
+        <h2 className="text-xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+          ٢. استخراج ملف Android APK قابل للتوزيع
+        </h2>
+        <p className="text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
+          يحتوي المشروع بالفعل على ملف الإعداد الرسمي <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">capacitor.config.json</code> بنفس الهوية والأقسام والتصميم والأيقونة لتغليف نسخة الويب إلى تطبيق Android APK حقيقي:
+        </p>
+        <ol className="list-decimal list-inside text-xs sm:text-sm space-y-2 leading-7 bg-[#F7F6F2] dark:bg-[#0B1B15] p-4 rounded-xl" dir="ltr">
+          <li>npm run build</li>
+          <li>npm install @capacitor/core @capacitor/cli @capacitor/android</li>
+          <li>npx cap add android</li>
+          <li>npx cap sync android</li>
+          <li>npx cap open android → Build → Build Bundle(s) / APK(s) → Build APK</li>
+        </ol>
+        <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] flex items-center gap-1.5">
+          <ExternalLink className="w-3.5 h-3.5" />
+          <span>ملاحظة: يمكن أيضًا تحويل الموقع الرسمي مباشرةً إلى ملف APK / AAB عبر أداة Bubblewrap (TWA) لمتجر Google Play.</span>
+        </p>
+      </div>
+    </div>
+  );
+}
