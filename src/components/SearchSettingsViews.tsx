@@ -767,21 +767,21 @@ export function AndroidDownloadView({ onBack }: { onBack: () => void }) {
 
       <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
         <h2 className="text-xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
-          ٢. استخراج ملف Android APK قابل للتوزيع
+          ٢. استخراج ملف Android APK تلقائيًا عبر GitHub Actions
         </h2>
         <p className="text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
-          يحتوي المشروع بالفعل على ملف الإعداد الرسمي <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">capacitor.config.json</code> بنفس الهوية والأقسام والتصميم والأيقونة لتغليف نسخة الويب إلى تطبيق Android APK حقيقي:
+          يحتوي المشروع الآن على ملف سير عمل جاهز <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">.github/workflows/build-android-apk.yml</code> يقوم ببناء ملف <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">al-deen-al-islami.apk</code> تلقائيًا دون الحاجة لأي برامج على جهازك:
         </p>
-        <ol className="list-decimal list-inside text-xs sm:text-sm space-y-2 leading-7 bg-[#F7F6F2] dark:bg-[#0B1B15] p-4 rounded-xl" dir="ltr">
-          <li>npm run build</li>
-          <li>npm install @capacitor/core @capacitor/cli @capacitor/android</li>
-          <li>npx cap add android</li>
-          <li>npx cap sync android</li>
-          <li>npx cap open android → Build → Build Bundle(s) / APK(s) → Build APK</li>
+        <ol className="list-decimal list-inside text-xs sm:text-sm space-y-2 leading-7 bg-[#F7F6F2] dark:bg-[#0B1B15] p-4 rounded-xl">
+          <li>ارفع التغييرات إلى حسابك على <strong>GitHub</strong>.</li>
+          <li>افتح تبويب <strong>Actions</strong> في مستودع المشروع.</li>
+          <li>اختر <strong>Build Android APK - الدين الإسلامي</strong> واضغط <strong>Run workflow</strong>.</li>
+          <li>بعد انتهاء البناء (3–5 دقائق)، افتح قسم <strong>Artifacts</strong> وحمّل ملف <strong>al-deen-al-islami-apk</strong>.</li>
+          <li>فك الضغط وثبّت ملف <strong>al-deen-al-islami.apk</strong> مباشرةً على هاتفك.</li>
         </ol>
         <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] flex items-center gap-1.5">
           <ExternalLink className="w-3.5 h-3.5" />
-          <span>ملاحظة: يمكن أيضًا تحويل الموقع الرسمي مباشرةً إلى ملف APK / AAB عبر أداة Bubblewrap (TWA) لمتجر Google Play.</span>
+          <span>ملاحظة: يحتوي الملف أيضًا على أذونات الإشعارات، الميكروفون، الاهتزاز، والموقع الجغرافي تلقائيًا، ويمكن الرجوع لملف BUILD_APK.md للشرح الكامل.</span>
         </p>
       </div>
     </div>

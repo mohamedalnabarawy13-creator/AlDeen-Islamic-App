@@ -2,7 +2,6 @@
   "appId": "com.aldeen.alislami",
   "appName": "الدين الإسلامي",
   "webDir": "dist",
-  "bundledWebRuntime": false,
   "android": {
     "allowMixedContent": false,
     "backgroundColor": "#064E3B",

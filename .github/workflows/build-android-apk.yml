@@ -1,0 +1,145 @@
+name: Build Android APK - الدين الإسلامي
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'نوع ملف APK'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'vite.config.ts'
+      - 'capacitor.config.json'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Installable Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build web app (dist/)
+        run: npx vite build
+
+      - name: Install Capacitor 7 (Android)
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+      - name: Add Android platform & sync web assets
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Configure Android permissions & app icon
+        run: |
+          python3 - <<'PY'
+          import os, xml.etree.ElementTree as ET
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+
+              perms = [
+                  'android.permission.INTERNET',
+                  'android.permission.ACCESS_NETWORK_STATE',
+                  'android.permission.POST_NOTIFICATIONS',
+                  'android.permission.RECORD_AUDIO',
+                  'android.permission.MODIFY_AUDIO_SETTINGS',
+                  'android.permission.VIBRATE',
+                  'android.permission.WAKE_LOCK',
+                  'android.permission.ACCESS_FINE_LOCATION',
+                  'android.permission.ACCESS_COARSE_LOCATION',
+              ]
+              lines_to_add = []
+              for p in perms:
+                  if p not in content:
+                      lines_to_add.append(f'    <uses-permission android:name="{p}" />')
+
+              if lines_to_add:
+                  marker = "<application"
+                  if marker in content:
+                      content = content.replace(marker, "\n".join(lines_to_add) + "\n\n    " + marker, 1)
+                      with open(manifest_path, "w", encoding="utf-8") as f:
+                          f.write(content)
+          PY
+
+          # Resize app icon from public/pwa-512x512.png into mipmap folders if available
+          if [ -f "public/pwa-512x512.png" ] && command -v convert >/dev/null 2>&1; then
+            for entry in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+              density="${entry%%:*}"
+              size="${entry##*:}"
+              dir="android/app/src/main/res/mipmap-${density}"
+              if [ -d "$dir" ]; then
+                convert public/pwa-512x512.png -resize "${size}x${size}" "$dir/ic_launcher.png" || true
+                convert public/pwa-512x512.png -resize "${size}x${size}" "$dir/ic_launcher_round.png" || true
+                convert public/pwa-512x512.png -resize "${size}x${size}" "$dir/ic_launcher_foreground.png" || true
+              fi
+            done
+          fi
+
+      - name: Build Android APK
+        id: build_android
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          BUILD_TYPE="${{ github.event.inputs.build_type || 'debug' }}"
+          if [ "$BUILD_TYPE" = "release" ]; then
+            ./gradlew assembleRelease --no-daemon
+            if [ -f "app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
+              cp app/build/outputs/apk/release/app-release-unsigned.apk ../al-deen-al-islami.apk
+            else
+              cp app/build/outputs/apk/release/app-release.apk ../al-deen-al-islami.apk
+            fi
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../al-deen-al-islami.apk
+          fi
+          ls -lh ../al-deen-al-islami.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: al-deen-al-islami-apk
+          path: al-deen-al-islami.apk
+          retention-days: 30
+          if-no-files-found: error
