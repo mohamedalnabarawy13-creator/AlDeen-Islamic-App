@@ -18,7 +18,8 @@ import {
   Volume2,
 } from 'lucide-react';
 import { MEMORIZE_PASSAGES, TAJWEED_LESSONS, TajweedLesson } from '../data/contentData';
-import { prefetchSpeech, speakInstant, splitArabicWords, stopSpeech } from '../services/fastSpeech';
+import { apiUrl, safeParseJson } from '../services/api';
+import { speakInstant, splitArabicWords, stopSpeech } from '../services/fastSpeech';
 import { storage } from '../services/storage';
 import { UserSettings } from '../types/app';
 import { PageHeader } from './CommonUI';
@@ -146,13 +147,7 @@ export function TajweedView({
     [stopTutorAudio]
   );
 
-  // Silently prefetch next Tajweed chunk WAV while the student listens to the current one
-  useEffect(() => {
-    const nextChunk = chunks[chunkIdx + 1];
-    if (nextChunk) {
-      prefetchSpeech(`${nextChunk.spokenText}. ${nextChunk.checkQuestion}`);
-    }
-  }, [chunks, chunkIdx]);
+  // Next Tajweed chunk audio is fetched on demand when the student taps Continue to preserve TTS quota.
 
   const buildLocalChunks = useCallback(
     (lesson: TajweedLesson): TutorChunk[] => {
@@ -203,7 +198,7 @@ export function TajweedView({
 
     try {
       if (!navigator.onLine) throw new Error('offline');
-      const res = await fetch('/api/tajweed/daily-tutor', {
+      const res = await fetch(apiUrl('/api/tajweed/daily-tutor'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -218,7 +213,7 @@ export function TajweedView({
           },
         }),
       });
-      const json = await res.json();
+      const json = await safeParseJson<{ chunks?: TutorChunk[] }>(res);
       if (!res.ok || !Array.isArray(json.chunks) || json.chunks.length === 0) {
         throw new Error('fallback');
       }
@@ -361,12 +356,12 @@ export function TajweedView({
                       return (
                         <span
                           key={i}
-                          className={`inline-block rounded-md px-0.5 transition-all duration-150 ${
+                          className={`inline-block transition-all duration-300 ease-out ${
                             activeW
-                              ? 'bg-[#064E3B] text-[#F5DE9E] font-bold px-1.5'
+                              ? 'opacity-100 text-[#064E3B] font-bold'
                               : revealed
-                              ? 'opacity-100'
-                              : 'opacity-25'
+                              ? 'opacity-100 text-[#172822]'
+                              : 'opacity-0'
                           }`}
                         >
                           {w}
@@ -650,7 +645,7 @@ export function MemorizeView({
     setJudgeResult(null);
     setVoiceError('');
     try {
-      const res = await fetch('/api/memorize/judge', {
+      const res = await fetch(apiUrl('/api/memorize/judge'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -663,7 +658,7 @@ export function MemorizeView({
             : undefined,
         }),
       });
-      const json = await res.json();
+      const json = await safeParseJson<JudgingResult & { error?: string }>(res);
       if (!res.ok) throw new Error(json.error || 'تعذر تقييم التلاوة حاليًا.');
       setJudgeResult(json);
     } catch (e) {
@@ -699,12 +694,12 @@ export function MemorizeView({
           const reader = new FileReader();
           reader.onloadend = async () => {
             const base64 = String(reader.result || '').split(',')[1];
-            const res = await fetch('/api/audio/transcribe-memorization', {
+            const res = await fetch(apiUrl('/api/audio/transcribe-memorization'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ audioBase64: base64, mimeType: blob.type }),
             });
-            const json = await res.json();
+            const json = await safeParseJson<{ transcript?: string; error?: string }>(res);
             if (!res.ok) throw new Error(json.error || 'تعذر تفريغ التلاوة.');
             const tr = json.transcript || '';
             setTyped(tr);

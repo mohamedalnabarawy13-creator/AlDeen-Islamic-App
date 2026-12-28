@@ -39,12 +39,11 @@ import {
 } from './components/WorshipViews';
 import { APP_ASSETS } from './data/assets';
 import { getCityById } from './data/cities';
+import { RepeatReminderView } from './components/RepeatReminderView';
 import {
-  ADHAN_SPEECH_TEXT,
-  ADHAN_STYLE,
-  prefetchSpeech,
-  SALAWAT_STYLE,
-} from './services/fastSpeech';
+  scheduleNativeDhikrNotifications,
+  scheduleNativePrayerNotifications,
+} from './services/nativeNotifications';
 import {
   fetchPrayerTimes,
   formatTimeArabic12h,
@@ -85,6 +84,7 @@ function getActiveTab(screen: AppScreen): MainTab {
     screen === 'learn-prayer' ||
     screen === 'azkar' ||
     screen === 'tasbeeh' ||
+    screen === 'repeat' ||
     screen === 'seasonal'
   ) {
     return 'worship';
@@ -164,21 +164,10 @@ export default function App() {
     }
   }, [now, settings.tajweedReminderEnabled, settings.tajweedReminderTime]);
 
-  // Silently prefetch primary Salawat phrase & Adhan voice so alerts sound natural immediately
-  useEffect(() => {
-    if (!settings.onboardingDone) return;
-    const t = window.setTimeout(() => {
-      const primaryPhrase =
-        settings.dhikrReminderCustomPhrase?.trim() ||
-        settings.dhikrReminderPhrases?.[0] ||
-        'اللهم صلِّ وسلّم على سيّدنا محمد';
-      prefetchSpeech(primaryPhrase, { style: SALAWAT_STYLE });
-      prefetchSpeech(ADHAN_SPEECH_TEXT, { style: ADHAN_STYLE });
-    }, 3500);
-    return () => window.clearTimeout(t);
-  }, [settings.onboardingDone, settings.dhikrReminderCustomPhrase, settings.dhikrReminderPhrases]);
+  // TTS audio is fetched on-demand and cached locally (Cache API + server LRU)
+  // to stay comfortably within Free Tier rate limits instead of prefetching on startup.
 
-  // Full-screen Adhan Alert trigger on exact obligatory prayer time (once per prayer per day)
+  // Full-screen Adhan Alert trigger on exact obligatory prayer time (persisted once per prayer per day)
   useEffect(() => {
     if (!settings.onboardingDone || !prayerData) return;
     const hh = String(now.getHours()).padStart(2, '0');
@@ -190,8 +179,20 @@ export default function App() {
       if (settings.prayerModes[pKey] === 'silent') continue;
       const targetHm = (prayerData.timings[pKey] || '').slice(0, 5);
       const triggerKey = `${todayKey}-${pKey}`;
-      if (targetHm === currentHm && lastAdhanKeyRef.current !== triggerKey) {
+      const storedKey = (() => {
+        try {
+          return localStorage.getItem('aldeen_last_adhan_key') || '';
+        } catch {
+          return '';
+        }
+      })();
+      if (targetHm === currentHm && lastAdhanKeyRef.current !== triggerKey && storedKey !== triggerKey) {
         lastAdhanKeyRef.current = triggerKey;
+        try {
+          localStorage.setItem('aldeen_last_adhan_key', triggerKey);
+        } catch {
+          // ignore
+        }
         const prayerName = PRAYER_LABELS[pKey];
         const prayerTime = formatTimeArabic12h(prayerData.timings[pKey]);
         setAdhanAlert({
@@ -214,6 +215,31 @@ export default function App() {
     }
   }, [now, prayerData, settings.onboardingDone, settings.prayerModes]);
 
+  // Schedule native Android OS background notifications for Adhan & repeating dhikr (fires even when app is closed)
+  useEffect(() => {
+    if (!settings.onboardingDone || !prayerData) return;
+    scheduleNativePrayerNotifications(prayerData, settings.prayerModes).catch(() => {});
+  }, [settings.onboardingDone, prayerData, settings.prayerModes]);
+
+  useEffect(() => {
+    if (!settings.onboardingDone) return;
+    const pool = [
+      ...(settings.dhikrReminderPhrases || []),
+      ...(settings.dhikrReminderCustomPhrase?.trim() ? [settings.dhikrReminderCustomPhrase.trim()] : []),
+    ].filter(Boolean);
+    scheduleNativeDhikrNotifications(
+      Boolean(settings.dhikrReminderEnabled),
+      Number(settings.dhikrReminderIntervalMin) || 10,
+      pool
+    ).catch(() => {});
+  }, [
+    settings.onboardingDone,
+    settings.dhikrReminderEnabled,
+    settings.dhikrReminderIntervalMin,
+    settings.dhikrReminderPhrases,
+    settings.dhikrReminderCustomPhrase,
+  ]);
+
   // Periodic Salawat & Dhikr Voice Reminder scheduler
   const getNextDhikrPhrase = () => {
     const list = [
@@ -228,24 +254,39 @@ export default function App() {
 
   useEffect(() => {
     if (!settings.onboardingDone || !settings.dhikrReminderEnabled) return;
-    const intervalMin = Math.max(1, Number(settings.dhikrReminderIntervalMin) || 15);
-    const timer = window.setInterval(() => {
-      // Do not interrupt an active mandatory Adhan overlay
-      if (adhanAlert) return;
-      const phrase = getNextDhikrPhrase();
-      const repeats = Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 3));
-      setDhikrAlert({ phrase, repeats });
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification('تذكير بالصلاة على النبي ﷺ والذكر', { body: phrase });
-        } catch {
-          // ignore
+    if (adhanAlert) return;
+    const intervalMs = Math.max(1, Number(settings.dhikrReminderIntervalMin) || 10) * 60_000;
+    const targetKey = 'aldeen_next_dhikr_at';
+    const currentMs = now.getTime();
+
+    let nextAt = 0;
+    try {
+      nextAt = Number(localStorage.getItem(targetKey) || 0);
+      if (!nextAt || !Number.isFinite(nextAt)) {
+        nextAt = currentMs + intervalMs;
+        localStorage.setItem(targetKey, String(nextAt));
+        return;
+      }
+      if (currentMs >= nextAt) {
+        // Schedule the next exact firing once before raising the alert
+        localStorage.setItem(targetKey, String(currentMs + intervalMs));
+        const phrase = getNextDhikrPhrase();
+        const repeats = Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 3));
+        setDhikrAlert({ phrase, repeats });
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification('تذكير بالصلاة على النبي ﷺ والذكر', { body: phrase });
+          } catch {
+            // ignore
+          }
         }
       }
-    }, intervalMin * 60_000);
-    return () => window.clearInterval(timer);
+    } catch {
+      // ignore storage errors
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    now,
     settings.onboardingDone,
     settings.dhikrReminderEnabled,
     settings.dhikrReminderIntervalMin,
@@ -395,11 +436,11 @@ export default function App() {
     <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#081511] text-[#12241E] dark:text-[#ECF2EF] flex flex-col">
       {/* Top Bar (Hidden on mobile Home where the atmospheric banner already houses title, bell & settings) */}
       <header
-        className={`sticky top-0 z-30 h-14 bg-[#F7F6F2]/95 dark:bg-[#081511]/95 backdrop-blur-md border-b border-[#064E3B]/10 dark:border-white/10 ${
-          screen === 'home' ? 'hidden md:block' : ''
+        className={`sticky top-0 z-30 pt-safe bg-[#F7F6F2]/95 dark:bg-[#081511]/95 backdrop-blur-md border-b border-[#064E3B]/10 dark:border-white/10 ${
+          screen === 'sheikh' ? 'hidden' : screen === 'home' ? 'hidden md:block' : ''
         }`}
       >
-        <div className="max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
           {/* Zone 1: Brand wordmark */}
           <button
             type="button"
@@ -573,10 +614,10 @@ export default function App() {
       <main
         className={`flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 ${
           screen === 'home'
-            ? 'pt-3 sm:pt-5 pb-24 md:pb-10'
+            ? 'pt-safe sm:pt-5 pb-28 md:pb-10'
             : screen === 'quran'
-            ? 'pt-2 pb-20 md:pb-8'
-            : 'pt-5 pb-24 md:pb-10'
+            ? 'pt-2 pb-24 md:pb-8'
+            : 'pt-4 pb-28 md:pb-10'
         }`}
       >
         {screen === 'home' && (
@@ -674,7 +715,16 @@ export default function App() {
           <TasbeehView
             settings={settings}
             onUpdateSettings={updateSettings}
-            onOpenReminders={() => navigate('settings')}
+            onOpenReminders={() => navigate('repeat')}
+            onBack={() => navigate('home')}
+          />
+        )}
+
+        {screen === 'repeat' && (
+          <RepeatReminderView
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            onPreviewNow={(phrase, repeats) => setDhikrAlert({ phrase, repeats })}
             onBack={() => navigate('home')}
           />
         )}
@@ -789,10 +839,11 @@ export default function App() {
       </main>
 
       {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
+      {screen !== 'sheikh' && (
       <nav
         data-tour-id="tour-nav"
         aria-label="شريط التنقل السفلي"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-[#F7F6F2]/95 dark:bg-[#081511]/95 backdrop-blur-md border-t border-[#064E3B]/12 dark:border-white/12 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 pointer-events-auto select-none min-h-16 h-auto pt-1.5 pb-safe bg-[#F7F6F2]/98 dark:bg-[#081511]/98 backdrop-blur-md border-t border-[#064E3B]/12 dark:border-white/12 grid grid-cols-5 items-center"
       >
         {NAV_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -816,6 +867,7 @@ export default function App() {
           );
         })}
       </nav>
+      )}
 
       <OfflineBanner />
 

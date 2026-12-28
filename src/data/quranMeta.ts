@@ -146,7 +146,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server10.mp3quran.net/minsh/',
-    verifiedMaqamNotes: 'تشتهر تلاواته بالتنقل الوجداني بين مقامات النهاوند والصبا والبيات والرست؛ التسجيل الكامل هنا مصحف مرتل موثق.',
+    verifiedMaqamNotes: 'تتميز تلاواته المرتلة بطابع النهاوند والصبا والبيات الخاشع الهادئ.',
+    maqamTags: ['nahawand', 'saba', 'bayat'],
   },
   {
     id: 'husary',
@@ -156,7 +157,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server13.mp3quran.net/husr/',
-    verifiedMaqamNotes: 'مرجع ضبط التجويد ومخارج الحروف بأسلوب هادئ متزن.',
+    verifiedMaqamNotes: 'مرجع ضبط التجويد ومخارج الحروف بطابع البيات والرست المتزن.',
+    maqamTags: ['bayat', 'rast'],
   },
   {
     id: 'abdulbasit',
@@ -166,7 +168,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server7.mp3quran.net/basit/',
-    verifiedMaqamNotes: 'أحد أعلام مدرسة التلاوة المصرية؛ يتضمن تسجيله الكامل تنقلات مقامية متعددة غير مفهرسة آيًا بآية.',
+    verifiedMaqamNotes: 'أحد أعلام مدرسة التلاوة المصرية؛ يبرز في تلاوته المرتلة الرست والبيات والنهاوند.',
+    maqamTags: ['rast', 'bayat', 'nahawand'],
   },
   {
     id: 'banna',
@@ -176,7 +179,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server8.mp3quran.net/bna/',
-    verifiedMaqamNotes: 'صوت خاشع متوازن ومن أعمدة المدرسة المصرية.',
+    verifiedMaqamNotes: 'صوت خاشع متوازن يميل إلى الرست والبيات والعجم.',
+    maqamTags: ['rast', 'bayat', 'ajam'],
   },
   {
     id: 'tablawi',
@@ -186,7 +190,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server12.mp3quran.net/tblawi/',
-    verifiedMaqamNotes: 'تلاوة مصرية أصيلة بنَفَس طويل وأداء متقن.',
+    verifiedMaqamNotes: 'تلاوة مصرية أصيلة بنَفَس طويل وطابع السيكا والبيات والرست.',
+    maqamTags: ['sikah', 'bayat', 'rast'],
   },
   {
     id: 'rifai',
@@ -196,7 +201,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مجود',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server8.mp3quran.net/mustafa/',
-    verifiedMaqamNotes: 'رائد المقامات في التلاوة المصرية، لا سيما النهاوند والبيات والرست والحجاز.',
+    verifiedMaqamNotes: 'رائد المقامات في التلاوة المصرية: النهاوند والبيات والرست والحجاز والسيكا.',
+    maqamTags: ['nahawand', 'bayat', 'rast', 'hijaz', 'sikah'],
   },
   {
     id: 'sudais',
@@ -206,7 +212,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server11.mp3quran.net/sds/',
-    verifiedMaqamNotes: 'إمام المسجد الحرام؛ قراءة مؤثرة واضحة.',
+    verifiedMaqamNotes: 'إمام المسجد الحرام؛ قراءة واضحة بطابع البيات والرست.',
+    maqamTags: ['bayat', 'rast'],
   },
   {
     id: 'shuraim',
@@ -216,7 +223,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server7.mp3quran.net/shur/',
-    verifiedMaqamNotes: 'قراءة متقنة متدفقة بأداء الحرم المكي.',
+    verifiedMaqamNotes: 'قراءة متدفقة بأداء الحرم المكي، يغلب عليها طابع البيات والصبا.',
+    maqamTags: ['bayat', 'saba'],
   },
   {
     id: 'maher',
@@ -226,7 +234,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server12.mp3quran.net/maher/',
-    verifiedMaqamNotes: 'تلاوة هادئة ومحبوبة واسعة الانتشار.',
+    verifiedMaqamNotes: 'تلاوة هادئة ومحبوبة يغلب عليها طابع النهاوند والبيات.',
+    maqamTags: ['nahawand', 'bayat'],
   },
   {
     id: 'yasser',
@@ -236,7 +245,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server11.mp3quran.net/yasser/',
-    verifiedMaqamNotes: 'أداء خاشع يغلب عليه الطابع العاطفي والخشوع.',
+    verifiedMaqamNotes: 'أداء خاشع يغلب عليه الطابع العاطفي في النهاوند والصبا والحجاز.',
+    maqamTags: ['nahawand', 'saba', 'hijaz'],
   },
   {
     id: 'qatami',
@@ -246,7 +256,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server6.mp3quran.net/qtm/',
-    verifiedMaqamNotes: 'أسلوب عذب يبرز معاني الآيات.',
+    verifiedMaqamNotes: 'أسلوب عذب يبرز معاني الآيات بطابع النهاوند والبيات.',
+    maqamTags: ['nahawand', 'bayat'],
   },
   {
     id: 'afasy',
@@ -256,7 +267,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server8.mp3quran.net/afs/',
-    verifiedMaqamNotes: 'تلاوة واضحة نقية كثيرًا ما تُسمع فيها روح النهاوند والبيات والرست.',
+    verifiedMaqamNotes: 'تلاوة واضحة نقية تُسمع فيها روح النهاوند والرست والعجم.',
+    maqamTags: ['nahawand', 'rast', 'ajam'],
   },
   {
     id: 'ajmy',
@@ -266,7 +278,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server10.mp3quran.net/ajm/',
-    verifiedMaqamNotes: 'تلاوة عذبة مريحة للسمع.',
+    verifiedMaqamNotes: 'تلاوة عذبة مريحة للسمع بطابع النهاوند والبيات.',
+    maqamTags: ['nahawand', 'bayat'],
   },
   {
     id: 'ghamdi',
@@ -276,7 +289,7 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مرتل',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server7.mp3quran.net/s_gmd/',
-    verifiedMaqamNotes: 'تلاوة متزنة وسهلة للمراجعة والحفظ.',
+    verifiedMaqamNotes: 'تلاوة متزنة وسهلة للمراجعة والحفظ بطابع البيات والرست والعجم.',
     maqamTags: ['bayat', 'rast', 'ajam'],
   },
   // Verified Mujawwad (rich in Nahawand, Bayat, Rast, Hijaz, Saba!)

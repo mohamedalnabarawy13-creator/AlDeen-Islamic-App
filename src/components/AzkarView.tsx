@@ -9,6 +9,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { DUA_CATEGORIES, DUAS_LIST, TASBEEH_PHRASES } from '../data/duasData';
+import { apiUrl, safeParseJson } from '../services/api';
 import { storage } from '../services/storage';
 import { BookmarkItem } from '../types/app';
 import { PageHeader, TTSButton } from './CommonUI';
@@ -50,12 +51,16 @@ export function AzkarView({
     }
     setAiLoading(true);
     try {
-      const res = await fetch('/api/search/spiritual', {
+      const res = await fetch(apiUrl('/api/search/spiritual'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query, scope: 'dua' }),
       });
-      const json = await res.json();
+      const json = await safeParseJson<{
+        intro: string;
+        items: Array<{ title: string; text: string; source: string; authenticity: string; reason: string }>;
+        error?: string;
+      }>(res);
       if (!res.ok) throw new Error(json.error || 'تعذر البحث الآن.');
       setAiResult(json);
     } catch (err) {

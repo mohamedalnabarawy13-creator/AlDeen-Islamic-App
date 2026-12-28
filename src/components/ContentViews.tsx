@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ENCYCLOPEDIA_TOPICS, EncyclopediaTopic, STORIES_DATA, StoryEntry } from '../data/contentData';
 import { SURAHS } from '../data/quranMeta';
+import { apiUrl, safeParseJson } from '../services/api';
 import { AppScreen, SurahMeta, UserSettings } from '../types/app';
 import { PageHeader, TTSButton } from './CommonUI';
 import { StoryNarratorView } from './StoryNarratorView';
@@ -110,7 +111,7 @@ export function StoriesView({
     }
     setLoadingSurah(true);
     try {
-      const res = await fetch('/api/quran/about-surah', {
+      const res = await fetch(apiUrl('/api/quran/about-surah'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -120,7 +121,7 @@ export function StoriesView({
           ayahCount: s.ayahCount,
         }),
       });
-      const json = await res.json();
+      const json = await safeParseJson<Record<string, any> & { error?: string }>(res);
       if (!res.ok) throw new Error(json.error || 'تعذر التحميل.');
       setSurahInfo(json);
     } catch (e) {

@@ -11,6 +11,7 @@ export type AppScreen =
   | 'learn-prayer'
   | 'azkar'
   | 'tasbeeh'
+  | 'repeat'
   | 'hadith'
   | 'stories'
   | 'encyclopedia'

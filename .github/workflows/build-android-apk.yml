@@ -55,10 +55,12 @@ jobs:
         run: npm install --legacy-peer-deps
 
       - name: Build web app (dist/)
+        env:
+          VITE_API_BASE_URL: https://ais-pre-6eim2p4vcpm3qlo6l7hzff-954002634490.europe-west2.run.app
         run: npx vite build
 
-      - name: Install Capacitor 7 (Android)
-        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+      - name: Install Capacitor 7 (Android + Local Notifications + Native TTS)
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capacitor-community/text-to-speech@6.1.0
 
       - name: Add Android platform & sync web assets
         run: |
@@ -128,6 +130,8 @@ jobs:
               "android.permission.WAKE_LOCK",
               "android.permission.ACCESS_FINE_LOCATION",
               "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
           ]
           lines_to_add = [
               f'    <uses-permission android:name="{p}" />'
@@ -140,15 +144,98 @@ jobs:
               if marker not in content:
                   raise SystemExit("Could not find <application marker in AndroidManifest.xml")
               content = content.replace(marker, "\n".join(lines_to_add) + "\n\n    " + marker, 1)
-              with open(manifest_path, "w", encoding="utf-8") as f:
-                  f.write(content)
 
-          # Validate XML syntax before Gradle compiles resources
+          if "android.intent.action.TTS_SERVICE" not in content:
+              tts_query = (
+                  "    <queries>\n"
+                  "        <intent>\n"
+                  '            <action android:name="android.intent.action.TTS_SERVICE" />\n'
+                  "        </intent>\n"
+                  "    </queries>\n\n"
+              )
+              content = content.replace("<application", tts_query + "    <application", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(content)
+
           ET.parse(manifest_path)
           print("AndroidManifest.xml updated and validated OK")
+
+          # Ensure Android 15+ respects safe system bars (no overlap with clock or bottom nav buttons)
+          styles_path = "android/app/src/main/res/values/styles.xml"
+          if os.path.exists(styles_path):
+              with open(styles_path, "r", encoding="utf-8") as f:
+                  s_content = f.read()
+              if "windowOptOutEdgeToEdgeEnforcement" not in s_content:
+                  item = '        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>\n        <item name="android:statusBarColor">#04281E</item>\n        <item name="android:navigationBarColor">#081511</item>\n'
+                  target_idx = s_content.find('name="AppTheme.NoActionBar"')
+                  if target_idx == -1:
+                      target_idx = s_content.find('name="AppTheme"')
+                  if target_idx != -1:
+                      close_idx = s_content.find("</style>", target_idx)
+                  else:
+                      close_idx = s_content.find("</style>")
+                  if close_idx != -1:
+                      s_content = s_content[:close_idx] + item + "    " + s_content[close_idx:]
+                      with open(styles_path, "w", encoding="utf-8") as f:
+                          f.write(s_content)
+              ET.parse(styles_path)
+              print("styles.xml updated and validated OK")
+
+          # Enable Android Immersive Sticky Fullscreen Mode in MainActivity.java
+          # so bottom back/home/recents buttons auto-hide when entering the app
+          import glob
+          for ma_path in glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True):
+              with open(ma_path, "r", encoding="utf-8") as f:
+                  ma = f.read()
+              if "hideSystemBars" not in ma and "extends BridgeActivity" in ma:
+                  imports_block = (
+                      "import android.os.Bundle;\n"
+                      "import android.view.View;\n"
+                      "import androidx.core.view.WindowCompat;\n"
+                      "import androidx.core.view.WindowInsetsCompat;\n"
+                      "import androidx.core.view.WindowInsetsControllerCompat;\n"
+                  )
+                  ma = ma.replace(
+                      "import com.getcapacitor.BridgeActivity;",
+                      "import com.getcapacitor.BridgeActivity;\n" + imports_block,
+                      1,
+                  )
+                  immersive_code = (
+                      "    @Override\n"
+                      "    protected void onCreate(Bundle savedInstanceState) {\n"
+                      "        super.onCreate(savedInstanceState);\n"
+                      "        hideSystemBars();\n"
+                      "    }\n\n"
+                      "    @Override\n"
+                      "    public void onWindowFocusChanged(boolean hasFocus) {\n"
+                      "        super.onWindowFocusChanged(hasFocus);\n"
+                      "        if (hasFocus) hideSystemBars();\n"
+                      "    }\n\n"
+                      "    private void hideSystemBars() {\n"
+                      "        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);\n"
+                      "        WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());\n"
+                      "        if (ctrl != null) {\n"
+                      "            ctrl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);\n"
+                      "            ctrl.hide(WindowInsetsCompat.Type.systemBars());\n"
+                      "        } else {\n"
+                      "            getWindow().getDecorView().setSystemUiVisibility(\n"
+                      "                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY\n"
+                      "                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION\n"
+                      "                | View.SYSTEM_UI_FLAG_FULLSCREEN\n"
+                      "            );\n"
+                      "        }\n"
+                      "    }\n"
+                  )
+                  last_brace = ma.rfind("}")
+                  if last_brace != -1:
+                      ma = ma[:last_brace] + immersive_code + "}\n"
+                      with open(ma_path, "w", encoding="utf-8") as f:
+                          f.write(ma)
+                      print(f"Immersive fullscreen patched in {ma_path}")
           PY
 
-          # Resize app icon safely from public/pwa-512x512.png into mipmap folders
+          # Resize ornate Quran app icon safely into all Android mipmap folders
           IM_CMD=""
           if command -v magick >/dev/null 2>&1; then
             IM_CMD="magick"
@@ -157,14 +244,18 @@ jobs:
           fi
 
           if [ -f "public/pwa-512x512.png" ] && [ -n "${IM_CMD}" ]; then
-            for entry in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            FG_SRC="public/pwa-maskable-512x512.png"
+            if [ ! -f "$FG_SRC" ]; then FG_SRC="public/pwa-512x512.png"; fi
+            for entry in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
               density="${entry%%:*}"
-              size="${entry##*:}"
+              rest="${entry#*:}"
+              size="${rest%%:*}"
+              fg_size="${rest##*:}"
               dir="android/app/src/main/res/mipmap-${density}"
               if [ -d "$dir" ]; then
                 "${IM_CMD}" public/pwa-512x512.png -resize "${size}x${size}" "PNG32:${dir}/ic_launcher.png" || true
                 "${IM_CMD}" public/pwa-512x512.png -resize "${size}x${size}" "PNG32:${dir}/ic_launcher_round.png" || true
-                "${IM_CMD}" public/pwa-512x512.png -resize "${size}x${size}" "PNG32:${dir}/ic_launcher_foreground.png" || true
+                "${IM_CMD}" "${FG_SRC}" -resize "${fg_size}x${fg_size}" "PNG32:${dir}/ic_launcher_foreground.png" || true
               fi
             done
           fi

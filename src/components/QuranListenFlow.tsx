@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,9 +18,7 @@ import {
 import {
   getSurahAudioUrl,
   getSurahMeta,
-  MAQAMAT,
   RECITERS,
-  RIWAYAT_LIST,
   SURAHS,
 } from '../data/quranMeta';
 import {
@@ -47,17 +45,23 @@ export function QuranListenFlow({
   initialSurah = 1,
   onCloseToQuran,
 }: QuranListenFlowProps) {
-  // Exact 4-page sequential flow required by user specification:
-  // 1: Choose Surah -> 2: Choose Reciter -> 3: Choose Maqam -> 4: Listen Player
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  // Clean 3-page Tarteel-focused flow:
+  // 1: Choose Surah -> 2: Choose Sheikh (Murattal Tarteel) -> 3: Start Reciting Immediately
+  const tarteelReciters = useMemo(
+    () => RECITERS.filter((r) => r.style === 'مرتل' && r.riwayah === 'حفص عن عاصم'),
+    []
+  );
+
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedSurah, setSelectedSurah] = useState(initialSurah);
-  const [selectedReciterId, setSelectedReciterId] = useState(settings.defaultReciterId || 'minshawi');
-  const [selectedMaqamId, setSelectedMaqamId] = useState(settings.defaultMaqamId || 'nahawand');
+  const [selectedReciterId, setSelectedReciterId] = useState(() => {
+    const match = tarteelReciters.find((r) => r.id === settings.defaultReciterId);
+    return match ? match.id : (tarteelReciters[0]?.id || 'minshawi');
+  });
 
   const [surahQuery, setSurahQuery] = useState('');
   const [reciterQuery, setReciterQuery] = useState('');
   const [reciterRegion, setReciterRegion] = useState<'all' | 'egypt' | 'saudi' | 'arab'>('all');
-  const [riwayahFilter, setRiwayahFilter] = useState<string>('all');
 
   // Audio player state
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -65,7 +69,7 @@ export function QuranListenFlow({
   const [isBuffering, setIsBuffering] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
-  const [volume, setVolume] = useState(0.9);
+  const [volume, setVolume] = useState(0.95);
   const [autoNext, setAutoNext] = useState(true);
   const [repeatSurah, setRepeatSurah] = useState(false);
   const [continuousMode, setContinuousMode] = useState(false);
@@ -75,18 +79,18 @@ export function QuranListenFlow({
   // Offline downloads
   const [downloads, setDownloads] = useState<DownloadedSurah[]>(() => storage.getDownloads());
   const [downloading, setDownloading] = useState(false);
+  const [dlProgress, setDlProgress] = useState(0);
   const [dlMessage, setDlMessage] = useState('');
 
   const surah = getSurahMeta(selectedSurah);
-  const reciter = RECITERS.find((r) => r.id === selectedReciterId) || RECITERS[0];
-  const maqam = MAQAMAT.find((m) => m.id === selectedMaqamId) || MAQAMAT[0];
+  const reciter = tarteelReciters.find((r) => r.id === selectedReciterId) || tarteelReciters[0];
   const streamUrl = getSurahAudioUrl(reciter.baseUrl, surah.number);
   const dlKey = `${reciter.id}_${surah.number}`;
   const isDownloaded = downloads.some((d) => d.key === dlKey);
 
-  // Load real audio when entering step 4 or changing surah/reciter
+  // Load real Tarteel recitation immediately when entering Step 3 or switching Surah/Sheikh
   useEffect(() => {
-    if (step !== 4) return;
+    if (step !== 3) return;
     let cancelled = false;
     let objectUrlToRevoke: string | null = null;
     setAudioError('');
@@ -170,23 +174,37 @@ export function QuranListenFlow({
 
   const handleDownload = async () => {
     setDlMessage('');
+    setDlProgress(0);
     if (!navigator.onLine) {
       setDlMessage('التنزيل يحتاج اتصالًا بالإنترنت.');
       return;
     }
     setDownloading(true);
     try {
-      const rec = await downloadSurahAudio(streamUrl, {
-        key: dlKey,
-        reciterId: reciter.id,
-        reciterName: reciter.name,
-        surahNumber: surah.number,
-        surahName: surah.name,
-        url: streamUrl,
-      });
+      const rec = await downloadSurahAudio(
+        streamUrl,
+        {
+          key: dlKey,
+          reciterId: reciter.id,
+          reciterName: reciter.name,
+          surahNumber: surah.number,
+          surahName: surah.name,
+          url: streamUrl,
+        },
+        (pct, loaded, total) => {
+          setDlProgress(pct);
+          setDlMessage(
+            total > 0
+              ? `جارٍ التنزيل... ${pct}% (${formatBytes(loaded)} / ${formatBytes(total)})`
+              : `جارٍ التنزيل... ${formatBytes(loaded)}`
+          );
+        }
+      );
       setDownloads(storage.getDownloads());
-      setDlMessage(`تم التنزيل بنجاح (${formatBytes(rec.sizeBytes)}) للاستماع دون إنترنت.`);
+      setDlProgress(100);
+      setDlMessage(`تم التنزيل كاملًا بنجاح (${formatBytes(rec.sizeBytes)}) ويمكنك الآن سماعها دون إنترنت.`);
     } catch (e) {
+      setDlProgress(0);
       setDlMessage(e instanceof Error ? e.message : 'تعذر تنزيل السورة الآن.');
     } finally {
       setDownloading(false);
@@ -217,25 +235,23 @@ export function QuranListenFlow({
         onError={() => {
           setIsBuffering(false);
           setIsPlaying(false);
-          setAudioError('تعذر تشغيل التلاوة حاليًا من الخادم، تحقق من الاتصال أو جرّب قارئًا آخر.');
+          setAudioError('تعذر تشغيل التلاوة حاليًا من الخادم، تحقق من الاتصال أو جرّب شيخًا آخر.');
         }}
       />
 
-      {/* Top Step Bar */}
+      {/* Top Step Bar (3 clean steps) */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#064E3B]/10 dark:border-white/10">
         <div>
           <h1 className="text-xl sm:text-2xl font-display font-bold">
             {step === 1 && '١. اختيار السورة'}
-            {step === 2 && '٢. اختيار القارئ'}
-            {step === 3 && '٣. اختيار المقام'}
-            {step === 4 && '٤. الاستماع للقرآن الكريم'}
+            {step === 2 && '٢. اختيار الشيخ (ترتيل متقن)'}
+            {step === 3 && '٣. الاستماع للترتيل مباشرةً'}
           </h1>
           <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
-            الخطوة {step} من 4 · الاستماع الكامل للقرآن
+            الخطوة {step} من 3 · المصحف المرتل
           </p>
         </div>
 
-        {/* Red X close button required on Step 4 top-right (in RTL top-left/edge visually; let's render crisp red X!) */}
         <button
           type="button"
           onClick={() => {
@@ -297,15 +313,19 @@ export function QuranListenFlow({
         </div>
       )}
 
-      {/* Step 2: Choose Reciter */}
+      {/* Step 2: Choose Sheikh (pure Tarteel / Murattal — NO Maqamat, NO Riwayat clutter!) */}
       {step === 2 && (
         <div className="space-y-4">
+          <div className="rounded-xl p-3.5 bg-[#F6F0E1] dark:bg-[#152820] border border-[#C5A059]/35 text-xs sm:text-sm text-[#2A3F37] dark:text-[#D1DDD8]">
+            اختر الشيخ لتبدأ تلاوة <strong>سورة {surah.name}</strong> المرتلة مباشرةً في الخطوة التالية.
+          </div>
+
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               value={reciterQuery}
               onChange={(e) => setReciterQuery(e.target.value)}
-              placeholder="ابحث باسم القارئ..."
+              placeholder="ابحث باسم الشيخ..."
               className="flex-1 rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-2.5 text-sm"
             />
             <div className="flex items-center gap-1 p-1 rounded-xl bg-[#064E3B]/8 dark:bg-white/10">
@@ -333,69 +353,42 @@ export function QuranListenFlow({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                ['all', 'كل الروايات'],
-                ['حفص عن عاصم', 'حفص عن عاصم'],
-                ['ورش عن نافع', 'ورش عن نافع'],
-                ['قالون عن نافع', 'قالون عن نافع'],
-                ['الدوري عن أبي عمرو', 'الدوري عن أبي عمرو'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setRiwayahFilter(val)}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
-                  riwayahFilter === val
-                    ? 'bg-[#064E3B] text-[#F0D58B] border-[#064E3B]'
-                    : 'border-[#064E3B]/15 dark:border-white/15 bg-white dark:bg-[#0F231C]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {RECITERS.filter(
-              (r) =>
-                (reciterRegion === 'all' || r.region === reciterRegion) &&
-                (riwayahFilter === 'all' || r.riwayah === riwayahFilter) &&
-                (r.name.includes(reciterQuery) || r.riwayah.includes(reciterQuery) || r.style.includes(reciterQuery))
-            ).map((r) => {
-              const active = r.id === selectedReciterId;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedReciterId(r.id);
-                    onUpdateSettings({ defaultReciterId: r.id });
-                    setStep(3);
-                  }}
-                  className={`p-4 rounded-xl border text-right space-y-1.5 cursor-pointer transition-colors ${
-                    active
-                      ? 'border-[#064E3B] bg-[#064E3B]/10 dark:border-[#C5A059] dark:bg-[#C5A059]/15'
-                      : 'border-[#064E3B]/12 dark:border-white/12 bg-white dark:bg-[#0F231C] hover:border-[#064E3B]/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold">{r.name}</p>
-                    <span className="text-xs text-[#8A6721] dark:text-[#DFC389]">
-                      {r.regionLabel} · {r.style}
+            {tarteelReciters
+              .filter(
+                (r) =>
+                  (reciterRegion === 'all' || r.region === reciterRegion) &&
+                  r.name.includes(reciterQuery)
+              )
+              .map((r) => {
+                const active = r.id === selectedReciterId;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedReciterId(r.id);
+                      onUpdateSettings({ defaultReciterId: r.id });
+                      setStep(3);
+                    }}
+                    className={`p-4 rounded-2xl border text-right flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                      active
+                        ? 'border-[#064E3B] bg-[#064E3B]/10 dark:border-[#C5A059] dark:bg-[#C5A059]/15'
+                        : 'border-[#064E3B]/12 dark:border-white/12 bg-white dark:bg-[#0F231C] hover:border-[#C5A059]'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <p className="text-sm sm:text-base font-bold">{r.name}</p>
+                      <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">
+                        {r.regionLabel} · تلاوة مرتلة متقنة
+                      </p>
+                    </div>
+                    <span className="w-10 h-10 rounded-full bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#F5DE9E] flex items-center justify-center shrink-0">
+                      <Play className="w-4 h-4 fill-current -mr-0.5" />
                     </span>
-                  </div>
-                  <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
-                    الرواية: {r.riwayah}
-                  </p>
-                  <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE] leading-5">
-                    {r.verifiedMaqamNotes}
-                  </p>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
           </div>
 
           <button
@@ -409,74 +402,8 @@ export function QuranListenFlow({
         </div>
       )}
 
-      {/* Step 3: Choose Maqam (clearly separate from Riwayat!) */}
+      {/* Step 3: Immediate Tarteel Audio Player */}
       {step === 3 && (
-        <div className="space-y-5">
-          <div className="rounded-xl p-4 bg-[#F6F0E1] dark:bg-[#152820] border border-[#C5A059]/35 text-xs sm:text-sm leading-7 text-[#2A3F37] dark:text-[#D1DDD8]">
-            <strong>توضيح مهم حول المقامات والروايات:</strong> المقامات الصوتية (مثل النهاوند والبيات والرست) تصف الطابع النغمي للأداء، وتختلف تمامًا عن الروايات القرآنية (مثل حفص وشعبة وورش). لا نعدّل أي تسجيل صوتي أو ننسب مقامًا واحدًا لتلاوة غير مفهرسة.
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {MAQAMAT.map((m) => {
-              const active = m.id === selectedMaqamId;
-              const isNahawand = m.id === 'nahawand';
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedMaqamId(m.id);
-                    onUpdateSettings({ defaultMaqamId: m.id });
-                    setStep(4);
-                  }}
-                  className={`p-4 rounded-xl border text-right space-y-2 cursor-pointer transition-colors ${
-                    active || isNahawand
-                      ? 'border-[#C5A059] bg-[#F6F0E1]/60 dark:bg-[#1A2D25]'
-                      : 'border-[#064E3B]/12 dark:border-white/12 bg-white dark:bg-[#0F231C]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-base font-display font-bold">
-                      مقام {m.name} {isNahawand ? '· اختيار مفضل' : ''}
-                    </h3>
-                    <span className="text-xs text-[#8A6721] dark:text-[#DFC389]">{m.mood}</span>
-                  </div>
-                  <p className="text-xs text-[#3C5149] dark:text-[#BACBC4] leading-6">{m.description}</p>
-                  <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
-                    من أعلامه: {m.famousReciters}
-                  </p>
-                  <p className="text-[11px] text-[#8A6721] dark:text-[#DFC389] leading-5">
-                    {m.availabilityNote}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="rounded-xl p-4 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10">
-            <p className="text-xs font-semibold mb-2">الروايات القرآنية (مستقلة عن المقامات):</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#4A5E56] dark:text-[#A3B6AE]">
-              {RIWAYAT_LIST.map((rv) => (
-                <span key={rv.id}>
-                  <strong>{rv.name}</strong> — {rv.status}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setStep(2)}
-            className="min-h-[42px] px-4 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>العودة لاختيار القارئ</span>
-          </button>
-        </div>
-      )}
-
-      {/* Step 4: Elegant Audio Player */}
-      {step === 4 && (
         <div className="space-y-5 max-w-3xl mx-auto">
           <div className="overflow-hidden rounded-2xl border border-[#C5A059]/30 bg-white dark:bg-[#0F231C]">
             <div className="relative h-44 sm:h-52">
@@ -487,14 +414,12 @@ export function QuranListenFlow({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#04281E]/95 via-[#04281E]/55 to-transparent flex flex-col justify-end p-5 text-white">
                 <p className="text-xs text-[#DFC389]">
-                  سورة رقم {surah.number} · {surah.ayahCount} آية · {isOfflineSource ? 'تعمل من الجهاز دون إنترنت' : 'بث مباشر من المصحف المرتل'}
+                  سورة رقم {surah.number} · {surah.ayahCount} آية · {isOfflineSource ? 'تعمل من الجهاز دون إنترنت' : 'تلاوة مرتلة متقنة'}
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-display font-bold mt-1">
                   سورة {surah.name}
                 </h2>
-                <p className="text-sm text-white/85">
-                  {reciter.name} · المقام المختار: {maqam.name} (الرواية: {reciter.riwayah})
-                </p>
+                <p className="text-sm text-white/90">{reciter.name}</p>
               </div>
             </div>
 
@@ -624,10 +549,7 @@ export function QuranListenFlow({
                     تغيير السورة
                   </button>
                   <button type="button" onClick={() => setStep(2)} className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer">
-                    تغيير القارئ
-                  </button>
-                  <button type="button" onClick={() => setStep(3)} className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer">
-                    تغيير المقام
+                    تغيير الشيخ
                   </button>
                 </div>
 
@@ -647,11 +569,19 @@ export function QuranListenFlow({
                   <span>{isDownloaded ? 'محمّلة دون إنترنت' : downloading ? 'جارٍ التنزيل...' : 'تنزيل للسماع دون إنترنت'}</span>
                 </button>
               </div>
+              {(downloading || dlProgress > 0) && (
+                <div className="w-full h-2 rounded-full bg-[#064E3B]/10 dark:bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-l from-[#C5A059] to-[#064E3B] transition-all duration-200"
+                    style={{ width: `${dlProgress}%` }}
+                  />
+                </div>
+              )}
               {dlMessage && (
-                <p className="text-xs text-[#064E3B] dark:text-[#DFC389]">{dlMessage}</p>
+                <p className="text-xs text-[#064E3B] dark:text-[#DFC389] font-medium">{dlMessage}</p>
               )}
               <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
-                ملاحظة علمية: التسجيل المعروض تلاوة كاملة أصلية من خوادم المصحف المرتل ({reciter.riwayah}). لا نُعدّل الملفات الصوتية اصطناعيًا.
+                تلاوة كاملة أصلية مرتّلة بصوت {reciter.name} مباشرة من خوادم المصحف المرتل.
               </p>
             </div>
           </div>

@@ -19,6 +19,7 @@ import {
   Lightbulb,
   MessageSquare,
   Radio,
+  Repeat,
   ScrollText,
   Search,
   Settings,
@@ -91,6 +92,7 @@ export function HomeView({
   }> = [
     { id: 'quran', label: 'القرآن الكريم', icon: BookOpen },
     { id: 'tasbeeh', label: 'السبحة', icon: Sparkles },
+    { id: 'repeat', label: 'التكرار', icon: Repeat },
     { id: 'azkar', label: 'الأذكار والأدعية', icon: HeartHandshake },
     { id: 'quran-listen', label: 'الاستماع', icon: Headphones },
     { id: 'sheikh', label: 'اسأل الشيخ', icon: MessageSquare },

@@ -30,7 +30,15 @@ const SHEIKH_SYSTEM_INSTRUCTION = `أنت مساعد علمي إسلامي مت�
 5. في المسائل الفقهية الخلافية، اعرض أهم الأقوال المعتبرة بأمانة وإنصاف ولا تقدّم رأيًا واحدًا على أنه إجماع.
 6. إذا كنت غير متأكد من نص أو حكم، فقل بوضوح: «لا أعلم» أو «يُنصح بمراجعة دار الإفتاء أو عالم متخصص».
 7. تجنب الإفتاء القاطع في القضايا الشخصية المعقدة (مثل الطلاق والمواريث الدقيقة والقضايا القضائية).
-8. قاعدة تنسيق صارمة جدًا: يُمنع منعًا باتًا استخدام أي رموز تنسيق مثل ** أو * أو # أو ## أو ### أو _ أو \` أو الشرطات - في بداية السطور. اكتب نصًا عربيًا صافيًا تمامًا، واجعل العناوين القصيرة على سطر مستقل ينتهي بنقطتين : مثل (الحكم الشرعي:) أو (الخلاصة:) أو (الأدلة:) أو (خطوات العمل:)، واستخدم الترقيم العربي البسيط مثل (1. ) فقط عند الحاجة.`;
+8. قاعدة تنسيق صارمة جدًا: يُمنع منعًا باتًا استخدام أي رموز تنسيق مثل ** أو * أو # أو ## أو ### أو _ أو \` أو الشرطات - في بداية السطور. اكتب نصًا عربيًا صافيًا تمامًا، وقسّم كل إجابة بهدوء ووضوح ليسهل تلوينها وقراءتها، بوضع كل عنوان قصير على سطر مستقل ينتهي بنقطتين : بهذا الترتيب الجميل حسب ما يناسب السؤال:
+الإجابة المباشرة:
+التفسير والشرح:
+الدليل من القرآن:
+الحديث النبوي:
+الدعاء:
+الأذكار:
+الخلاصة:
+استخدم الترقيم العربي البسيط مثل (1. ) فقط عند الحاجة، ولا تذكر قسمًا غير مناسب أو تختلق أي دليل أو دعاء غير ثابت.`;
 
 interface UserProfileInput {
   name?: string;
@@ -68,6 +76,18 @@ function buildUserProfileHint(profile?: UserProfileInput): string {
 }
 
 const app = express();
+app.use((req: Request, res: Response, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+  res.setHeader('Access-Control-Max-Age', '86400');
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
 app.use(express.json({ limit: '15mb' }));
 
 function requireApiKey(res: Response): boolean {
@@ -116,8 +136,8 @@ app.post('/api/sheikh/chat', async (req: Request, res: Response) => {
 
     const isDetailed = style === 'detailed';
     const styleHint = isDetailed
-      ? 'الأسلوب المطلوب: بالتفصيل والأدلة. اشرح المسألة بوضوح منظم، واذكر الأدلة الصحيحة من القرآن ﴿...﴾ والسنة «...» مع مصادرها [المصدر]، وبيّن أقوال العلماء والمذاهب المعتبرة إن وُجد خلاف، واختم بسطر عنوانه (الخلاصة:). بدون أي رموز تنسيق مثل ** أو # أو *.'
-      : 'الأسلوب المطلوب: بسيط ومباشر وسريع القراءة. أجب باختصار واضح ولطيف في فقرة أو فقرتين قصيرتين سهلتين دون إطالة أو حشو، مع الحفاظ على الأمانة العلمية. بدون أي رموز تنسيق مثل ** أو # أو *.';
+      ? 'الأسلوب المطلوب: بالتفصيل والأدلة. قسّم الإجابة بوضوح بهذا الترتيب: (الإجابة المباشرة:) ثم (التفسير والشرح:) ثم (الدليل من القرآن:) مع الآية بين ﴿...﴾ والمصدر [سورة ...: رقم] ثم (الحديث النبوي:) بين «...» والمصدر [المصدر] ثم (الدعاء:) ثم (الأذكار:) إن ناسبت المقام ثم (الخلاصة:). وبيّن أقوال العلماء المعتبرة إن وُجد خلاف، بدون أي رموز تنسيق مثل ** أو # أو *.'
+      : 'الأسلوب المطلوب: واضح ومباشر وسريع القراءة. ابدأ بسطر (الإجابة المباشرة:) ثم (التفسير والشرح:) بجمل بسيطة جدًا، وأضف (الحديث النبوي:) أو (الدليل من القرآن:) و(الدعاء:) أو (الأذكار:) باختصار لطيف إن ناسبت السؤال، واختم بسطر (الخلاصة:). بدون أي رموز تنسيق مثل ** أو # أو *.';
 
     const dialectHints: Record<string, string> = {
       egyptian: 'استخدم لهجة مصرية مهذبة ومحببة وقريبة من الناس، مع إبقاء نصوص القرآن والحديث كما هي بالفصحى.',
@@ -349,7 +369,130 @@ app.post('/api/quran/about-surah', async (req: Request, res: Response) => {
 });
 
 // 5. Text-to-Speech via Gemini 3.8 Flash Lite TTS (warm, natural human Arabic voice)
+// Includes LRU caching, in-flight deduplication, per-model cooldown, and safe fallback on 429
 const ALLOWED_TTS_VOICES = new Set(['Charon', 'Kore', 'Puck', 'Fenrir', 'Zephyr']);
+const TTS_MODELS = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const;
+const TTS_CACHE_MAX = 150;
+const ttsCache = new Map<string, { audioBase64: string; mimeType: string }>();
+const ttsInFlight = new Map<string, Promise<{ audioBase64: string; mimeType: string }>>();
+const ttsModelCooldownUntil = new Map<string, number>();
+
+function parseRetryAfterSec(err: unknown): number {
+  const raw = err instanceof Error ? err.message : String(err);
+  const hms = raw.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
+  if (hms && (hms[1] || hms[2] || hms[3])) {
+    const total =
+      Number(hms[1] || 0) * 3600 +
+      Number(hms[2] || 0) * 60 +
+      Math.ceil(Number(hms[3] || 0));
+    if (total > 0) return Math.max(10, Math.min(3600, total));
+  }
+  return 45;
+}
+
+function isRateLimitError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return (
+    raw.includes('429') ||
+    raw.includes('RESOURCE_EXHAUSTED') ||
+    raw.includes('RateLimitError') ||
+    raw.includes('too_many_requests')
+  );
+}
+
+const TTS_DISK_CACHE_DIR = '/tmp/aldeen-tts-cache';
+try {
+  fs.mkdirSync(TTS_DISK_CACHE_DIR, { recursive: true });
+} catch {
+  // ignore if read-only
+}
+
+function ttsDiskPath(key: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < key.length; i++) {
+    const ch = key.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 0x01000193);
+    h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b);
+  }
+  const file = `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}.json`;
+  return path.join(TTS_DISK_CACHE_DIR, file);
+}
+
+function getTtsCache(key: string): { audioBase64: string; mimeType: string } | null {
+  const mem = ttsCache.get(key);
+  if (mem) return mem;
+  try {
+    const p = ttsDiskPath(key);
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8')) as {
+        audioBase64?: string;
+        mimeType?: string;
+      };
+      if (parsed?.audioBase64) {
+        const entry = { audioBase64: parsed.audioBase64, mimeType: parsed.mimeType || 'audio/wav' };
+        ttsCache.set(key, entry);
+        return entry;
+      }
+    }
+  } catch {
+    // ignore corrupt cache file
+  }
+  return null;
+}
+
+function setTtsCache(key: string, val: { audioBase64: string; mimeType: string }) {
+  if (ttsCache.has(key)) ttsCache.delete(key);
+  ttsCache.set(key, val);
+  if (ttsCache.size > TTS_CACHE_MAX) {
+    const oldest = ttsCache.keys().next().value;
+    if (oldest) ttsCache.delete(oldest);
+  }
+  try {
+    fs.writeFileSync(ttsDiskPath(key), JSON.stringify(val));
+  } catch {
+    // ignore disk quota errors
+  }
+}
+
+async function synthesizeWithGeminiTts(
+  model: (typeof TTS_MODELS)[number],
+  cleanText: string,
+  safeVoice: string,
+  safeStyle: string
+): Promise<{ audioBase64: string; mimeType: string }> {
+  const interaction = await audioAi.interactions.create({
+    model,
+    input: [
+      {
+        type: 'text',
+        text: cleanText,
+        annotations: [
+          {
+            type: 'speech_metadata',
+            style: safeStyle,
+          },
+        ],
+      },
+    ],
+    response_format: { type: 'audio' },
+    generation_config: {
+      speech_config: [
+        {
+          language: 'ar-EG',
+          voice: safeVoice,
+        },
+      ],
+    },
+    store: false,
+  });
+
+  const audio = interaction.output_audio;
+  if (!audio?.data) {
+    throw new Error('empty_tts_audio');
+  }
+  return { audioBase64: audio.data, mimeType: audio.mime_type || 'audio/wav' };
+}
 
 app.post('/api/audio/tts', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;
@@ -374,43 +517,82 @@ app.post('/api/audio/tts', async (req: Request, res: Response) => {
     const safeVoice = voice && ALLOWED_TTS_VOICES.has(voice) ? voice : 'Charon';
     const safeStyle =
       typeof style === 'string' && style.trim()
-        ? style.trim().slice(0, 260)
-        : 'Warm, serene, deeply respectful, natural human Arabic voice with clear classical pronunciation for Quran and Hadith, smooth gentle cadence, never robotic.';
+        ? style.trim().slice(0, 380)
+        : 'Speak like a warm, extraordinarily eloquent, compassionate native Arabic scholar talking naturally face-to-face. Effortless human fluency, subtle realistic breathing, expressive warmth, natural pauses at commas and periods, and gently slower reverence when reciting Quranic verses, hadiths, or duas. Zero robotic, mechanical, or flat AI cadence.';
 
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: cleanText,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style: safeStyle,
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'ar-EG',
-            voice: safeVoice,
-          },
-        ],
-      },
-      store: false,
-    });
+    const cacheKey = `${safeVoice}|${safeStyle.slice(0, 48)}|${cleanText}`;
 
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
-      res.status(502).json({ error: 'تعذر توليد الصوت حاليًا.' });
+    // 1. Instant hit from server memory/disk cache (zero API quota used)
+    const cached = getTtsCache(cacheKey);
+    if (cached) {
+      res.json({ ...cached, cached: true });
       return;
     }
 
-    res.json({ audioBase64: audio.data, mimeType: audio.mime_type || 'audio/wav' });
+    // 2. Coalesce concurrent requests for identical text into a single API call
+    let task = ttsInFlight.get(cacheKey);
+    if (!task) {
+      task = (async () => {
+        const now = Date.now();
+        let lastErr: unknown = null;
+        let minRetrySec = 0;
+
+        for (const model of TTS_MODELS) {
+          const until = ttsModelCooldownUntil.get(model) || 0;
+          if (until > now) {
+            const left = Math.ceil((until - now) / 1000);
+            if (!minRetrySec || left < minRetrySec) minRetrySec = left;
+            continue;
+          }
+          try {
+            const result = await synthesizeWithGeminiTts(model, cleanText, safeVoice, safeStyle);
+            setTtsCache(cacheKey, result);
+            return result;
+          } catch (err) {
+            lastErr = err;
+            if (isRateLimitError(err)) {
+              const retrySec = parseRetryAfterSec(err);
+              ttsModelCooldownUntil.set(model, Date.now() + retrySec * 1000);
+              if (!minRetrySec || retrySec < minRetrySec) minRetrySec = retrySec;
+              console.warn(`[audio/tts] ${model} rate-limited; cooling down ${retrySec}s`);
+              continue;
+            }
+            throw err;
+          }
+        }
+
+        if (minRetrySec > 0) {
+          const rateErr = new Error(`tts_rate_limited:${minRetrySec}`);
+          (rateErr as Error & { retryAfterSec?: number }).retryAfterSec = minRetrySec;
+          throw rateErr;
+        }
+        throw lastErr || new Error('empty_tts_audio');
+      })();
+
+      ttsInFlight.set(cacheKey, task);
+      task.finally(() => ttsInFlight.delete(cacheKey)).catch(() => {});
+    }
+
+    const result = await task;
+    res.json(result);
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const retryAfterSec =
+      (err as { retryAfterSec?: number })?.retryAfterSec ||
+      (rawMsg.startsWith('tts_rate_limited:') ? Number(rawMsg.split(':')[1]) || 30 : 0);
+
+    if (retryAfterSec > 0) {
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: `خدمة الصوت الطبيعي مشغولة حاليًا، يرجى المحاولة بعد ${retryAfterSec} ثانية.`,
+        retryAfterSec,
+      });
+      return;
+    }
+    if (rawMsg === 'empty_tts_audio') {
+      res.status(502).json({ error: 'تعذر توليد الصوت حاليًا.' });
+      return;
+    }
     console.error('[audio/tts] error:', err);
     const { status, message } = formatGeminiError(err);
     res.status(status).json({ error: message });

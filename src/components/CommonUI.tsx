@@ -22,8 +22,8 @@ export function PageHeader({
   rightSlot?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 mb-5 pb-3 border-b border-[#064E3B]/10 dark:border-white/10">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5 pb-3 border-b border-[#064E3B]/10 dark:border-white/10">
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
         {onBack && (
           <button
             type="button"

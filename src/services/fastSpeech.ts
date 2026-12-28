@@ -2,6 +2,8 @@
 // with two-tier caching (in-memory Map + persistent Cache API) and silent prefetching for instant replay.
 // Avoids robotic browser speechSynthesis voices and syncs word-by-word highlighting to real WAV duration.
 
+import { apiUrl, safeParseJson } from './api';
+
 export interface FastSpeechOptions {
   rate?: number;
   voice?: 'Charon' | 'Kore' | 'Puck' | 'Fenrir' | 'Zephyr';
@@ -16,7 +18,7 @@ export interface FastSpeechOptions {
 const TTS_CACHE_NAME = 'aldeen-tts-cache-v1';
 const DEFAULT_VOICE = 'Charon';
 const DEFAULT_STYLE =
-  'Warm, calm, deeply respectful, natural human Arabic scholar voice with clear classical pronunciation for Quran and Hadith, smooth gentle cadence, never robotic.';
+  'Speak like a warm, extraordinarily eloquent, compassionate native Arabic scholar talking naturally face-to-face. Effortless human fluency, subtle realistic breathing, expressive natural tone, gentle pauses at commas and colons, and softly slower reverence when reading Quranic verses, hadiths, and duas. Never sound robotic, mechanical, or over-articulated.';
 
 export const ADHAN_SPEECH_TEXT =
   'اللهُ أَكْبَرُ، اللهُ أَكْبَرُ. اللهُ أَكْبَرُ، اللهُ أَكْبَرُ. أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللهُ، أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللهُ. أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ، أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ. حَيَّ عَلَى الصَّلَاةِ، حَيَّ عَلَى الصَّلَاةِ. حَيَّ عَلَى الْفَلَاحِ، حَيَّ عَلَى الْفَلَاحِ. اللهُ أَكْبَرُ، اللهُ أَكْبَرُ. لَا إِلٰهَ إِلَّا اللهُ.';
@@ -29,14 +31,236 @@ export const SALAWAT_STYLE =
 
 const memoryBlobUrls = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string>>();
+let ttsCooldownUntil = 0;
 
 let activeAudio: HTMLAudioElement | null = null;
 let activeTimer: number | null = null;
 let activePauseTimeout: number | null = null;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
 let activeSessionId = 0;
 
 // Separate reusable player for ultra-fast Tasbeeh tap replay (<15ms from memory cache)
 const dhikrAudioMap = new Map<string, HTMLAudioElement>();
+
+// Ensure mobile browsers populate speechSynthesis voices eagerly
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  try {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+      try {
+        window.speechSynthesis.getVoices();
+      } catch {
+        // ignore
+      }
+    });
+  } catch {
+    // ignore
+  }
+}
+
+function getBestArabicVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  try {
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    const isAr = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().startsWith('ar');
+    return (
+      voices.find((v) => v.lang.toLowerCase() === 'ar-eg' && !v.localService) ||
+      voices.find((v) => v.lang.toLowerCase() === 'ar-eg') ||
+      voices.find((v) => v.lang.toLowerCase() === 'ar-sa') ||
+      voices.find((v) => isAr(v) && !v.localService) ||
+      voices.find((v) => isAr(v)) ||
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function getNativeTtsPlugin(): {
+  speak?: (opts: { text: string; lang?: string; rate?: number; pitch?: number }) => Promise<void>;
+  stop?: () => Promise<void>;
+} | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as unknown as {
+    Capacitor?: { Plugins?: { TextToSpeech?: { speak?: (opts: { text: string; lang?: string; rate?: number; pitch?: number }) => Promise<void>; stop?: () => Promise<void> } } };
+  }).Capacitor;
+  const plugin = cap?.Plugins?.TextToSpeech;
+  return plugin && typeof plugin.speak === 'function' ? plugin : null;
+}
+
+function cancelSystemSpeech(): void {
+  activeUtterance = null;
+  const nativeTts = getNativeTtsPlugin();
+  if (nativeTts?.stop) {
+    nativeTts.stop().catch(() => {});
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Speak Arabic text immediately via native plugin (if installed) or Web Speech API
+ * with real word-boundary + timer fallback highlighting so words always animate smoothly.
+ */
+function speakArabicImmediate(
+  text: string,
+  words: string[],
+  rate: number,
+  sessionId: number,
+  callbacks: {
+    onLoading?: (loading: boolean) => void;
+    onStart?: () => void;
+    onWordIndex?: (wordIndex: number, totalWords: number) => void;
+    onEnd?: () => void;
+  },
+  fallbackSilent: () => void
+): void {
+  const safeRate = Math.min(1.3, Math.max(0.78, rate * 0.96));
+  const nativeTts = getNativeTtsPlugin();
+
+  const startTimerWordSync = () => {
+    let idx = 0;
+    const stepMs = Math.max(190, Math.round(330 / safeRate));
+    callbacks.onWordIndex?.(0, words.length);
+    if (activeTimer !== null) window.clearInterval(activeTimer);
+    activeTimer = window.setInterval(() => {
+      if (sessionId !== activeSessionId) {
+        if (activeTimer !== null) {
+          window.clearInterval(activeTimer);
+          activeTimer = null;
+        }
+        return;
+      }
+      if (idx < words.length - 1) {
+        idx += 1;
+        callbacks.onWordIndex?.(idx, words.length);
+      }
+    }, stepMs);
+  };
+
+  if (nativeTts?.speak) {
+    callbacks.onLoading?.(false);
+    callbacks.onStart?.();
+    startTimerWordSync();
+    nativeTts
+      .speak({ text, lang: 'ar-EG', rate: safeRate, pitch: 1.0 })
+      .then(() => {
+        if (sessionId !== activeSessionId) return;
+        if (activeTimer !== null) {
+          window.clearInterval(activeTimer);
+          activeTimer = null;
+        }
+        callbacks.onWordIndex?.(Math.max(0, words.length - 1), words.length);
+        callbacks.onEnd?.();
+      })
+      .catch(() => {
+        if (sessionId !== activeSessionId) return;
+        fallbackSilent();
+      });
+    return;
+  }
+
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    fallbackSilent();
+    return;
+  }
+
+  try {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = getBestArabicVoice();
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = 'ar-EG';
+    }
+    utterance.rate = safeRate;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    activeUtterance = utterance;
+
+    let started = false;
+    let boundarySeen = false;
+    let finished = false;
+    const finishOnce = () => {
+      if (finished || sessionId !== activeSessionId) return;
+      finished = true;
+      if (activeTimer !== null) {
+        window.clearInterval(activeTimer);
+        activeTimer = null;
+      }
+      if (activePauseTimeout !== null) {
+        window.clearTimeout(activePauseTimeout);
+        activePauseTimeout = null;
+      }
+      activeUtterance = null;
+      callbacks.onWordIndex?.(Math.max(0, words.length - 1), words.length);
+      callbacks.onEnd?.();
+    };
+
+    const ensureStarted = () => {
+      if (started || sessionId !== activeSessionId) return;
+      started = true;
+      callbacks.onLoading?.(false);
+      callbacks.onStart?.();
+      startTimerWordSync();
+    };
+
+    utterance.onstart = ensureStarted;
+
+    utterance.onboundary = (event: SpeechSynthesisEvent) => {
+      if (sessionId !== activeSessionId) return;
+      ensureStarted();
+      if (event.name === 'word' || typeof event.charIndex === 'number') {
+        if (!boundarySeen) {
+          boundarySeen = true;
+          if (activeTimer !== null) {
+            window.clearInterval(activeTimer);
+            activeTimer = null;
+          }
+        }
+        const before = text.slice(0, event.charIndex).trim();
+        const wordIdx = before ? before.split(/\s+/).length : 0;
+        callbacks.onWordIndex?.(Math.min(words.length - 1, Math.max(0, wordIdx)), words.length);
+      }
+    };
+
+    utterance.onend = finishOnce;
+    utterance.onerror = () => {
+      if (sessionId !== activeSessionId) return;
+      // Only fall back silently if it never even started speaking
+      if (!started) {
+        fallbackSilent();
+      } else {
+        finishOnce();
+      }
+    };
+
+    // Android WebView sometimes omits onstart: trigger visual start shortly after speak()
+    if (activePauseTimeout !== null) window.clearTimeout(activePauseTimeout);
+    activePauseTimeout = window.setTimeout(ensureStarted, 180);
+
+    // Safety finish guard in case onend is dropped by browser engine
+    const maxEstMs = Math.max(6000, Math.round((words.length * 480) / safeRate) + 4000);
+    window.setTimeout(() => {
+      if (sessionId === activeSessionId && !finished && !window.speechSynthesis.speaking) {
+        finishOnce();
+      }
+    }, maxEstMs);
+
+    window.speechSynthesis.resume?.();
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    fallbackSilent();
+  }
+}
 
 export function splitArabicWords(text: string): string[] {
   return text
@@ -48,17 +272,20 @@ export function splitArabicWords(text: string): string[] {
 }
 
 export function cleanForSpeech(text: string): string {
-  return text
+  const base = text
     .replace(/[*#_`>]/g, '')
     .replace(/[﴿﴾«»[\]]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 1480);
+    .trim();
+  const isShortVoweledSacred = base.length <= 360 && /اللهُ|أَكْبَرُ|اللهم|سُبْحَانَ/.test(base);
+  const smoothed = isShortVoweledSacred
+    ? base
+    : base.replace(/[\u064B-\u065F\u0670]/g, '');
+  return smoothed.slice(0, 1480);
 }
 
 function buildCacheKey(text: string, voice = DEFAULT_VOICE, style = DEFAULT_STYLE): string {
   const normalized = cleanForSpeech(text);
-  // Deterministic lightweight hash for Cache API URL key
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
   const raw = `${voice}|${style.slice(0, 40)}|${normalized}`;
@@ -99,7 +326,7 @@ export async function fetchTtsBlobUrl(
   if (pending) return pending;
 
   const promise = (async () => {
-    // 1. Check persistent Cache API first for instant reload playback
+    // 1. Check persistent Cache API first for instant replay (zero latency)
     if (typeof caches !== 'undefined') {
       try {
         const cache = await caches.open(TTS_CACHE_NAME);
@@ -115,16 +342,44 @@ export async function fetchTtsBlobUrl(
       }
     }
 
-    // 2. Fetch natural human-like WAV from Gemini 3.8 Flash Lite TTS endpoint
-    const res = await fetch('/api/audio/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cleaned, voice, style }),
-    });
+    // Skip network immediately during active rate-limit cooldown so audio plays instantly
+    if (Date.now() < ttsCooldownUntil) {
+      throw new Error('tts_cooldown_active');
+    }
+
+    // 2. Fetch flagship natural human WAV (gemini-3.8-flash-tts) with ample timeout so we avoid robotic fallback
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 16000);
+    let res: Response;
+    try {
+      res = await fetch(apiUrl('/api/audio/tts'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleaned, voice, style }),
+        signal: ctrl.signal,
+      });
+    } finally {
+      window.clearTimeout(timer);
+    }
     if (!res.ok) {
+      if (res.status === 429 || res.status >= 500) {
+        const headerSec = Number(res.headers.get('Retry-After') || 0);
+        let bodySec = 0;
+        try {
+          const errJson = await safeParseJson<{ retryAfterSec?: number }>(res);
+          bodySec = Number(errJson?.retryAfterSec || 0);
+        } catch {
+          // ignore body parse failure
+        }
+        const waitSec =
+          res.status === 429
+            ? Math.max(60, Math.min(3600, bodySec || headerSec || 300))
+            : 45;
+        ttsCooldownUntil = Date.now() + waitSec * 1000;
+      }
       throw new Error(`tts_http_${res.status}`);
     }
-    const json = (await res.json()) as { audioBase64?: string; mimeType?: string };
+    const json = await safeParseJson<{ audioBase64?: string; mimeType?: string }>(res);
     if (!json.audioBase64) {
       throw new Error('tts_missing_audio');
     }
@@ -156,17 +411,16 @@ export async function fetchTtsBlobUrl(
   }
 }
 
-/** Silently prefetch and cache a phrase's natural Gemini voice WAV so future playback starts instantly */
+/** Silently prefetch only when online and not rate-limited */
 export function prefetchSpeech(
   rawText: string,
   opts: { voice?: FastSpeechOptions['voice']; style?: string } = {}
 ): void {
-  if (typeof window === 'undefined' || !navigator.onLine) return;
+  if (typeof window === 'undefined' || !navigator.onLine || Date.now() < ttsCooldownUntil) return;
   const cleaned = cleanForSpeech(rawText);
   if (!cleaned) return;
   fetchTtsBlobUrl(cleaned, opts)
     .then((url) => {
-      // Pre-warm an HTMLAudioElement for short phrases (e.g. Tasbeeh / Salawat)
       if (cleaned.length <= 80) {
         const key = buildCacheKey(cleaned, opts.voice || DEFAULT_VOICE, opts.style || DEFAULT_STYLE);
         if (!dhikrAudioMap.has(key)) {
@@ -200,11 +454,13 @@ export function stopSpeech(): void {
     }
     activeAudio = null;
   }
+  cancelSystemSpeech();
 }
 
 /**
- * Play natural human-like Gemini TTS audio with smooth real-duration word-by-word highlight.
- * Falls back to quiet timed word reveal (never robotic speechSynthesis) only when completely offline or on error.
+ * Play natural cached Gemini TTS audio first, and fall back IMMEDIATELY (<150ms)
+ * to local Arabic speech when offline, rate-limited (429), or slow (>3.5s)
+ * so the user always hears spoken audio in every section without dead silence.
  */
 export function speakInstant(rawText: string, options: FastSpeechOptions = {}): () => void {
   stopSpeech();
@@ -219,12 +475,21 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
 
   const rate = Math.min(1.5, Math.max(0.75, options.rate ?? 1));
 
-  // Build cumulative character weight so longer words receive proportionally longer highlight time
-  const totalWeight = words.reduce((acc, w) => acc + Math.max(2, w.length), 0);
+  // Build punctuation-weighted cumulative duration curve so word-by-word reveal matches natural human pauses
+  const wordWeight = (w: string): number => {
+    const cleanLen = w.replace(/[\u064B-\u065F\u0670﴿﴾«»[\]]/g, '').length;
+    let weight = Math.max(2.2, cleanLen * 1.05);
+    if (/[،؛]/.test(w)) weight += 2.8;
+    if (/[.؟!]/.test(w)) weight += 5.2;
+    if (/[:]/.test(w)) weight += 3.6;
+    if (/[﴿﴾]/.test(w)) weight += 1.8;
+    return weight;
+  };
+  const totalWeight = words.reduce((acc, w) => acc + wordWeight(w), 0);
   const wordThresholds: number[] = [];
   let running = 0;
   for (const w of words) {
-    running += Math.max(2, w.length);
+    running += wordWeight(w);
     wordThresholds.push(running / totalWeight);
   }
 
@@ -289,7 +554,7 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
         options.onWordIndex?.(0, words.length);
         lastReportedIdx = 0;
         if (activeTimer !== null) window.clearInterval(activeTimer);
-        activeTimer = window.setInterval(syncWordFromAudio, 75);
+        activeTimer = window.setInterval(syncWordFromAudio, 40);
       };
 
       audio.onended = () => {
@@ -310,19 +575,17 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
           activeTimer = null;
         }
         activeAudio = null;
-        options.onLoading?.(false);
-        options.onError?.();
+        speakArabicImmediate(cleaned, words, rate, sessionId, options, startSilentFallbackReveal);
       };
 
       audio.play().catch(() => {
         if (sessionId !== activeSessionId) return;
-        // Browser autoplay blocked or audio decode issue: gracefully run word reveal
-        startSilentFallbackReveal();
+        speakArabicImmediate(cleaned, words, rate, sessionId, options, startSilentFallbackReveal);
       });
     })
     .catch(() => {
       if (sessionId !== activeSessionId) return;
-      startSilentFallbackReveal();
+      speakArabicImmediate(cleaned, words, rate, sessionId, options, startSilentFallbackReveal);
     });
 
   return () => {
@@ -330,7 +593,11 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
   };
 }
 
-/** Play a cached natural voice phrase repeatedly (e.g., for Salawat reminder or Adhan loop) */
+/**
+ * Play a phrase repeatedly (e.g., for Salawat & Repeat reminders).
+ * Plays cached natural Gemini WAV first; if rate-limited/offline/slow, speaks out loud immediately
+ * using local Arabic speech for ALL requested repeats instead of falling back to a silent chime.
+ */
 export function speakRepeatedNatural(
   rawText: string,
   repeats: number,
@@ -346,7 +613,49 @@ export function speakRepeatedNatural(
   const sessionId = activeSessionId;
   const total = Math.max(1, Math.min(20, Math.round(repeats)));
   const gapMs = options.gapMs ?? 650;
+  const cleaned = cleanForSpeech(rawText);
+  const words = splitArabicWords(rawText);
   let current = 0;
+
+  if (!cleaned) {
+    options.onDone?.();
+    return () => {};
+  }
+
+  const speakNextLocal = () => {
+    if (sessionId !== activeSessionId) return;
+    current += 1;
+    if (current > total) {
+      options.onDone?.();
+      return;
+    }
+    options.onCycle?.(current, total);
+    speakArabicImmediate(
+      cleaned,
+      words,
+      0.95,
+      sessionId,
+      {
+        onEnd: () => {
+          if (sessionId !== activeSessionId) return;
+          if (current < total) {
+            activePauseTimeout = window.setTimeout(speakNextLocal, gapMs);
+          } else {
+            options.onDone?.();
+          }
+        },
+      },
+      () => {
+        // Last-resort chime + timed pause if device has zero TTS engine
+        playTasbeehChime(true);
+        if (current < total) {
+          activePauseTimeout = window.setTimeout(speakNextLocal, Math.max(1200, gapMs));
+        } else {
+          options.onDone?.();
+        }
+      }
+    );
+  };
 
   const playNext = async () => {
     if (sessionId !== activeSessionId) return;
@@ -377,13 +686,14 @@ export function speakRepeatedNatural(
       audio.onerror = () => {
         if (sessionId !== activeSessionId) return;
         activeAudio = null;
-        options.onDone?.();
+        current -= 1;
+        speakNextLocal();
       };
       await audio.play();
     } catch {
       if (sessionId !== activeSessionId) return;
-      playTasbeehChime(true);
-      options.onDone?.();
+      current -= 1;
+      speakNextLocal();
     }
   };
 
@@ -454,8 +764,9 @@ export function playAdhanBellFallback(): void {
 }
 
 /**
- * Instant natural voice echo for Tasbeeh taps!
- * Plays pre-cached warm Gemini WAV from memory (<15ms latency).
+ * Instant voice echo for Tasbeeh taps!
+ * Plays pre-cached warm Gemini WAV from memory (<15ms latency),
+ * or falls back immediately to local Arabic speech when rate-limited/offline.
  */
 export function speakDhikrInstant(
   phrase: string,
@@ -482,15 +793,40 @@ export function speakDhikrInstant(
     }
   }
 
-  // First tap: fetch & cache warm natural voice so all subsequent taps are instant
+  const speakShortLocal = () => {
+    const nativeTts = getNativeTtsPlugin();
+    if (nativeTts?.speak) {
+      nativeTts.speak({ text: cleaned, lang: 'ar-EG', rate: 1.05, pitch: 1.0 }).catch(() => {});
+      return;
+    }
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(cleaned);
+      const voice = getBestArabicVoice();
+      if (voice) {
+        u.voice = voice;
+        u.lang = voice.lang;
+      } else {
+        u.lang = 'ar-EG';
+      }
+      u.rate = 1.05;
+      u.volume = 1.0;
+      window.speechSynthesis.resume?.();
+      window.speechSynthesis.speak(u);
+    } catch {
+      // ignore
+    }
+  };
+
   fetchTtsBlobUrl(cleaned, { voice: DEFAULT_VOICE, style: SALAWAT_STYLE })
     .then((url) => {
       const el = new Audio(url);
       el.preload = 'auto';
       dhikrAudioMap.set(key, el);
-      el.play().catch(() => {});
+      el.play().catch(speakShortLocal);
     })
-    .catch(() => {
-      // chime already played; never fall back to robotic speechSynthesis
-    });
+    .catch(speakShortLocal);
 }

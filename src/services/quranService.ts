@@ -40,19 +40,26 @@ export async function fetchMushafPage(page: number): Promise<MushafPageData> {
     throw new Error('لم تُعثر بيانات لهذه الصفحة من المصدر المعتمد.');
   }
 
-  const ayahs: MushafAyah[] = rawAyahs.map((a: Record<string, any>) => ({
-    number: a.number,
-    numberInSurah: a.numberInSurah,
-    text: a.text,
-    surahNumber: a.surah?.number || 1,
-    surahName: a.surah?.name || '',
-    surahRevelationType: a.surah?.revelationType || 'Meccan',
-    surahAyahCount: a.surah?.numberOfAyahs || 7,
-    juz: a.juz || 1,
-    hizbQuarter: a.hizbQuarter || 1,
-    page: a.page || clamped,
-    sajda: Boolean(a.sajda),
-  }));
+  const seenAyahs = new Set<number>();
+  const ayahs: MushafAyah[] = [];
+  for (const a of rawAyahs as Array<Record<string, any>>) {
+    const num = Number(a.number || 0);
+    if (!num || seenAyahs.has(num)) continue;
+    seenAyahs.add(num);
+    ayahs.push({
+      number: num,
+      numberInSurah: a.numberInSurah,
+      text: a.text,
+      surahNumber: a.surah?.number || 1,
+      surahName: a.surah?.name || '',
+      surahRevelationType: a.surah?.revelationType || 'Meccan',
+      surahAyahCount: a.surah?.numberOfAyahs || 7,
+      juz: a.juz || 1,
+      hizbQuarter: a.hizbQuarter || 1,
+      page: a.page || clamped,
+      sajda: Boolean(a.sajda),
+    });
+  }
 
   const data: MushafPageData = {
     page: clamped,
@@ -113,17 +120,34 @@ export async function searchQuranVerses(query: string): Promise<
 > {
   const q = query.trim();
   if (q.length < 2) return [];
-  const res = await fetch(`https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/ar`);
+  const res = await fetch(`https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/quran-simple-clean`);
   if (!res.ok) return [];
   const json = await res.json();
   const matches = json?.data?.matches || [];
-  return matches.slice(0, 20).map((m: Record<string, any>) => ({
-    surahNumber: m.surah?.number || 1,
-    surahName: m.surah?.name || '',
-    numberInSurah: m.numberInSurah || 1,
-    globalNumber: m.number || 1,
-    text: m.text || '',
-  }));
+  const seen = new Set<number>();
+  const uniqueResults: Array<{
+    surahNumber: number;
+    surahName: string;
+    numberInSurah: number;
+    globalNumber: number;
+    text: string;
+  }> = [];
+
+  for (const m of matches as Array<Record<string, any>>) {
+    const globalNumber = Number(m.number || 0);
+    if (!globalNumber || seen.has(globalNumber)) continue;
+    seen.add(globalNumber);
+    uniqueResults.push({
+      surahNumber: m.surah?.number || 1,
+      surahName: m.surah?.name || '',
+      numberInSurah: m.numberInSurah || 1,
+      globalNumber,
+      text: m.text || '',
+    });
+    if (uniqueResults.length >= 25) break;
+  }
+
+  return uniqueResults;
 }
 
 // Verified live radio stations (ONLY genuine live streams — never recorded files!)

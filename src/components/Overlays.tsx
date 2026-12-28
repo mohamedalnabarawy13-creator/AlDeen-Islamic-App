@@ -204,6 +204,8 @@ export function DhikrReminderBanner({
 }) {
   const [cycle, setCycle] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const onCloseRef = React.useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open || !phrase.trim()) {
@@ -212,15 +214,28 @@ export function DhikrReminderBanner({
       return;
     }
 
+    let closeTimer: number | null = null;
+    const safetyTimer = window.setTimeout(() => {
+      stopSpeech();
+      onCloseRef.current();
+    }, Math.max(12000, Math.min(45000, repeats * 8000 + 6000)));
+
     setPlaying(true);
     const cancel = speakRepeatedNatural(phrase, repeats, {
       voice: 'Charon',
       style: SALAWAT_STYLE,
       gapMs: 650,
       onCycle: (c) => setCycle(c),
-      onDone: () => setPlaying(false),
+      onDone: () => {
+        setPlaying(false);
+        closeTimer = window.setTimeout(() => {
+          onCloseRef.current();
+        }, 1600);
+      },
     });
     return () => {
+      window.clearTimeout(safetyTimer);
+      if (closeTimer !== null) window.clearTimeout(closeTimer);
       cancel();
     };
   }, [open, phrase, repeats]);
@@ -260,18 +275,9 @@ export function DhikrReminderBanner({
           <Volume2 className={`w-3.5 h-3.5 text-[#F0D58B] ${playing ? 'animate-pulse' : ''}`} />
           {playing
             ? `التكرار ${cycle} من ${repeats}`
-            : `أتمّ التذكير (${repeats} مرات)`}
+            : `تم التذكير (${repeats} مرات) — سيختفي تلقائيًا`}
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            stopSpeech();
-            onClose();
-          }}
-          className="px-4 py-1.5 rounded-xl bg-gradient-to-l from-[#F5DE9E] to-[#C5A059] text-[#05231B] text-xs font-bold cursor-pointer"
-        >
-          صلّيت / ذكرت ✓
-        </button>
+        <span className="text-[11px] text-[#DFC389]/80">مرة واحدة كل مدة</span>
       </div>
     </div>
   );

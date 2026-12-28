@@ -19,7 +19,7 @@ import { CITIES, getCityById } from '../data/cities';
 import { ENCYCLOPEDIA_TOPICS, STORIES_DATA, TAJWEED_LESSONS } from '../data/contentData';
 import { DUAS_LIST } from '../data/duasData';
 import { HADITH_LIST } from '../data/hadithData';
-import { MAQAMAT, RECITERS, SURAHS } from '../data/quranMeta';
+import { RECITERS, SURAHS } from '../data/quranMeta';
 import { WORSHIP_GUIDES } from '../data/worshipData';
 import { formatBytes, removeDownloadedAudio, storage } from '../services/storage';
 import {
@@ -513,32 +513,18 @@ export function SettingsView({
           />
         </div>
 
-        {/* Default Reciter & Maqam */}
-        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-bold block mb-1">القارئ المفضل</label>
-            <select
-              value={settings.defaultReciterId}
-              onChange={(e) => onUpdateSettings({ defaultReciterId: e.target.value })}
-              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3 py-2 text-sm"
-            >
-              {RECITERS.map((r) => (
-                <option key={r.id} value={r.id}>{r.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs font-bold block mb-1">المقام المفضل</label>
-            <select
-              value={settings.defaultMaqamId}
-              onChange={(e) => onUpdateSettings({ defaultMaqamId: e.target.value })}
-              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3 py-2 text-sm"
-            >
-              {MAQAMAT.map((m) => (
-                <option key={m.id} value={m.id}>{m.name}</option>
-              ))}
-            </select>
-          </div>
+        {/* Default Reciter (Tarteel) */}
+        <div className="p-5 space-y-1.5">
+          <label className="text-xs font-bold block">القارئ المفضل (المصحف المرتل)</label>
+          <select
+            value={settings.defaultReciterId}
+            onChange={(e) => onUpdateSettings({ defaultReciterId: e.target.value })}
+            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3 py-2.5 text-sm"
+          >
+            {RECITERS.filter((r) => r.style === 'مرتل' && r.riwayah === 'حفص عن عاصم').map((r) => (
+              <option key={r.id} value={r.id}>{r.name}</option>
+            ))}
+          </select>
         </div>
 
         {/* Periodic Salawat & Dhikr Voice Reminder */}

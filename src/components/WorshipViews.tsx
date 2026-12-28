@@ -9,6 +9,7 @@ import {
   Compass,
   HeartHandshake,
   MapPin,
+  Repeat,
   Volume2,
 } from 'lucide-react';
 import { APP_ASSETS } from '../data/assets';
@@ -52,6 +53,7 @@ export function WorshipHubView({
     { id: 'qibla', title: 'اتجاه القبلة والبوصلة', desc: 'بوصلة دقيقة بالدرجة نحو الكعبة المشرفة', icon: Compass },
     { id: 'learn-prayer', title: 'تعلم الصلاة والعبادات', desc: 'الصلوات الخمس، الوضوء، الغسل، الجمعة، العيد، الاستخارة، الجنازة', icon: BookOpen },
     { id: 'azkar', title: 'الأذكار والأدعية والسبحة', desc: 'أذكار الصباح والمساء، أدعية القرآن والسنة، والسبحة الإلكترونية', icon: HeartHandshake },
+    { id: 'repeat', title: 'التكرار وتذكير الذكر', desc: 'اكتب ذكرك وحدد المدة ليصلك إشعار صوتي تلقائي في موعده', icon: Repeat },
   ];
 
   return (

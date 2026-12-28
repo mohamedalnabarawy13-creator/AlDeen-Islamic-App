@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Bell,
   CheckCircle2,
@@ -9,7 +9,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { TASBEEH_PHRASES } from '../data/duasData';
-import { prefetchSpeech, SALAWAT_STYLE, speakDhikrInstant } from '../services/fastSpeech';
+import { speakDhikrInstant } from '../services/fastSpeech';
 import { storage } from '../services/storage';
 import { UserSettings } from '../types/app';
 import { PageHeader } from './CommonUI';
@@ -39,12 +39,7 @@ export function TasbeehView({
       ? customPhrase.trim()
       : TASBEEH_PHRASES[tasbeeh.phraseIdx] || TASBEEH_PHRASES[0];
 
-  // Silently prefetch natural Gemini WAV for active phrase so every tap replays instantaneously
-  useEffect(() => {
-    if (voiceEnabled && activePhrase) {
-      prefetchSpeech(activePhrase, { style: SALAWAT_STYLE });
-    }
-  }, [activePhrase, voiceEnabled]);
+  // Audio is fetched and cached lazily on the first tap so browsing phrases never burns TTS quota.
 
   const handleTap = () => {
     const nextCount = tasbeeh.count + 1;

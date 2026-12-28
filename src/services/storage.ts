@@ -206,7 +206,8 @@ const AUDIO_CACHE_NAME = 'aldeen-quran-audio-v1';
 
 export async function downloadSurahAudio(
   url: string,
-  meta: Omit<DownloadedSurah, 'sizeBytes' | 'downloadedAt'>
+  meta: Omit<DownloadedSurah, 'sizeBytes' | 'downloadedAt'>,
+  onProgress?: (percent: number, loadedBytes: number, totalBytes: number) => void
 ): Promise<DownloadedSurah> {
   if (!('caches' in window)) {
     throw new Error('متصفحك لا يدعم حفظ الصوتيات للعمل دون إنترنت.');
@@ -215,9 +216,52 @@ export async function downloadSurahAudio(
   if (!response.ok) {
     throw new Error('تعذر تنزيل السورة من الخادم الآن.');
   }
-  const blob = await response.blob();
+
+  const totalBytes = Number(response.headers.get('content-length') || 0);
+  const contentType = response.headers.get('content-type') || 'audio/mpeg';
+  let blob: Blob;
+
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        loaded += value.byteLength;
+        if (onProgress) {
+          const pct = totalBytes > 0 ? Math.min(99, Math.round((loaded / totalBytes) * 100)) : 50;
+          onProgress(pct, loaded, totalBytes);
+        }
+      }
+    }
+
+    if (totalBytes > 0 && loaded < totalBytes * 0.95) {
+      throw new Error('انقطع التنزيل قبل اكتمال السورة، يرجى إعادة المحاولة.');
+    }
+
+    const combined = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      combined.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    blob = new Blob([combined], { type: contentType });
+  } else {
+    blob = await response.blob();
+  }
+
+  if (blob.size < 1024) {
+    throw new Error('الملف الذي تم تنزيله غير مكتمل، يرجى المحاولة مرة أخرى.');
+  }
+
+  onProgress?.(100, blob.size, blob.size);
+
   const cache = await caches.open(AUDIO_CACHE_NAME);
-  await cache.put(url, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } }));
+  await cache.put(url, new Response(blob, { headers: { 'Content-Type': contentType } }));
 
   const record: DownloadedSurah = {
     ...meta,

@@ -18,17 +18,55 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<RadioStation | null>(null);
   const [status, setStatus] = useState<'idle' | 'connecting' | 'playing' | 'error'>('idle');
-  const [volume, setVolume] = useState(0.85);
+  const [volume, setVolume] = useState(1.6); // 160% boosted default for clear loud radio
   const [elapsedSec, setElapsedSec] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const gainRef = useRef<GainNode | null>(null);
+  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
 
   useEffect(() => {
     fetchLiveRadios().then(setStations).catch(() => {});
   }, []);
 
+  const applyVolume = (val: number) => {
+    const el = audioRef.current;
+    if (gainRef.current) {
+      gainRef.current.gain.value = val;
+      if (el) el.volume = 1;
+    } else if (el) {
+      el.volume = Math.min(1, Math.max(0, val));
+    }
+  };
+
   useEffect(() => {
-    if (audioRef.current) audioRef.current.volume = volume;
+    applyVolume(volume);
   }, [volume]);
+
+  const ensureBoostNode = (el: HTMLAudioElement) => {
+    try {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (!sourceRef.current) {
+        sourceRef.current = ctx.createMediaElementSource(el);
+        const gain = ctx.createGain();
+        gain.gain.value = volume;
+        sourceRef.current.connect(gain);
+        gain.connect(ctx.destination);
+        gainRef.current = gain;
+      } else if (gainRef.current) {
+        gainRef.current.gain.value = volume;
+      }
+    } catch {
+      // Fallback to max native volume if CORS or AudioContext blocks node creation
+      el.volume = 1;
+    }
+  };
 
   useEffect(() => {
     if (status !== 'playing') {
@@ -51,7 +89,7 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
-  const playStation = (station: RadioStation) => {
+  const playStation = async (station: RadioStation) => {
     const el = audioRef.current;
     if (!el) return;
 
@@ -69,13 +107,47 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
 
     setActive(station);
     setStatus('connecting');
-    // Force HTTPS to avoid browser mixed-content blocking of live radio
-    el.src = station.url.replace(/^http:\/\//i, 'https://');
-    el.volume = volume;
+    const safeUrl = station.url.replace(/^http:\/\//i, 'https://');
+
+    // Only attach Web Audio GainNode boost if the station actually allows CORS,
+    // otherwise MediaElementAudioSourceNode would mute cross-origin audio in Chromium.
+    if (!sourceRef.current) {
+      let corsOk = false;
+      try {
+        const ctrl = new AbortController();
+        const t = window.setTimeout(() => ctrl.abort(), 1600);
+        const probe = await fetch(safeUrl, { method: 'HEAD', mode: 'cors', signal: ctrl.signal });
+        window.clearTimeout(t);
+        corsOk = probe.ok || probe.type === 'cors';
+      } catch {
+        corsOk = false;
+      }
+      if (corsOk) {
+        el.crossOrigin = 'anonymous';
+        ensureBoostNode(el);
+      } else {
+        el.removeAttribute('crossorigin');
+      }
+    }
+
+    el.src = safeUrl;
+    applyVolume(volume);
     el.load();
     el.play()
       .then(() => setStatus('playing'))
-      .catch(() => setStatus('error'));
+      .catch(() => {
+        if (el.hasAttribute('crossorigin')) {
+          el.removeAttribute('crossorigin');
+          el.src = safeUrl;
+          el.volume = 1;
+          el.load();
+          el.play()
+            .then(() => setStatus('playing'))
+            .catch(() => setStatus('error'));
+        } else {
+          setStatus('error');
+        }
+      });
   };
 
   const filtered = query.trim()
@@ -159,13 +231,16 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
             <input
               type="range"
               min={0}
-              max={1}
-              step={0.05}
+              max={2}
+              step={0.1}
               value={volume}
               onChange={(e) => setVolume(Number(e.target.value))}
               aria-label="مستوى الصوت"
-              className="w-36 accent-[#C5A059]"
+              className="w-40 accent-[#C5A059]"
             />
+            <span className="text-xs tabular-nums text-[#F5DE9E]">
+              {Math.round(volume * 100)}%
+            </span>
           </div>
         </div>
       )}

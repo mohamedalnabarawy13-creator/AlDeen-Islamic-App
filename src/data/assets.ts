@@ -1,5 +1,5 @@
 export const APP_ASSETS = {
-  appIcon: '/src/assets/images/app_icon_1798392397380.jpg',
+  appIcon: '/pwa-512x512.png',
   heroMosque: '/src/assets/images/hero_mosque_1798392398046.jpg',
   quranBanner: '/src/assets/images/quran_banner_1798392398324.jpg',
   prayerBanner: '/src/assets/images/prayer_banner_1798392399617.jpg',

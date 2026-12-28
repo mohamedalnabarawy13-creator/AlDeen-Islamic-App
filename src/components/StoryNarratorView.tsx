@@ -13,7 +13,8 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { prefetchSpeech, speakInstant, splitArabicWords, stopSpeech } from '../services/fastSpeech';
+import { apiUrl, safeParseJson } from '../services/api';
+import { speakInstant, splitArabicWords, stopSpeech } from '../services/fastSpeech';
 import { UserSettings } from '../types/app';
 
 export interface StorySegment {
@@ -131,12 +132,6 @@ export function StoryNarratorView({
         return;
       }
 
-      // Prefetch next segment's natural Gemini WAV silently in the background!
-      const nextSeg = payload.segments[index + 1];
-      if (!muted && nextSeg) {
-        prefetchSpeech(`${nextSeg.narration}. ${nextSeg.checkQuestion}`);
-      }
-
       const fullSpeech = `${seg.narration}. ${seg.checkQuestion}`;
       stopFnRef.current = speakInstant(fullSpeech, {
         rate: playbackRate,
@@ -188,7 +183,9 @@ export function StoryNarratorView({
     const run = async () => {
       try {
         const isSituation = Boolean(situationText && situationText.trim());
-        const endpoint = isSituation ? '/api/stories/from-situation' : '/api/stories/narrate';
+        const endpoint = apiUrl(
+          isSituation ? '/api/stories/from-situation' : '/api/stories/narrate'
+        );
         const body = isSituation
           ? {
               situation: situationText?.trim(),
@@ -216,7 +213,7 @@ export function StoryNarratorView({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
-        const data = await res.json();
+        const data = await safeParseJson<NarratedStoryPayload & { error?: string }>(res);
         if (!res.ok) throw new Error(data.error || 'تعذر تجهيز القصة الصوتية.');
         if (cancelled) return;
         setStory(data);
@@ -458,12 +455,12 @@ export function StoryNarratorView({
                   return (
                     <span
                       key={idx}
-                      className={`inline-block rounded-md px-0.5 transition-all duration-150 ${
+                      className={`inline-block transition-all duration-300 ease-out ${
                         isCurrent
-                          ? 'bg-[#064E3B] text-[#F5DE9E] font-bold scale-[1.03] px-1.5 shadow-sm'
+                          ? 'opacity-100 text-[#064E3B] font-bold'
                           : isRevealed
                           ? 'opacity-100 text-[#172822]'
-                          : 'opacity-20 text-[#5B6F67]'
+                          : 'opacity-0'
                       }`}
                     >
                       {word}

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { getSurahMeta, RECITERS, SURAHS } from '../data/quranMeta';
+import { apiUrl, safeParseJson } from '../services/api';
 import {
   fetchAyahTafsirAndTranslation,
   fetchMushafPage,
@@ -281,7 +282,7 @@ export function QuranMushafView({
     }
     setAboutLoading(true);
     try {
-      const res = await fetch('/api/quran/about-surah', {
+      const res = await fetch(apiUrl('/api/quran/about-surah'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -291,7 +292,7 @@ export function QuranMushafView({
           ayahCount: currentSurah.ayahCount,
         }),
       });
-      const json = await res.json();
+      const json = await safeParseJson<AboutSurahData & { error?: string }>(res);
       if (!res.ok) throw new Error(json.error || 'تعذر جلب معلومات السورة.');
       setAboutData(json);
     } catch (e) {
@@ -441,13 +442,13 @@ export function QuranMushafView({
           </div>
         ) : (
           <div className="space-y-6">
-            {surahGroups.map((group) => {
+            {surahGroups.map((group, gIdx) => {
               const showBasmalah =
                 group.ayahs[0]?.numberInSurah === 1 &&
                 group.surahNumber !== 1 &&
                 group.surahNumber !== 9;
               return (
-                <div key={`${group.surahNumber}-${group.ayahs[0].number}`} className="space-y-4">
+                <div key={`${group.surahNumber}-${group.ayahs[0].number}-${gIdx}`} className="space-y-4">
                   {group.ayahs[0]?.numberInSurah === 1 && (
                     <div className="text-center py-2.5 px-4 rounded-xl border border-[#C5A059]/55 bg-[#C5A059]/12">
                       <h2 className="text-xl sm:text-2xl font-display font-bold">
@@ -467,7 +468,7 @@ export function QuranMushafView({
                     className={`text-justify ${activeFontClass}`}
                     style={{ fontSize: `${settings.mushafFontSize}px` }}
                   >
-                    {group.ayahs.map((ayah) => {
+                    {group.ayahs.map((ayah, aIdx) => {
                       const cleanText =
                         showBasmalah && ayah.numberInSurah === 1
                           ? ayah.text.replace(/^بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\s*/, '')
@@ -475,7 +476,7 @@ export function QuranMushafView({
                       const active = selectedAyah?.number === ayah.number;
                       return (
                         <span
-                          key={ayah.number}
+                          key={`${ayah.number}-${aIdx}`}
                           role="button"
                           tabIndex={0}
                           onClick={() => openAyahSheet(ayah)}
@@ -1036,9 +1037,9 @@ export function QuranMushafView({
                   اكتب كلمة للبحث في آيات القرآن الكريم (يتطلب اتصالًا بالإنترنت).
                 </p>
               ) : (
-                searchResults.map((m) => (
+                searchResults.map((m, idx) => (
                   <button
-                    key={m.globalNumber}
+                    key={`${m.globalNumber}-${idx}`}
                     type="button"
                     onClick={() => {
                       setShowSearch(false);
