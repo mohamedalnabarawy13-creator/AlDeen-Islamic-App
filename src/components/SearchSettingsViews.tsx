@@ -109,7 +109,7 @@ export function GlobalSearchView({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="مثال: البقرة، الصبر، الوضوء، المنشاوي، النون الساكنة..."
-          className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] pr-11 pl-4 py-3 text-sm"
+          className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] pr-11 pl-4 py-3 text-sm"
           autoFocus
         />
       </div>
@@ -127,7 +127,7 @@ export function GlobalSearchView({
           {surahHits.length > 0 && (
             <ResultGroup title="سور القرآن الكريم">
               {surahHits.map((s) => (
-                <button key={s.number} type="button" onClick={() => onOpenMushafPage(s.startPage)} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 flex justify-between cursor-pointer">
+                <button key={s.number} type="button" onClick={() => onOpenMushafPage(s.startPage)} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 flex justify-between cursor-pointer">
                   <span className="font-semibold">سورة {s.name}</span>
                   <span className="text-xs opacity-65">ص {s.startPage}</span>
                 </button>
@@ -137,7 +137,7 @@ export function GlobalSearchView({
           {reciterHits.length > 0 && (
             <ResultGroup title="القراء والتلاوات">
               {reciterHits.map((r) => (
-                <button key={r.id} type="button" onClick={() => onNavigate('quran-listen')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                <button key={r.id} type="button" onClick={() => onNavigate('quran-listen')} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 cursor-pointer">
                   {r.name} · {r.regionLabel}
                 </button>
               ))}
@@ -146,7 +146,7 @@ export function GlobalSearchView({
           {hadithHits.length > 0 && (
             <ResultGroup title="الأحاديث النبوية">
               {hadithHits.map((h) => (
-                <button key={h.id} type="button" onClick={() => onNavigate('hadith')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                <button key={h.id} type="button" onClick={() => onNavigate('hadith')} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 cursor-pointer">
                   <p className="text-sm line-clamp-2">{h.text}</p>
                   <p className="text-xs opacity-65 mt-0.5">{h.source} · {h.grade}</p>
                 </button>
@@ -156,7 +156,7 @@ export function GlobalSearchView({
           {duaHits.length > 0 && (
             <ResultGroup title="الأذكار والأدعية">
               {duaHits.map((d) => (
-                <button key={d.id} type="button" onClick={() => onNavigate('azkar')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                <button key={d.id} type="button" onClick={() => onNavigate('azkar')} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 cursor-pointer">
                   <p className="text-sm line-clamp-2">{d.text}</p>
                   <p className="text-xs opacity-65 mt-0.5">{d.source}</p>
                 </button>
@@ -166,7 +166,7 @@ export function GlobalSearchView({
           {worshipHits.length > 0 && (
             <ResultGroup title="الصلاة والعبادات">
               {worshipHits.map((w) => (
-                <button key={w.id} type="button" onClick={() => onNavigate('learn-prayer')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                <button key={w.id} type="button" onClick={() => onNavigate('learn-prayer')} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 cursor-pointer">
                   {w.title}
                 </button>
               ))}
@@ -175,7 +175,7 @@ export function GlobalSearchView({
           {tajweedHits.length > 0 && (
             <ResultGroup title="دروس التجويد">
               {tajweedHits.map((t) => (
-                <button key={t.id} type="button" onClick={() => onNavigate('tajweed')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                <button key={t.id} type="button" onClick={() => onNavigate('tajweed')} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 cursor-pointer">
                   {t.title}
                 </button>
               ))}
@@ -184,7 +184,7 @@ export function GlobalSearchView({
           {storyHits.length > 0 && (
             <ResultGroup title="القصص الإسلامية">
               {storyHits.map((st) => (
-                <button key={st.id} type="button" onClick={() => onNavigate('stories')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                <button key={st.id} type="button" onClick={() => onNavigate('stories')} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 cursor-pointer">
                   {st.title}
                 </button>
               ))}
@@ -193,7 +193,7 @@ export function GlobalSearchView({
           {encHits.length > 0 && (
             <ResultGroup title="الموسوعة الإسلامية">
               {encHits.map((e) => (
-                <button key={e.id} type="button" onClick={() => onNavigate('encyclopedia')} className="w-full text-right p-3 rounded-xl hover:bg-[#064E3B]/5 cursor-pointer">
+                <button key={e.id} type="button" onClick={() => onNavigate('encyclopedia')} className="w-full text-right p-3 rounded-xl hover:bg-[#0B2442]/5 cursor-pointer">
                   {e.title}
                 </button>
               ))}
@@ -207,9 +207,9 @@ export function GlobalSearchView({
 
 function ResultGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl p-4 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-1">
-      <h3 className="text-xs font-bold text-[#8A6721] dark:text-[#DFC389] px-2 pb-1">{title}</h3>
-      <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">{children}</div>
+    <div className="rounded-2xl p-4 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-1">
+      <h3 className="text-xs font-bold text-[#8A6721] dark:text-[#E6C677] px-2 pb-1">{title}</h3>
+      <div className="divide-y divide-[#0B2442]/8 dark:divide-white/8">{children}</div>
     </div>
   );
 }
@@ -245,7 +245,7 @@ export function AccountView({
           <button
             type="button"
             onClick={() => onNavigate('settings')}
-            className="min-h-[42px] px-3.5 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[42px] px-3.5 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
           >
             <Settings className="w-4 h-4" />
             <span>الإعدادات</span>
@@ -254,7 +254,7 @@ export function AccountView({
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-2">
+        <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-2">
           <h2 className="text-xl font-display font-bold">
             {settings.name || 'مستخدم الدين الإسلامي'}
           </h2>
@@ -267,8 +267,8 @@ export function AccountView({
         </div>
 
         {/* Install Web App / Android Download Entry */}
-        <div className="rounded-2xl p-5 bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/40 space-y-3">
-          <div className="flex items-center gap-2 text-[#064E3B] dark:text-[#DFC389]">
+        <div className="rounded-2xl p-5 bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/40 space-y-3">
+          <div className="flex items-center gap-2 text-[#0B2442] dark:text-[#E6C677]">
             <Smartphone className="w-5 h-5" />
             <h2 className="text-base font-display font-bold">نسخة أندرويد وتثبيت التطبيق</h2>
           </div>
@@ -280,7 +280,7 @@ export function AccountView({
             <button
               type="button"
               onClick={() => onNavigate('android-download')}
-              className="px-3.5 py-2 rounded-xl border border-[#064E3B]/25 dark:border-white/25 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-[#0B2442]/25 dark:border-white/25 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>دليل نسخة أندرويد APK</span>
@@ -290,9 +290,9 @@ export function AccountView({
       </div>
 
       {/* Saved Bookmarks */}
-      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3">
         <h3 className="text-base font-display font-bold flex items-center gap-2">
-          <Bookmark className="w-4 h-4 text-[#C5A059]" />
+          <Bookmark className="w-4 h-4 text-[#E6C677]" />
           <span>المحتوى المحفوظ والمفضلة ({bookmarks.length})</span>
         </h3>
         {bookmarks.length === 0 ? (
@@ -300,7 +300,7 @@ export function AccountView({
             لم تحفظ أي آية أو حديث أو دعاء بعد. اضغط على أيقونة الحفظ في أي قسم لإضافته هنا.
           </p>
         ) : (
-          <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">
+          <div className="divide-y divide-[#0B2442]/8 dark:divide-white/8">
             {bookmarks.map((b) => (
               <div key={b.id} className="py-3 flex items-start justify-between gap-3">
                 <button
@@ -312,7 +312,7 @@ export function AccountView({
                   }}
                   className="text-right space-y-1 cursor-pointer flex-1"
                 >
-                  <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">{b.title} · {b.source}</p>
+                  <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">{b.title} · {b.source}</p>
                   <p className="text-sm font-display leading-7 line-clamp-2">{b.text}</p>
                 </button>
                 <button
@@ -330,14 +330,14 @@ export function AccountView({
       </div>
 
       {/* Downloaded Audio Files */}
-      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3">
         <h3 className="text-base font-display font-bold">التلاوات المحمّلة ({downloads.length})</h3>
         {downloads.length === 0 ? (
           <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
             لا توجد تلاوات محمّلة بعد. افتح قسم الاستماع لتنزيل أي سورة للعمل دون إنترنت.
           </p>
         ) : (
-          <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">
+          <div className="divide-y divide-[#0B2442]/8 dark:divide-white/8">
             {downloads.map((d) => (
               <div key={d.key} className="py-2.5 flex items-center justify-between text-sm">
                 <div>
@@ -419,7 +419,7 @@ export function SettingsView({
         onNotificationsVerified={(ok) => onUpdateSettings({ notificationsEnabled: ok })}
       />
 
-      <div className="rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 divide-y divide-[#064E3B]/10 dark:divide-white/10">
+      <div className="rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 divide-y divide-[#0B2442]/10 dark:divide-white/10">
         {/* Profile: Name, Age & Gender */}
         <div className="p-5 space-y-4">
           <div className="space-y-1.5">
@@ -429,7 +429,7 @@ export function SettingsView({
               value={settings.name}
               onChange={(e) => onUpdateSettings({ name: e.target.value })}
               placeholder="اكتب اسمك..."
-              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-3.5 py-2.5 text-sm"
+              className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-transparent px-3.5 py-2.5 text-sm"
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -446,7 +446,7 @@ export function SettingsView({
                   })
                 }
                 placeholder="مثال: 20"
-                className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-3.5 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-transparent px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
             <div className="space-y-1.5">
@@ -457,8 +457,8 @@ export function SettingsView({
                   onClick={() => onUpdateSettings({ gender: 'male' })}
                   className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                     settings.gender === 'male'
-                      ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                      : 'border-[#064E3B]/20 dark:border-white/20'
+                      ? 'bg-[#0B2442] text-white border-[#0B2442]'
+                      : 'border-[#0B2442]/20 dark:border-white/20'
                   }`}
                 >
                   ذكر
@@ -468,8 +468,8 @@ export function SettingsView({
                   onClick={() => onUpdateSettings({ gender: 'female' })}
                   className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                     settings.gender === 'female'
-                      ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                      : 'border-[#064E3B]/20 dark:border-white/20'
+                      ? 'bg-[#0B2442] text-white border-[#0B2442]'
+                      : 'border-[#0B2442]/20 dark:border-white/20'
                   }`}
                 >
                   أنثى
@@ -485,7 +485,7 @@ export function SettingsView({
           <select
             value={settings.cityId}
             onChange={(e) => onUpdateSettings({ cityId: e.target.value, useGps: false, gpsCoords: null })}
-            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3.5 py-2.5 text-sm"
+            className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-3.5 py-2.5 text-sm"
           >
             {CITIES.map((c) => (
               <option key={c.id} value={c.id}>
@@ -506,7 +506,7 @@ export function SettingsView({
               type="button"
               onClick={() => onUpdateSettings({ theme: 'light' })}
               className={`px-3.5 py-2 rounded-xl border text-xs flex items-center gap-1.5 cursor-pointer ${
-                settings.theme === 'light' ? 'bg-[#064E3B] text-white border-[#064E3B]' : 'border-[#064E3B]/20 dark:border-white/20'
+                settings.theme === 'light' ? 'bg-[#0B2442] text-white border-[#0B2442]' : 'border-[#0B2442]/20 dark:border-white/20'
               }`}
             >
               <Sun className="w-4 h-4" />
@@ -516,7 +516,7 @@ export function SettingsView({
               type="button"
               onClick={() => onUpdateSettings({ theme: 'dark' })}
               className={`px-3.5 py-2 rounded-xl border text-xs flex items-center gap-1.5 cursor-pointer ${
-                settings.theme === 'dark' ? 'bg-[#C5A059] text-[#081511] border-[#C5A059]' : 'border-[#064E3B]/20 dark:border-white/20'
+                settings.theme === 'dark' ? 'bg-[#E6C677] text-[#040F1E] border-[#E6C677]' : 'border-[#0B2442]/20 dark:border-white/20'
               }`}
             >
               <Moon className="w-4 h-4" />
@@ -537,7 +537,7 @@ export function SettingsView({
             max={36}
             value={settings.mushafFontSize}
             onChange={(e) => onUpdateSettings({ mushafFontSize: Number(e.target.value) })}
-            className="w-full accent-[#064E3B]"
+            className="w-full accent-[#0B2442]"
           />
         </div>
 
@@ -547,7 +547,7 @@ export function SettingsView({
           <select
             value={settings.defaultReciterId}
             onChange={(e) => onUpdateSettings({ defaultReciterId: e.target.value })}
-            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3 py-2.5 text-sm"
+            className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-3 py-2.5 text-sm"
           >
             {RECITERS.filter((r) => r.style === 'مرتل' && r.riwayah === 'حفص عن عاصم').map((r) => (
               <option key={r.id} value={r.id}>{r.name}</option>
@@ -559,8 +559,8 @@ export function SettingsView({
         <div className="p-5 space-y-4 bg-[#FBF8EF]/70 dark:bg-[#0D1E18]">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-0.5">
-              <p className="text-sm font-display font-bold text-[#064E3B] dark:text-[#F5DE9E] flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#C5A059]" />
+              <p className="text-sm font-display font-bold text-[#0B2442] dark:text-[#F3D992] flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#E6C677]" />
                 <span>التذكير الصوتي بالصلاة على النبي ﷺ والذكر</span>
               </p>
               <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
@@ -582,8 +582,8 @@ export function SettingsView({
               }}
               className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors ${
                 settings.dhikrReminderEnabled
-                  ? 'bg-[#064E3B] text-[#F5DE9E]'
-                  : 'border border-[#064E3B]/20 dark:border-white/20'
+                  ? 'bg-[#0B2442] text-[#F3D992]'
+                  : 'border border-[#0B2442]/20 dark:border-white/20'
               }`}
             >
               {settings.dhikrReminderEnabled ? 'مفعّل ✓' : 'إيقاف'}
@@ -602,8 +602,8 @@ export function SettingsView({
                     onClick={() => toggleReminderPhrase(phrase)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#064E3B] text-[#F5DE9E] border-[#064E3B]'
-                        : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20 dark:border-white/15'
+                        ? 'bg-[#0B2442] text-[#F3D992] border-[#0B2442]'
+                        : 'bg-white dark:bg-[#071A31] border-[#0B2442]/20 dark:border-white/15'
                     }`}
                   >
                     {phrase}
@@ -616,7 +616,7 @@ export function SettingsView({
               value={settings.dhikrReminderCustomPhrase || ''}
               onChange={(e) => onUpdateSettings({ dhikrReminderCustomPhrase: e.target.value })}
               placeholder="أو أضف صيغة ذكر خاصة بك هنا..."
-              className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-3.5 py-2 text-xs"
+              className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-3.5 py-2 text-xs"
             />
           </div>
 
@@ -631,8 +631,8 @@ export function SettingsView({
                     onClick={() => onUpdateSettings({ dhikrReminderIntervalMin: min })}
                     className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold tabular-nums border cursor-pointer ${
                       (settings.dhikrReminderIntervalMin || 15) === min
-                        ? 'bg-[#C5A059] text-[#05231B] border-[#C5A059]'
-                        : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20 dark:border-white/15'
+                        ? 'bg-[#E6C677] text-[#061527] border-[#E6C677]'
+                        : 'bg-white dark:bg-[#071A31] border-[#0B2442]/20 dark:border-white/15'
                     }`}
                   >
                     {min >= 60 ? `${min / 60} س` : `${min} د`}
@@ -651,8 +651,8 @@ export function SettingsView({
                     onClick={() => onUpdateSettings({ dhikrReminderRepeats: rep })}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums border cursor-pointer ${
                       (settings.dhikrReminderRepeats || 3) === rep
-                        ? 'bg-[#C5A059] text-[#05231B] border-[#C5A059]'
-                        : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20 dark:border-white/15'
+                        ? 'bg-[#E6C677] text-[#061527] border-[#E6C677]'
+                        : 'bg-white dark:bg-[#071A31] border-[#0B2442]/20 dark:border-white/15'
                     }`}
                   >
                     {rep}×
@@ -666,7 +666,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={onPreviewDhikrReminder}
-              className="min-h-[42px] px-4 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] text-[#F5DE9E] border border-[#C5A059]/50 text-xs font-bold flex items-center gap-2 cursor-pointer hover:brightness-110"
+              className="min-h-[42px] px-4 rounded-xl bg-gradient-to-l from-[#0B2442] to-[#10325A] text-[#F3D992] border border-[#E6C677]/50 text-xs font-bold flex items-center gap-2 cursor-pointer hover:brightness-110"
             >
               <Volume2 className="w-4 h-4" />
               <span>جرّب التذكير الصوتي الآن</span>
@@ -684,7 +684,7 @@ export function SettingsView({
             type="button"
             onClick={() => onUpdateSettings({ wifiOnlyDownload: !settings.wifiOnlyDownload })}
             className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${
-              settings.wifiOnlyDownload ? 'bg-[#064E3B] text-white' : 'border border-[#064E3B]/20 dark:border-white/20'
+              settings.wifiOnlyDownload ? 'bg-[#0B2442] text-white' : 'border border-[#0B2442]/20 dark:border-white/20'
             }`}
           >
             {settings.wifiOnlyDownload ? 'مفعّل' : 'متوقف'}
@@ -704,7 +704,7 @@ export function SettingsView({
               storage.clearCaches();
               setCacheMsg('تم مسح صفحات الذاكرة المؤقتة بنجاح.');
             }}
-            className="px-3.5 py-2 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+            className="px-3.5 py-2 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs cursor-pointer"
           >
             تفريغ الذاكرة المؤقتة
           </button>
@@ -724,10 +724,10 @@ export function SettingsView({
             <button
               type="button"
               onClick={onReplayTour}
-              className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer border-t border-[#064E3B]/8 dark:border-white/8"
+              className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer border-t border-[#0B2442]/8 dark:border-white/8"
             >
               <span className="flex items-center gap-2">
-                <MousePointerClick className="w-4 h-4 text-[#064E3B] dark:text-[#DFC389]" />
+                <MousePointerClick className="w-4 h-4 text-[#0B2442] dark:text-[#E6C677]" />
                 إعادة الدليل التعليمي التفاعلي (الأسهم)
               </span>
               <ChevronLeft className="w-4 h-4 opacity-60" />
@@ -736,7 +736,7 @@ export function SettingsView({
           <button
             type="button"
             onClick={onReplayOnboarding}
-            className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer border-t border-[#064E3B]/8 dark:border-white/8"
+            className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer border-t border-[#0B2442]/8 dark:border-white/8"
           >
             <span className="flex items-center gap-2">
               <RotateCcw className="w-4 h-4" />
@@ -928,7 +928,7 @@ function PermissionsHealthCard({
   const hasAnyIssue = rows.some((r) => r.show && !r.ok);
 
   return (
-    <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/15 dark:border-white/10 space-y-3.5">
+    <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/15 dark:border-white/10 space-y-3.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {hasAnyIssue ? (
@@ -949,14 +949,14 @@ function PermissionsHealthCard({
           type="button"
           onClick={() => void runCheck()}
           disabled={checking}
-          className="px-3 py-1.5 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
+          className="px-3 py-1.5 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
           <span>إعادة الفحص</span>
         </button>
       </div>
 
-      <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">
+      <div className="divide-y divide-[#0B2442]/8 dark:divide-white/8">
         {rows.filter((r) => r.show).map((row) => {
           const Icon = row.icon;
           return (
@@ -1000,7 +1000,7 @@ function PermissionsHealthCard({
       </div>
 
       {hint && (
-        <p className="text-[11px] text-[#8A6721] dark:text-[#F5DE9E] bg-[#FBF8EF] dark:bg-white/5 border border-[#C5A059]/35 rounded-xl px-3 py-2 leading-5">
+        <p className="text-[11px] text-[#8A6721] dark:text-[#F3D992] bg-[#FBF8EF] dark:bg-white/5 border border-[#E6C677]/35 rounded-xl px-3 py-2 leading-5">
           {hint}
         </p>
       )}
@@ -1018,8 +1018,8 @@ export function AndroidDownloadView({ onBack }: { onBack: () => void }) {
         onBack={onBack}
       />
 
-      <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-4">
-        <h2 className="text-xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+      <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-4">
+        <h2 className="text-xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
           ١. التثبيت الفوري على الهاتف أو الكمبيوتر (Web App / PWA)
         </h2>
         <p className="text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
@@ -1031,14 +1031,14 @@ export function AndroidDownloadView({ onBack }: { onBack: () => void }) {
         </p>
       </div>
 
-      <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
-        <h2 className="text-xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+      <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3">
+        <h2 className="text-xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
           ٢. استخراج ملف Android APK تلقائيًا عبر GitHub Actions
         </h2>
         <p className="text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
           يحتوي المشروع الآن على ملف سير عمل جاهز <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">.github/workflows/build-android-apk.yml</code> يقوم ببناء ملف <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">al-deen-al-islami.apk</code> تلقائيًا دون الحاجة لأي برامج على جهازك:
         </p>
-        <ol className="list-decimal list-inside text-xs sm:text-sm space-y-2 leading-7 bg-[#F7F6F2] dark:bg-[#0B1B15] p-4 rounded-xl">
+        <ol className="list-decimal list-inside text-xs sm:text-sm space-y-2 leading-7 bg-[#F4F6FA] dark:bg-[#0B1B15] p-4 rounded-xl">
           <li>ارفع التغييرات إلى حسابك على <strong>GitHub</strong>.</li>
           <li>افتح تبويب <strong>Actions</strong> في مستودع المشروع.</li>
           <li>اختر <strong>Build Android APK - الدين الإسلامي</strong> واضغط <strong>Run workflow</strong>.</li>

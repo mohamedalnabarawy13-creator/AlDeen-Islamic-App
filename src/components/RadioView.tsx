@@ -229,14 +229,14 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
 
       {/* Active Live Player */}
       {active && (
-        <div className="rounded-2xl p-5 bg-[#064E3B] text-white border border-[#C5A059]/45 space-y-4">
+        <div className="rounded-2xl p-5 bg-[#0B2442] text-white border border-[#E6C677]/45 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                <Radio className="w-6 h-6 text-[#DFC389]" />
+                <Radio className="w-6 h-6 text-[#E6C677]" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs text-[#DFC389] flex items-center gap-2">
+                <p className="text-xs text-[#E6C677] flex items-center gap-2">
                   {status === 'playing' && (
                     <>
                       <span className="inline-block w-2 h-2 rounded-full bg-red-400 animate-pulse" aria-hidden="true" />
@@ -269,7 +269,7 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
                 type="button"
                 onClick={() => playStation(active)}
                 aria-label={status === 'playing' ? 'إيقاف' : 'تشغيل'}
-                className="w-12 h-12 rounded-full bg-[#C5A059] text-[#081511] flex items-center justify-center cursor-pointer"
+                className="w-12 h-12 rounded-full bg-[#E6C677] text-[#040F1E] flex items-center justify-center cursor-pointer"
               >
                 {status === 'connecting' ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
@@ -283,7 +283,7 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
           </div>
 
           <div className="flex items-center gap-3 pt-2 border-t border-white/15">
-            <Volume2 className="w-4 h-4 text-[#DFC389]" />
+            <Volume2 className="w-4 h-4 text-[#E6C677]" />
             <input
               type="range"
               min={0}
@@ -292,9 +292,9 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
               value={volume}
               onChange={(e) => setVolume(Number(e.target.value))}
               aria-label="مستوى الصوت"
-              className="w-40 accent-[#C5A059]"
+              className="w-40 accent-[#E6C677]"
             />
-            <span className="text-xs tabular-nums text-[#F5DE9E]">
+            <span className="text-xs tabular-nums text-[#F3D992]">
               {Math.round(volume * 100)}%
             </span>
           </div>
@@ -315,7 +315,7 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="ابحث باسم الإذاعة أو القارئ..."
-          className="w-full rounded-xl border border-[#064E3B]/15 dark:border-white/15 bg-white dark:bg-[#0F231C] pr-10 pl-4 py-2.5 text-sm"
+          className="w-full rounded-xl border border-[#0B2442]/15 dark:border-white/15 bg-white dark:bg-[#071A31] pr-10 pl-4 py-2.5 text-sm"
         />
       </div>
 
@@ -329,8 +329,8 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
               onClick={() => playStation(st)}
               className={`p-4 rounded-2xl border text-right flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                 isCurrent
-                  ? 'border-[#064E3B] bg-[#064E3B]/10 dark:border-[#C5A059] dark:bg-[#C5A059]/15'
-                  : 'border-[#064E3B]/10 dark:border-white/10 bg-white dark:bg-[#0F231C] hover:border-[#064E3B]/40'
+                  ? 'border-[#0B2442] bg-[#0B2442]/10 dark:border-[#E6C677] dark:bg-[#E6C677]/15'
+                  : 'border-[#0B2442]/10 dark:border-white/10 bg-white dark:bg-[#071A31] hover:border-[#0B2442]/40'
               }`}
             >
               <div className="min-w-0">
@@ -339,7 +339,7 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
                   {st.category} · {st.country}
                 </p>
               </div>
-              <span className="w-10 h-10 rounded-full bg-[#064E3B]/10 dark:bg-[#C5A059]/20 text-[#064E3B] dark:text-[#DFC389] flex items-center justify-center shrink-0">
+              <span className="w-10 h-10 rounded-full bg-[#0B2442]/10 dark:bg-[#E6C677]/20 text-[#0B2442] dark:text-[#E6C677] flex items-center justify-center shrink-0">
                 {isCurrent && status === 'playing' ? (
                   <Pause className="w-4 h-4 fill-current" />
                 ) : (

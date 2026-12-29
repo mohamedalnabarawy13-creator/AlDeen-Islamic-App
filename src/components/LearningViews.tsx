@@ -42,7 +42,7 @@ function renderHighlightedAyah(ayah: string, target: string) {
   return (
     <>
       <span>{before}</span>
-      <span className="relative inline-flex items-center justify-center px-2.5 py-0.5 mx-0.5 rounded-full border-[3px] border-[#D4AF37] bg-[#F0D58B]/30 text-[#064E3B] dark:text-[#F5DE9E] shadow-[0_0_0_4px_rgba(212,175,55,0.2)] animate-pulse">
+      <span className="relative inline-flex items-center justify-center px-2.5 py-0.5 mx-0.5 rounded-full border-[3px] border-[#D4AF37] bg-[#F3D992]/30 text-[#0B2442] dark:text-[#F3D992] shadow-[0_0_0_4px_rgba(212,175,55,0.2)] animate-pulse">
         {target}
       </span>
       <span>{after}</span>
@@ -355,22 +355,22 @@ export function TajweedView({
         {/* Interactive Speaking Teacher Card */}
         <div className="ornate-emerald-card rounded-3xl overflow-hidden text-white islamic-geo-bg">
           {/* Teacher Header with Animated Speaking Avatar */}
-          <div className="p-5 flex items-center gap-4 border-b border-[#C5A059]/25">
+          <div className="p-5 flex items-center gap-4 border-b border-[#E6C677]/25">
             <div className="relative shrink-0">
               <div
-                className={`w-16 h-16 rounded-full bg-gradient-to-b from-[#F2D583] to-[#C5A059] text-[#05231B] flex items-center justify-center shadow-lg border-2 border-white/40 transition-transform ${
+                className={`w-16 h-16 rounded-full bg-gradient-to-b from-[#F3D992] to-[#E6C677] text-[#061527] flex items-center justify-center shadow-lg border-2 border-white/40 transition-transform ${
                   isSpeaking ? 'scale-105' : ''
                 }`}
               >
                 <UserRound className="w-9 h-9" />
               </div>
               {isSpeaking && (
-                <span className="absolute -inset-1.5 rounded-full border-2 border-[#F0D58B]/70 animate-ping pointer-events-none" />
+                <span className="absolute -inset-1.5 rounded-full border-2 border-[#F3D992]/70 animate-ping pointer-events-none" />
               )}
             </div>
 
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-[#E8CA7E] flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-[#E6C677] flex items-center gap-1.5">
                 <Volume2 className="w-3.5 h-3.5" />
                 <span>
                   {audioLoading
@@ -402,7 +402,7 @@ export function TajweedView({
                   );
                 }
               }}
-              className="w-12 h-12 rounded-full bg-[#F0D58B] text-[#05231B] flex items-center justify-center cursor-pointer shrink-0 active:scale-95"
+              className="w-12 h-12 rounded-full bg-[#F3D992] text-[#061527] flex items-center justify-center cursor-pointer shrink-0 active:scale-95"
               aria-label={isSpeaking ? 'إيقاف مؤقت' : 'تشغيل الشرح'}
             >
               {isSpeaking ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current -mr-0.5" />}
@@ -412,19 +412,19 @@ export function TajweedView({
           <div className="p-5 sm:p-6 space-y-5">
             {loadingTutor ? (
               <div className="py-10 text-center space-y-2">
-                <Loader2 className="w-7 h-7 animate-spin text-[#F0D58B] mx-auto" />
+                <Loader2 className="w-7 h-7 animate-spin text-[#F3D992] mx-auto" />
                 <p className="text-sm">جارٍ تجهيز شرح المعلم ليبدأ فورًا...</p>
               </div>
             ) : (
               <>
                 {advanceNotice && (
-                  <div className="rounded-xl p-3 bg-[#F0D58B] text-[#05231B] text-xs sm:text-sm font-bold text-center shadow">
+                  <div className="rounded-xl p-3 bg-[#F3D992] text-[#061527] text-xs sm:text-sm font-bold text-center shadow">
                     {advanceNotice}
                   </div>
                 )}
 
                 {/* Word-by-word Live Teacher Speech Bubble */}
-                <div className="rounded-2xl bg-[#FBF8EF] text-[#172822] p-5 text-base sm:text-xl leading-10 border border-[#C5A059]/40 shadow-inner">
+                <div className="rounded-2xl bg-[#FBF8EF] text-[#172822] p-5 text-base sm:text-xl leading-10 border border-[#E6C677]/40 shadow-inner">
                   {showSimpleMode && (
                     <p className="text-xs font-bold text-[#8A6721] mb-2">
                       {loadingDeep
@@ -441,7 +441,7 @@ export function TajweedView({
                           key={i}
                           className={`inline-block transition-all duration-300 ease-out ${
                             activeW
-                              ? 'opacity-100 text-[#064E3B] font-bold'
+                              ? 'opacity-100 text-[#0B2442] font-bold'
                               : revealed
                               ? 'opacity-100 text-[#172822]'
                               : 'opacity-0'
@@ -455,8 +455,8 @@ export function TajweedView({
                 </div>
 
                 {/* Quranic Verse Spotlight with Golden Circle Around the Exact Target Word */}
-                <div className="rounded-2xl bg-[#073629] border border-[#C5A059]/50 p-4 sm:p-5 text-center space-y-3">
-                  <div className="flex items-center justify-between text-xs text-[#E8CA7E]">
+                <div className="rounded-2xl bg-[#073629] border border-[#E6C677]/50 p-4 sm:p-5 text-center space-y-3">
+                  <div className="flex items-center justify-between text-xs text-[#E6C677]">
                     <span className="flex items-center gap-1.5 font-semibold">
                       <BookOpen className="w-3.5 h-3.5" />
                       الآية التطبيقية ({activeExample.ref})
@@ -470,7 +470,7 @@ export function TajweedView({
                             onClick={() => setActiveExampleIdx(i)}
                             className={`px-2 py-0.5 rounded text-[11px] cursor-pointer ${
                               i === activeExampleIdx
-                                ? 'bg-[#F0D58B] text-[#05231B] font-bold'
+                                ? 'bg-[#F3D992] text-[#061527] font-bold'
                                 : 'bg-white/10 text-white/80'
                             }`}
                           >
@@ -481,17 +481,17 @@ export function TajweedView({
                     )}
                   </div>
 
-                  <p className="font-quran text-2xl sm:text-3xl leading-[2.4] bg-[#FBF8EF] text-[#172822] dark:bg-[#0F231C] dark:text-[#F5DE9E] rounded-2xl px-4 py-4 border border-[#C5A059]/40">
+                  <p className="font-quran text-2xl sm:text-3xl leading-[2.4] bg-[#FBF8EF] text-[#172822] dark:bg-[#071A31] dark:text-[#F3D992] rounded-2xl px-4 py-4 border border-[#E6C677]/40">
                     {renderHighlightedAyah(activeExample.ayah, activeExample.highlightTarget)}
                   </p>
 
-                  <p className="text-xs sm:text-sm text-[#F5DE9E] font-medium">
+                  <p className="text-xs sm:text-sm text-[#F3D992] font-medium">
                     موضع الدائرة الذهبية: {activeExample.highlightHint || activeExample.rulePoint}
                   </p>
                   <button
                     type="button"
                     onClick={() => speakChunkText(`${activeExample.ayah}. ركز في كلمة ${activeExample.highlightTarget}. ${activeExample.rulePoint}`)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-[#F0D58B] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-[#F3D992] cursor-pointer"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
                     <span>اقرأ الآية وموضع الحكم بالتفصيل</span>
@@ -502,10 +502,10 @@ export function TajweedView({
                 {currentChunk && (
                   <div
                     className={`rounded-2xl p-4 border space-y-3 transition-all ${
-                      showCheck ? 'bg-[#C5A059]/22 border-[#F0D58B]' : 'bg-white/8 border-white/15'
+                      showCheck ? 'bg-[#E6C677]/22 border-[#F3D992]' : 'bg-white/8 border-white/15'
                     }`}
                   >
-                    <p className="text-sm sm:text-base font-display font-bold text-[#F5DE9E]">
+                    <p className="text-sm sm:text-base font-display font-bold text-[#F3D992]">
                       {currentChunk.checkQuestion}
                     </p>
 
@@ -514,7 +514,7 @@ export function TajweedView({
                         type="button"
                         disabled={loadingDeep}
                         onClick={() => handleNeedMoreHelp(active, currentChunk, activeExample)}
-                        className="flex-1 min-w-[145px] min-h-[46px] px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-[#F0D58B]/60 text-[#F5DE9E] text-sm font-bold cursor-pointer disabled:opacity-60"
+                        className="flex-1 min-w-[145px] min-h-[46px] px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-[#F3D992]/60 text-[#F3D992] text-sm font-bold cursor-pointer disabled:opacity-60"
                       >
                         {loadingDeep
                           ? 'جارٍ التبسيط...'
@@ -534,7 +534,7 @@ export function TajweedView({
                             setDeepText('');
                             speakChunkText(chunks[nextIdx].spokenText, chunks[nextIdx].checkQuestion);
                           }}
-                          className="flex-1 min-w-[140px] min-h-[46px] px-5 rounded-xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow"
+                          className="flex-1 min-w-[140px] min-h-[46px] px-5 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow"
                         >
                           <span>كمّل</span>
                           <ArrowLeft className="w-4 h-4" />
@@ -546,7 +546,7 @@ export function TajweedView({
                           className={`flex-1 min-w-[165px] min-h-[46px] px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                             isDone
                               ? 'bg-emerald-600 text-white'
-                              : 'bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B]'
+                              : 'bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527]'
                           }`}
                         >
                           <CheckCircle2 className="w-4 h-4" />
@@ -573,21 +573,21 @@ export function TajweedView({
       />
 
       {/* Daily Lesson Reminder Scheduler */}
-      <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-l from-[#04281E] to-[#064E3B] border border-[#C5A059]/45 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-l from-[#071A31] to-[#0B2442] border border-[#E6C677]/45 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-sm font-display font-bold text-[#F0D58B] flex items-center gap-2">
+          <p className="text-sm font-display font-bold text-[#F3D992] flex items-center gap-2">
             <Bell className="w-4 h-4" />
             <span>موعد درس التجويد اليومي</span>
           </p>
           <p className="text-xs text-white/80">
             اختر وقتًا ثابتًا كل يوم ليصلك إشعار بسيط وتبدأ درسًا قصيرًا مع المعلم التفاعلي.
           </p>
-          {reminderStatus && <p className="text-[11px] text-[#F5DE9E]">{reminderStatus}</p>}
+          {reminderStatus && <p className="text-[11px] text-[#F3D992]">{reminderStatus}</p>}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 bg-white/10 rounded-xl px-3 py-2 border border-[#DFC389]/35">
-            <Clock className="w-4 h-4 text-[#F0D58B]" />
+          <div className="flex items-center gap-1.5 bg-white/10 rounded-xl px-3 py-2 border border-[#E6C677]/35">
+            <Clock className="w-4 h-4 text-[#F3D992]" />
             <input
               type="time"
               value={settings.tajweedReminderTime || '18:00'}
@@ -600,7 +600,7 @@ export function TajweedView({
             onClick={handleToggleReminder}
             className={`min-h-[40px] px-4 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
               settings.tajweedReminderEnabled
-                ? 'bg-[#F0D58B] text-[#05231B]'
+                ? 'bg-[#F3D992] text-[#061527]'
                 : 'bg-white/15 border border-white/25 text-white hover:bg-white/25'
             }`}
           >
@@ -613,19 +613,19 @@ export function TajweedView({
       <button
         type="button"
         onClick={() => startLesson(nextLesson)}
-        className="w-full p-5 rounded-2xl bg-[#F6F0E1] dark:bg-[#142A21] border-2 border-[#C5A059]/60 text-right flex items-center justify-between gap-4 hover:border-[#064E3B] cursor-pointer"
+        className="w-full p-5 rounded-2xl bg-[#EDF1F7] dark:bg-[#142A21] border-2 border-[#E6C677]/60 text-right flex items-center justify-between gap-4 hover:border-[#0B2442] cursor-pointer"
       >
         <div className="space-y-1">
-          <span className="text-xs font-bold text-[#8A6721] dark:text-[#F0D58B] flex items-center gap-1.5">
+          <span className="text-xs font-bold text-[#8A6721] dark:text-[#F3D992] flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             درس اليوم المقترح
           </span>
-          <h2 className="text-lg font-display font-bold text-[#064E3B] dark:text-white">
+          <h2 className="text-lg font-display font-bold text-[#0B2442] dark:text-white">
             {nextLesson.title}
           </h2>
           <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE]">{nextLesson.summary}</p>
         </div>
-        <span className="px-4 py-2.5 rounded-xl bg-[#064E3B] text-[#F0D58B] text-xs font-bold shrink-0">
+        <span className="px-4 py-2.5 rounded-xl bg-[#0B2442] text-[#F3D992] text-xs font-bold shrink-0">
           ابدأ الآن
         </span>
       </button>
@@ -639,9 +639,9 @@ export function TajweedView({
               key={lesson.id}
               type="button"
               onClick={() => startLesson(lesson)}
-              className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right hover:border-[#064E3B]/40 cursor-pointer space-y-1.5"
+              className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right hover:border-[#0B2442]/40 cursor-pointer space-y-1.5"
             >
-              <div className="flex items-center justify-between text-xs text-[#8A6721] dark:text-[#DFC389]">
+              <div className="flex items-center justify-between text-xs text-[#8A6721] dark:text-[#E6C677]">
                 <span>{lesson.level}</span>
                 {done && <span className="text-emerald-700 dark:text-emerald-400 font-semibold">مكتمل ✓</span>}
               </div>
@@ -1036,13 +1036,13 @@ export function MemorizeView({
       />
 
       {/* Two Clear Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#064E3B]/10 dark:bg-white/10 w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#0B2442]/10 dark:bg-white/10 w-fit">
         <button
           type="button"
           onClick={() => setTab('memorize')}
           className={`px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer flex items-center gap-1.5 ${
             tab === 'memorize'
-              ? 'bg-[#064E3B] text-[#F0D58B] font-bold shadow-sm'
+              ? 'bg-[#0B2442] text-[#F3D992] font-bold shadow-sm'
               : ''
           }`}
         >
@@ -1054,7 +1054,7 @@ export function MemorizeView({
           onClick={() => setTab('judge')}
           className={`px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer flex items-center gap-1.5 ${
             tab === 'judge'
-              ? 'bg-[#064E3B] text-[#F0D58B] font-bold shadow-sm'
+              ? 'bg-[#0B2442] text-[#F3D992] font-bold shadow-sm'
               : ''
           }`}
         >
@@ -1063,7 +1063,7 @@ export function MemorizeView({
         </button>
       </div>
 
-      <div className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-4">
+      <div className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <select
             value={selectedId}
@@ -1073,10 +1073,10 @@ export function MemorizeView({
               setResult(null);
               setJudgeResult(null);
             }}
-            className="rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-4 py-2 text-sm font-medium"
+            className="rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-transparent px-4 py-2 text-sm font-medium"
           >
             {MEMORIZE_PASSAGES.map((p) => (
-              <option key={p.id} value={p.id} className="bg-white dark:bg-[#0F231C]">
+              <option key={p.id} value={p.id} className="bg-white dark:bg-[#071A31]">
                 {p.title}
               </option>
             ))}
@@ -1085,7 +1085,7 @@ export function MemorizeView({
           <button
             type="button"
             onClick={() => setHideVerse((v) => !v)}
-            className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+            className="px-3 py-1.5 rounded-lg border border-[#0B2442]/20 dark:border-white/20 text-xs cursor-pointer"
           >
             {hideVerse ? 'إظهار السورة للمراجعة' : 'إخفاء السورة للاختبار'}
           </button>
@@ -1093,8 +1093,8 @@ export function MemorizeView({
 
         {/* Judging Mode Selector (ONLY on Tab 2) */}
         {tab === 'judge' && (
-          <div className="space-y-2 p-3.5 rounded-xl bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/35">
-            <p className="text-xs font-bold text-[#064E3B] dark:text-[#F0D58B]">
+          <div className="space-y-2 p-3.5 rounded-xl bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/35">
+            <p className="text-xs font-bold text-[#0B2442] dark:text-[#F3D992]">
               اختر نوع التقييم الذي تريده من لجنة التحكيم:
             </p>
             <div className="flex flex-wrap gap-2">
@@ -1109,8 +1109,8 @@ export function MemorizeView({
                   onClick={() => setJudgeMode(m.id)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border transition-colors ${
                     judgeMode === m.id
-                      ? 'bg-[#064E3B] text-[#F0D58B] border-[#064E3B]'
-                      : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20 dark:border-white/15'
+                      ? 'bg-[#0B2442] text-[#F3D992] border-[#0B2442]'
+                      : 'bg-white dark:bg-[#071A31] border-[#0B2442]/20 dark:border-white/15'
                   }`}
                 >
                   {m.label}
@@ -1121,7 +1121,7 @@ export function MemorizeView({
         )}
 
         {!hideVerse && (
-          <p className="font-quran text-2xl leading-loose text-center p-4 rounded-xl bg-[#F6F0E1] text-[#1F1A11]">
+          <p className="font-quran text-2xl leading-loose text-center p-4 rounded-xl bg-[#EDF1F7] text-[#1F1A11]">
             {passage.text}
           </p>
         )}
@@ -1135,7 +1135,7 @@ export function MemorizeView({
               ? 'اضغط زر التسجيل بالأسفل واقرأ السورة، وسيظهر التفريغ والتقييم بالنسب المئوية فورًا...'
               : 'اكتب ما تحفظه من السورة هنا أو استخدم التسجيل الصوتي...'
           }
-          className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent p-4 text-base font-display leading-9 focus:outline-none focus:ring-2 focus:ring-[#064E3B]/35"
+          className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-transparent p-4 text-base font-display leading-9 focus:outline-none focus:ring-2 focus:ring-[#0B2442]/35"
         />
 
         {/* Unmistakable Live Recording Indicator with Real Mic Level Bars & Elapsed Timer */}
@@ -1187,7 +1187,7 @@ export function MemorizeView({
             className={`min-h-[48px] px-5 rounded-xl font-bold text-sm flex items-center gap-2 cursor-pointer transition-all shadow-sm ${
               recording
                 ? 'bg-red-600 text-white ring-4 ring-red-500/30 animate-pulse'
-                : 'bg-[#064E3B] text-[#F0D58B]'
+                : 'bg-[#0B2442] text-[#F3D992]'
             }`}
           >
             {transcribing || judging ? (
@@ -1215,7 +1215,7 @@ export function MemorizeView({
               type="button"
               onClick={() => checkText(typed)}
               disabled={!typed.trim()}
-              className="min-h-[46px] px-5 rounded-xl border border-[#064E3B]/25 dark:border-white/25 text-sm font-medium cursor-pointer disabled:opacity-50"
+              className="min-h-[46px] px-5 rounded-xl border border-[#0B2442]/25 dark:border-white/25 text-sm font-medium cursor-pointer disabled:opacity-50"
             >
               تحقق من الحفظ
             </button>
@@ -1224,7 +1224,7 @@ export function MemorizeView({
               type="button"
               onClick={() => runJudge(typed)}
               disabled={!typed.trim() || judging}
-              className="min-h-[46px] px-5 rounded-xl border border-[#C5A059] text-[#8A6721] dark:text-[#DFC389] text-sm font-bold cursor-pointer disabled:opacity-50"
+              className="min-h-[46px] px-5 rounded-xl border border-[#E6C677] text-[#8A6721] dark:text-[#E6C677] text-sm font-bold cursor-pointer disabled:opacity-50"
             >
               تقييم النص المكتوب
             </button>
@@ -1235,13 +1235,13 @@ export function MemorizeView({
 
         {/* Judging Panel Percentage Results */}
         {tab === 'judge' && judgeResult && (
-          <div className="rounded-2xl p-5 bg-gradient-to-br from-[#04281E] via-[#064333] to-[#04281E] border border-[#C5A059]/45 text-white space-y-5">
+          <div className="rounded-2xl p-5 bg-gradient-to-br from-[#071A31] via-[#0B2442] to-[#071A31] border border-[#E6C677]/45 text-white space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
               <div>
-                <p className="text-xs text-[#DFC389]">نتيجة لجنة التحكيم التعليمية</p>
+                <p className="text-xs text-[#E6C677]">نتيجة لجنة التحكيم التعليمية</p>
                 <h3 className="text-lg font-display font-bold">{passage.title}</h3>
               </div>
-              <div className="px-4 py-2 rounded-2xl bg-[#F0D58B] text-[#05231B] text-center">
+              <div className="px-4 py-2 rounded-2xl bg-[#F3D992] text-[#061527] text-center">
                 <span className="block text-[10px] font-bold">الدرجة النهائية</span>
                 <span className="text-2xl font-bold tabular-nums">{judgeResult.finalScore}%</span>
               </div>
@@ -1253,14 +1253,14 @@ export function MemorizeView({
                 { label: 'الترتيل', val: judgeResult.tarteelScore },
                 { label: 'التجويد (تقديري)', val: judgeResult.tajweedScore },
               ].map((metric) => (
-                <div key={metric.label} className="rounded-xl bg-black/25 border border-[#C5A059]/25 p-3.5 space-y-2">
+                <div key={metric.label} className="rounded-xl bg-black/25 border border-[#E6C677]/25 p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-white/85">{metric.label}</span>
-                    <span className="font-bold text-[#F0D58B] tabular-nums">{metric.val}%</span>
+                    <span className="font-bold text-[#F3D992] tabular-nums">{metric.val}%</span>
                   </div>
                   <div className="h-2 rounded-full bg-white/15 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-l from-[#F2D583] to-[#C5A059] transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-l from-[#F3D992] to-[#E6C677] transition-all duration-500"
                       style={{ width: `${Math.max(0, Math.min(100, metric.val))}%` }}
                     />
                   </div>
@@ -1277,8 +1277,8 @@ export function MemorizeView({
                   {judgeResult.strengths?.map((s, i) => <li key={i}>{s}</li>)}
                 </ul>
               </div>
-              <div className="rounded-xl bg-amber-950/50 border border-[#C5A059]/35 p-3.5 space-y-1">
-                <p className="font-bold text-[#F0D58B]">لتحسين التلاوة:</p>
+              <div className="rounded-xl bg-amber-950/50 border border-[#E6C677]/35 p-3.5 space-y-1">
+                <p className="font-bold text-[#F3D992]">لتحسين التلاوة:</p>
                 <ul className="list-disc list-inside space-y-0.5">
                   {judgeResult.improvements?.map((s, i) => <li key={i}>{s}</li>)}
                 </ul>
@@ -1286,7 +1286,7 @@ export function MemorizeView({
             </div>
 
             <p className="text-[11px] text-white/70 border-t border-white/10 pt-2.5 flex items-center gap-1.5">
-              <RotateCcw className="w-3.5 h-3.5 text-[#DFC389] shrink-0" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#E6C677] shrink-0" />
               <span>{judgeResult.honestyDisclaimer}</span>
             </p>
           </div>
@@ -1294,7 +1294,7 @@ export function MemorizeView({
 
         {/* Word-by-word comparison */}
         {result && (
-          <div className="p-4 rounded-xl bg-[#F7F6F2] dark:bg-[#0B1B15] space-y-3">
+          <div className="p-4 rounded-xl bg-[#F4F6FA] dark:bg-[#0B1B15] space-y-3">
             <p className="text-xs font-semibold">
               نتيجة المقارنة كلمةً بكلمة (الأخضر مطابق، والأحمر يحتاج مراجعة):
             </p>

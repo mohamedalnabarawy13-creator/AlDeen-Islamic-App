@@ -297,13 +297,13 @@ export function StoryNarratorView({
     <div className="space-y-4 pb-10 max-w-3xl mx-auto">
       {/* Studio Emerald & Gold Header */}
       <div className="ornate-emerald-card rounded-3xl overflow-hidden text-white islamic-geo-bg">
-        <div className="px-5 py-4 flex items-center justify-between gap-3 border-b border-[#C5A059]/25">
+        <div className="px-5 py-4 flex items-center justify-between gap-3 border-b border-[#E6C677]/25">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-full bg-[#C5A059]/20 border border-[#E8CA7E]/60 flex items-center justify-center shrink-0">
-              <Mic className="w-5 h-5 text-[#F0D58B]" />
+            <span className="w-10 h-10 rounded-full bg-[#E6C677]/20 border border-[#E6C677]/60 flex items-center justify-center shrink-0">
+              <Mic className="w-5 h-5 text-[#F3D992]" />
             </span>
             <div className="min-w-0">
-              <p className="text-[11px] text-[#E8CA7E] font-medium truncate">
+              <p className="text-[11px] text-[#E6C677] font-medium truncate">
                 {situationText ? 'قصة مستلهمة من موقفك اليوم' : 'راوي القصص الصوتي الفوري'}
                 {story ? ` · ${story.categoryLabel}` : ''}
               </p>
@@ -320,7 +320,7 @@ export function StoryNarratorView({
               title={voiceMuted ? 'تشغيل الصوت' : 'كتم الصوت'}
               className="min-h-[40px] min-w-[40px] rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
             >
-              {voiceMuted ? <VolumeX className="w-4 h-4 text-amber-200" /> : <Volume2 className="w-4 h-4 text-[#F0D58B]" />}
+              {voiceMuted ? <VolumeX className="w-4 h-4 text-amber-200" /> : <Volume2 className="w-4 h-4 text-[#F3D992]" />}
             </button>
             <button
               type="button"
@@ -339,7 +339,7 @@ export function StoryNarratorView({
         {/* Loading State */}
         {loading && (
           <div className="py-16 px-6 text-center space-y-3">
-            <Loader2 className="w-8 h-8 animate-spin text-[#F0D58B] mx-auto" />
+            <Loader2 className="w-8 h-8 animate-spin text-[#F3D992] mx-auto" />
             <p className="text-sm font-medium">
               {situationText
                 ? `جارٍ تأليف قصة هادئة من موقفك اليوم${userName ? ` يا ${userName}` : ''}...`
@@ -355,7 +355,7 @@ export function StoryNarratorView({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl bg-[#C5A059] text-[#05231B] text-sm font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#E6C677] text-[#061527] text-sm font-bold cursor-pointer"
             >
               العودة للقصص
             </button>
@@ -367,7 +367,7 @@ export function StoryNarratorView({
           <div className="p-5 sm:p-6 space-y-5">
             {/* Progress Row */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#DFC389]">
+              <div className="flex items-center justify-between text-xs text-[#E6C677]">
                 <span className="font-semibold flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   {currentSeg.partTitle}
@@ -376,21 +376,21 @@ export function StoryNarratorView({
                   الجزء {segIndex + 1} من {story.segments.length}
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-black/35 overflow-hidden border border-[#C5A059]/25">
+              <div className="h-2 rounded-full bg-black/35 overflow-hidden border border-[#E6C677]/25">
                 <div
-                  className="h-full bg-gradient-to-l from-[#F2D583] to-[#C5A059] transition-all duration-500 rounded-full"
+                  className="h-full bg-gradient-to-l from-[#F3D992] to-[#E6C677] transition-all duration-500 rounded-full"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
             </div>
 
             {/* Instant Playback Wave Visualizer */}
-            <div className="rounded-2xl bg-black/25 border border-[#C5A059]/25 px-4 py-3.5 flex items-center gap-4">
+            <div className="rounded-2xl bg-black/25 border border-[#E6C677]/25 px-4 py-3.5 flex items-center gap-4">
               <button
                 type="button"
                 onClick={handleTogglePlayPause}
                 aria-label={isSpeaking ? 'إيقاف مؤقت' : 'تشغيل'}
-                className="w-13 h-13 rounded-full bg-gradient-to-b from-[#F2D583] to-[#C5A059] text-[#05231B] flex items-center justify-center shadow-lg cursor-pointer shrink-0 active:scale-95 transition-transform"
+                className="w-13 h-13 rounded-full bg-gradient-to-b from-[#F3D992] to-[#E6C677] text-[#061527] flex items-center justify-center shadow-lg cursor-pointer shrink-0 active:scale-95 transition-transform"
               >
                 {isSpeaking ? (
                   <Pause className="w-6 h-6 fill-current" />
@@ -406,8 +406,8 @@ export function StoryNarratorView({
                       key={i}
                       className={`flex-1 max-w-[6px] rounded-full transition-all duration-200 ${
                         isSpeaking && !voiceMuted
-                          ? 'bg-[#F0D58B] animate-pulse'
-                          : 'bg-[#C5A059]/40'
+                          ? 'bg-[#F3D992] animate-pulse'
+                          : 'bg-[#E6C677]/40'
                       }`}
                       style={{
                         height: isSpeaking ? `${h}px` : `${Math.max(4, Math.round(h * 0.35))}px`,
@@ -434,7 +434,7 @@ export function StoryNarratorView({
                         onClick={() => setPlaybackRate(rate)}
                         className={`px-1.5 py-0.5 rounded text-[10px] tabular-nums cursor-pointer ${
                           playbackRate === rate
-                            ? 'bg-[#F0D58B] text-[#05231B] font-bold'
+                            ? 'bg-[#F3D992] text-[#061527] font-bold'
                             : 'bg-white/10 text-white/80'
                         }`}
                       >
@@ -447,7 +447,7 @@ export function StoryNarratorView({
             </div>
 
             {/* Live Word-by-Word Reveal & Highlight */}
-            <div className="rounded-2xl bg-[#FBF8EF] text-[#172822] p-5 sm:p-6 leading-[2.2] font-display text-lg sm:text-2xl border border-[#C5A059]/45 shadow-inner min-h-[120px]">
+            <div className="rounded-2xl bg-[#FBF8EF] text-[#172822] p-5 sm:p-6 leading-[2.2] font-display text-lg sm:text-2xl border border-[#E6C677]/45 shadow-inner min-h-[120px]">
               <p className="flex flex-wrap gap-x-1.5 gap-y-1">
                 {currentWords.map((word, idx) => {
                   const isCurrent = isSpeaking && idx === activeWordIdx;
@@ -457,7 +457,7 @@ export function StoryNarratorView({
                       key={idx}
                       className={`inline-block transition-all duration-300 ease-out ${
                         isCurrent
-                          ? 'opacity-100 text-[#064E3B] font-bold'
+                          ? 'opacity-100 text-[#0B2442] font-bold'
                           : isRevealed
                           ? 'opacity-100 text-[#172822]'
                           : 'opacity-0'
@@ -471,7 +471,7 @@ export function StoryNarratorView({
 
               {/* Show "النهاية" stamp cleanly at the end of the final part */}
               {isLast && (showCheckpoint || showAllWords) && (
-                <div className="mt-4 pt-3 border-t border-[#C5A059]/35 flex items-center justify-center gap-2 text-[#064E3B]">
+                <div className="mt-4 pt-3 border-t border-[#E6C677]/35 flex items-center justify-center gap-2 text-[#0B2442]">
                   <CheckCircle2 className="w-5 h-5 text-[#8A6721]" />
                   <span className="font-display font-bold text-xl">
                     {story.ending || 'النهاية'}
@@ -484,12 +484,12 @@ export function StoryNarratorView({
             <div
               className={`rounded-2xl p-4 sm:p-5 border transition-all space-y-3.5 ${
                 showCheckpoint
-                  ? 'bg-[#C5A059]/22 border-[#F0D58B]'
+                  ? 'bg-[#E6C677]/22 border-[#F3D992]'
                   : 'bg-white/8 border-white/15'
               }`}
             >
               {!isLast && (
-                <p className="text-sm sm:text-base font-display font-bold text-[#F5DE9E] leading-7">
+                <p className="text-sm sm:text-base font-display font-bold text-[#F3D992] leading-7">
                   {currentSeg.checkQuestion.replace(/[*#_`]/g, '')}
                 </p>
               )}
@@ -499,7 +499,7 @@ export function StoryNarratorView({
                   <button
                     type="button"
                     onClick={handleContinue}
-                    className="flex-1 min-w-[160px] min-h-[48px] px-6 rounded-xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer hover:brightness-105 active:scale-[0.98] transition-all"
+                    className="flex-1 min-w-[160px] min-h-[48px] px-6 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527] font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer hover:brightness-105 active:scale-[0.98] transition-all"
                   >
                     <span>نكمل</span>
                     <ArrowLeft className="w-5 h-5" />
@@ -508,7 +508,7 @@ export function StoryNarratorView({
                   <button
                     type="button"
                     onClick={handleRestart}
-                    className="flex-1 min-w-[160px] min-h-[48px] px-6 rounded-xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                    className="flex-1 min-w-[160px] min-h-[48px] px-6 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527] font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
                     <span>إعادة القصة</span>
@@ -518,7 +518,7 @@ export function StoryNarratorView({
                 <button
                   type="button"
                   onClick={() => playSegment(segIndex, story)}
-                  className="min-h-[48px] px-4 rounded-xl border border-[#DFC389]/50 text-[#F5DE9E] text-sm font-medium flex items-center gap-1.5 hover:bg-white/10 cursor-pointer"
+                  className="min-h-[48px] px-4 rounded-xl border border-[#E6C677]/50 text-[#F3D992] text-sm font-medium flex items-center gap-1.5 hover:bg-white/10 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>أعد الجزء</span>
@@ -528,8 +528,8 @@ export function StoryNarratorView({
 
             {/* Final Lesson on Last Segment */}
             {isLast && story.lesson && (
-              <div className="rounded-2xl p-4 bg-[#073629] border border-[#C5A059]/40 text-sm leading-7">
-                <p className="text-xs font-bold text-[#F0D58B] mb-1">الدرس المستفاد:</p>
+              <div className="rounded-2xl p-4 bg-[#073629] border border-[#E6C677]/40 text-sm leading-7">
+                <p className="text-xs font-bold text-[#F3D992] mb-1">الدرس المستفاد:</p>
                 <p className="text-white/95">{story.lesson.replace(/[*#_`]/g, '')}</p>
               </div>
             )}
@@ -537,7 +537,7 @@ export function StoryNarratorView({
             {/* Source Note */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/75 pt-1 border-t border-white/10">
               <span className="flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[#DFC389]" />
+                <BookOpen className="w-3.5 h-3.5 text-[#E6C677]" />
                 {story.source}
               </span>
               <button
@@ -546,7 +546,7 @@ export function StoryNarratorView({
                   stopAudio();
                   onClose();
                 }}
-                className="text-[#F0D58B] underline cursor-pointer"
+                className="text-[#F3D992] underline cursor-pointer"
               >
                 اختيار قصة أخرى
               </button>

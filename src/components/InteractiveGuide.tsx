@@ -155,7 +155,7 @@ export function InteractiveGuide({
       {/* Dimmed backdrop with smooth cutout spotlight using box-shadow */}
       {rect ? (
         <div
-          className="fixed rounded-2xl pointer-events-none transition-all duration-300 ease-out border-2 border-[#DFC389]"
+          className="fixed rounded-2xl pointer-events-none transition-all duration-300 ease-out border-2 border-[#E6C677]"
           style={{
             top: rect.top,
             left: rect.left,
@@ -190,15 +190,15 @@ export function InteractiveGuide({
             style={{ left: arrowX - 14 }}
             aria-hidden="true"
           >
-            <path d="M14 0L28 18H0L14 0Z" fill="#DFC389" />
-            <path d="M14 3L25 18H3L14 3Z" fill="#0E241C" />
+            <path d="M14 0L28 18H0L14 0Z" fill="#E6C677" />
+            <path d="M14 3L25 18H3L14 3Z" fill="#071A31" />
           </svg>
         )}
 
-        <div className="rounded-2xl bg-[#0E241C] text-[#F4F2EC] border border-[#DFC389]/60 shadow-2xl p-5 space-y-3.5">
+        <div className="rounded-2xl bg-[#071A31] text-[#F4F2EC] border border-[#E6C677]/60 shadow-2xl p-5 space-y-3.5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[11px] text-[#DFC389] font-medium tabular-nums">
+              <p className="text-[11px] text-[#E6C677] font-medium tabular-nums">
                 الدليل التعليمي · خطوة {stepIdx + 1} من {TOUR_STEPS.length}
               </p>
               <h3 className="text-lg font-display font-bold mt-0.5 leading-snug">
@@ -217,7 +217,7 @@ export function InteractiveGuide({
 
           <p className="text-sm text-white/90 leading-7">{step.description}</p>
           {step.hint && (
-            <p className="text-xs text-[#DFC389]/90 leading-6">{step.hint}</p>
+            <p className="text-xs text-[#E6C677]/90 leading-6">{step.hint}</p>
           )}
 
           {/* Step progress dots */}
@@ -227,7 +227,7 @@ export function InteractiveGuide({
                 <span
                   key={i}
                   className={`h-1.5 rounded-full transition-all ${
-                    i === stepIdx ? 'w-5 bg-[#DFC389]' : 'w-1.5 bg-white/30'
+                    i === stepIdx ? 'w-5 bg-[#E6C677]' : 'w-1.5 bg-white/30'
                   }`}
                 />
               ))}
@@ -250,7 +250,7 @@ export function InteractiveGuide({
                   if (isLast) onClose();
                   else setStepIdx((i) => i + 1);
                 }}
-                className="px-4 py-1.5 rounded-lg bg-[#C5A059] text-[#081511] text-xs font-bold flex items-center gap-1 hover:bg-[#DFC389] cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[#E6C677] text-[#040F1E] text-xs font-bold flex items-center gap-1 hover:bg-[#E6C677] cursor-pointer"
               >
                 <span>{isLast ? 'ابدأ الاستخدام' : 'التالي'}</span>
                 {!isLast && <ArrowLeft className="w-3.5 h-3.5" />}
@@ -269,8 +269,8 @@ export function InteractiveGuide({
             style={{ left: arrowX - 14 }}
             aria-hidden="true"
           >
-            <path d="M14 18L0 0H28L14 18Z" fill="#DFC389" />
-            <path d="M14 15L3 0H25L14 15Z" fill="#0E241C" />
+            <path d="M14 18L0 0H28L14 18Z" fill="#E6C677" />
+            <path d="M14 15L3 0H25L14 15Z" fill="#071A31" />
           </svg>
         )}
       </div>

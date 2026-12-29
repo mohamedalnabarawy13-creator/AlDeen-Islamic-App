@@ -354,29 +354,13 @@ export async function answerQuestionLocally(
   const greetingName = name ? ` يا ${name}` : '';
 
   if (isGreeting(q)) {
-    return [
-      'الإجابة المباشرة:',
-      `وعليكم السلام ورحمة الله وبركاته${greetingName}، أهلًا وسهلًا بك. أنا هنا لمساعدتك في البحث عن إجابات دينية موثّقة من القرآن الكريم والسنة النبوية ومكتبة التطبيق.`,
-      'التفسير والشرح:',
-      isFemale
-        ? 'يمكنكِ السؤال مباشرة عن أحكام الصلاة أو الطهارة أو الاستخارة أو الصيام أو الزكاة أو التوبة أو بر الوالدين أو الرقية الشرعية أو الأدعية والأذكار اليومية، وستجدين الإجابة مرتّبة وملوّنة بالأدلة.'
-        : 'يمكنك السؤال مباشرة عن أحكام الصلاة أو الطهارة أو الاستخارة أو الصيام أو الزكاة أو التوبة أو بر الوالدين أو الرقية الشرعية أو الأدعية والأذكار اليومية، وستجد الإجابة مرتّبة وملوّنة بالأدلة.',
-      'الأذكار:',
-      'سبحان الله وبحمده، سبحان الله العظيم، اللهم صلّ وسلم على نبينا محمد.',
-      'الخلاصة:',
-      'تفضّل بكتابة سؤالك مباشرة في أي موضوع ديني.',
-    ].join('\n');
+    return `وعليكم السلام ورحمة الله وبركاته${greetingName}، أهلًا وسهلًا بك. ${
+      isFemale ? 'تفضّلي بطرح سؤالك' : 'تفضّل بطرح سؤالك'
+    } مباشرة في أي مسألة دينية وسأجيبك بوضوح وهدوء بإذن الله.`;
   }
 
   if (isThanks(q)) {
-    return [
-      'الإجابة المباشرة:',
-      `وإياكم خيرًا${greetingName}، بارك الله فيك ونفعنا جميعًا بالعلم النافع والعمل الصالح.`,
-      'الدعاء:',
-      'اللهم زدنا علمًا نافعًا، وارزقنا الإخلاص في القول والعمل، وثبّتنا على طاعتك.',
-      'الخلاصة:',
-      'في خدمتك دائمًا متى احتجت لسؤال أو دعاء أو آية.',
-    ].join('\n');
+    return `وإياكم خيرًا${greetingName}، بارك الله فيك ونفعنا جميعًا بالعلم النافع والعمل الصالح.`;
   }
 
   // 1. Check curated authentic topics first
@@ -394,21 +378,24 @@ export async function answerQuestionLocally(
 
   if (bestCurated && bestCurated.score >= 2) {
     const t = bestCurated.topic;
-    const parts = [
-      'الإجابة المباشرة:',
-      t.answer,
-      'التفسير والشرح:',
-      t.explanation,
-    ];
-    if (t.quran) parts.push('الدليل من القرآن:', t.quran);
-    if (t.hadith) parts.push('الحديث النبوي:', t.hadith);
-    if (t.dua) parts.push('الدعاء:', t.dua);
-    if (t.azkar) parts.push('الأذكار:', t.azkar);
-    parts.push('الخلاصة:', t.summary);
-    parts.push(
-      'ملاحظة: هذه الإجابة مستخلصة من المكتبة الإسلامية الموثّقة المدمجة داخل التطبيق لتعمل فورًا ومجانًا دون الحاجة لخادم خارجي.'
-    );
-    return parts.join('\n');
+    const isShortQuery = nq.split(' ').length <= 4;
+    const paragraphs: string[] = [t.answer];
+    if (!isShortQuery) {
+      paragraphs.push(t.explanation);
+    }
+    if (t.quran && !t.hadith) {
+      paragraphs.push(t.quran);
+    } else if (t.quran && (isShortQuery || t.id === 'salawat' || t.id === 'tawbah' || t.id === 'sadness_prayer')) {
+      paragraphs.push(t.quran);
+    }
+    if (t.hadith && (!isShortQuery || !t.quran)) {
+      paragraphs.push(t.hadith);
+    }
+    if (t.dua && ['istikhara', 'exam_study', 'sadness_prayer', 'sleep', 'tawbah'].includes(t.id)) {
+      paragraphs.push(`ومن الدعاء المأثور: ${t.dua}`);
+    }
+    paragraphs.push(`الخلاصة: ${t.summary}`);
+    return paragraphs.join('\n\n');
   }
 
   // 2. Search across all local verified datasets (Worship, Encyclopedia, Tajweed, Stories, Hadith, Duas)
@@ -467,70 +454,57 @@ export async function answerQuestionLocally(
   // Live free Quran search (api.alquran.cloud — zero API key!)
   const liveVerse = await fetchQuickQuranVerse(q);
 
-  const lines: string[] = [];
+  const paragraphs: string[] = [];
 
   if (worshipMatch) {
     const w = worshipMatch.item;
-    lines.push('الإجابة المباشرة:', `${w.title}: ${w.whatIsIt}${w.rakahs ? ` (${w.rakahs})` : ''}`);
-    lines.push(
-      'التفسير والشرح:',
+    paragraphs.push(`${w.title}: ${w.whatIsIt}${w.rakahs ? ` (${w.rakahs})` : ''}`);
+    paragraphs.push(
       `${w.why} وقتها: ${w.when} الخطوات: ${w.steps.map((s) => `${s.step} (${s.say})`).join(' ثم ')}`
     );
-    if (w.evidences.length) lines.push('الدليل من القرآن:', w.evidences.join(' '));
-    if (w.azkar) lines.push('الأذكار:', w.azkar);
-    lines.push('الخلاصة:', w.differencesNote);
-  } else if (tajweedMatch) {
+    if (w.evidences.length) paragraphs.push(w.evidences[0]);
+    if (w.differencesNote) paragraphs.push(`الخلاصة: ${w.differencesNote}`);
+    return paragraphs.join('\n\n');
+  }
+
+  if (tajweedMatch) {
     const l = tajweedMatch.item;
-    lines.push('الإجابة المباشرة:', `${l.title}: ${l.summary}`);
-    lines.push('التفسير والشرح:', l.paragraphs.join(' '));
+    paragraphs.push(`${l.title}: ${l.summary}`);
+    if (l.paragraphs.length) paragraphs.push(l.paragraphs[0]);
     if (l.examples.length) {
-      lines.push(
-        'الدليل من القرآن:',
-        `﴿${l.examples[0].ayah}﴾ [${l.examples[0].ref}] — ${l.examples[0].rulePoint}`
-      );
+      paragraphs.push(`﴿${l.examples[0].ayah}﴾ [${l.examples[0].ref}] — ${l.examples[0].rulePoint}`);
     }
-    lines.push('الخلاصة:', l.practiceTip);
-  } else if (encMatch) {
+    return paragraphs.join('\n\n');
+  }
+
+  if (encMatch) {
     const t = encMatch.item;
-    lines.push('الإجابة المباشرة:', `${t.title}: ${t.summary}`);
-    lines.push('التفسير والشرح:', t.sections.map((s) => `${s.heading}: ${s.body}`).join(' '));
-    if (t.references.length) lines.push('الدليل من القرآن:', t.references.join(' · '));
-    lines.push('الخلاصة:', `للمزيد من التفاصيل افتح موضوع «${t.title}» من قسم الموسوعة الإسلامية.`);
-  } else if (storyMatch) {
+    paragraphs.push(`${t.title}: ${t.summary}`);
+    if (t.sections.length) paragraphs.push(`${t.sections[0].body}`);
+    if (t.references.length) paragraphs.push(`[${t.references[0]}]`);
+    return paragraphs.join('\n\n');
+  }
+
+  if (storyMatch) {
     const st = storyMatch.item;
-    lines.push('الإجابة المباشرة:', `${st.title}: ${st.summary}`);
-    lines.push('التفسير والشرح:', st.content.join(' '));
-    lines.push('الخلاصة:', `العبرة: ${st.lesson} [${st.source}]`);
-  } else {
-    lines.push(
-      'الإجابة المباشرة:',
-      liveVerse || hadithMatch || duaMatch
-        ? `وجدت لك أقرب الأدلة والمراجع الموثّقة المرتبطة بسؤالك «${q}» من القرآن الكريم والمكتبة المدمجة:`
-        : `أهلًا بك${greetingName}. سؤالك «${q}» يحتاج فتوى خاصة أو تفصيلًا أدق مما هو مخزّن محليًا داخل التطبيق.`
-    );
-    lines.push(
-      'التفسير والشرح:',
-      liveVerse || hadithMatch || duaMatch
-        ? 'يعمل التطبيق حاليًا بالمكتبة الموثّقة المدمجة والبحث القرآني المباشر (مجانًا بدون خادم خارجي). إليك ما ثبت مما يناسب سؤالك:'
-        : 'يمكنك طرح سؤالك بصيغة أقصر (مثل: حكم الأغاني، صلاة الاستخارة، التوبة، الرزق، الصيام، الزكاة، الوضوء، الامتحان، الضيق والحزن) أو مراجعة دار الإفتاء في المسائل الفقهية الدقيقة.'
-    );
+    paragraphs.push(`${st.title}: ${st.summary}`);
+    paragraphs.push(`العبرة: ${st.lesson} [${st.source}]`);
+    return paragraphs.join('\n\n');
   }
 
-  if (liveVerse && !lines.some((l) => l.includes('الدليل من القرآن:'))) {
-    lines.push('الدليل من القرآن:', liveVerse);
-  }
-  if (hadithMatch && !lines.some((l) => l.includes('الحديث النبوي:'))) {
-    const h = hadithMatch.item;
-    lines.push('الحديث النبوي:', `«${h.text}» [${h.source} · ${h.grade}] — ${h.explanation}`);
-  }
-  if (duaMatch && !lines.some((l) => l.includes('الدعاء:'))) {
-    const d = duaMatch.item;
-    lines.push('الدعاء:', `${d.text} [${d.source}]`);
+  if (liveVerse || hadithMatch || duaMatch) {
+    paragraphs.push(`هذا أقرب ما ورد بشأن سؤالك «${q}»:`);
+    if (liveVerse) paragraphs.push(liveVerse);
+    if (hadithMatch) {
+      const h = hadithMatch.item;
+      paragraphs.push(`«${h.text}» [${h.source} · ${h.grade}]`);
+    }
+    if (duaMatch) {
+      const d = duaMatch.item;
+      paragraphs.push(`ومن الدعاء: ${d.text} [${d.source}]`);
+    }
+    return paragraphs.join('\n\n');
   }
 
-  lines.push(
-    'ملاحظة: هذه الإجابة مستخلصة من المكتبة الإسلامية الموثّقة المدمجة والبحث القرآني المباشر دون الحاجة لخادم خارجي أو رسوم.'
-  );
-
-  return lines.join('\n');
+  return `أهلًا بك${greetingName}. سؤالك «${q}» يحتاج تفصيلًا أدق أو مراجعة عالم مختص ودار الإفتاء؛ يمكنك أيضًا طرحه بصيغة أوضح وسأساعدك فورًا بما هو موثّق لدي.`;
 }

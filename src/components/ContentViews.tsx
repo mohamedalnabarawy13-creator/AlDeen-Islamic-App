@@ -44,9 +44,9 @@ export function ContentHubView({ onNavigate, onExit }: { onNavigate: (s: AppScre
               key={it.id}
               type="button"
               onClick={() => onNavigate(it.id)}
-              className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right flex items-start gap-3.5 hover:border-[#064E3B]/40 cursor-pointer transition-colors"
+              className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right flex items-start gap-3.5 hover:border-[#0B2442]/40 cursor-pointer transition-colors"
             >
-              <span className="w-11 h-11 rounded-xl bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#DFC389] flex items-center justify-center shrink-0">
+              <span className="w-11 h-11 rounded-xl bg-[#0B2442]/10 dark:bg-[#E6C677]/15 text-[#0B2442] dark:text-[#E6C677] flex items-center justify-center shrink-0">
                 <Icon className="w-5 h-5" />
               </span>
               <div>
@@ -154,27 +154,27 @@ export function StoriesView({
             <button
               type="button"
               onClick={() => setNarrating({ existingStory: selectedStory })}
-              className="min-h-[42px] px-4 rounded-xl bg-[#064E3B] text-[#F0D58B] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[42px] px-4 rounded-xl bg-[#0B2442] text-[#F3D992] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Mic className="w-4 h-4" />
               <span>قراءة تلقائية كلمة بكلمة</span>
             </button>
           }
         />
-        <article className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-4 text-base leading-8">
+        <article className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-4 text-base leading-8">
           {selectedStory.content.map((p, i) => (
             <p key={i}>{p}</p>
           ))}
-          <div className="p-4 rounded-xl bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/35 text-sm">
-            <strong className="text-[#8A6721] dark:text-[#DFC389]">الدرس المستفاد: </strong>
+          <div className="p-4 rounded-xl bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/35 text-sm">
+            <strong className="text-[#8A6721] dark:text-[#E6C677]">الدرس المستفاد: </strong>
             {selectedStory.lesson}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#0B2442]/10 dark:border-white/10">
             <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">المصدر: {selectedStory.source}</p>
             <button
               type="button"
               onClick={() => setNarrating({ existingStory: selectedStory })}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Mic className="w-4 h-4" />
               <span>استمع فورًا (كلمة بكلمة)</span>
@@ -196,7 +196,7 @@ export function StoriesView({
             <button
               type="button"
               onClick={() => onOpenMushafPage(selectedSurah.startPage)}
-              className="px-3.5 py-2 rounded-xl bg-[#064E3B] text-white text-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#0B2442] text-white text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <BookOpen className="w-4 h-4" />
               <span>فتح في المصحف</span>
@@ -204,10 +204,10 @@ export function StoriesView({
           }
         />
 
-        <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-4 text-sm leading-7">
+        <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-4 text-sm leading-7">
           {loadingSurah && (
             <div className="py-12 text-center space-y-2">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#064E3B] dark:text-[#C5A059]" />
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#0B2442] dark:text-[#E6C677]" />
               <p>جارٍ إعداد قصة ومعلومات سورة {selectedSurah.name}...</p>
             </div>
           )}
@@ -221,24 +221,24 @@ export function StoriesView({
                 />
               </div>
               <div>
-                <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">سبب التسمية</h3>
+                <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">سبب التسمية</h3>
                 <p>{surahInfo.namingReason}</p>
               </div>
               <div>
-                <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">سياق النزول</h3>
+                <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">سياق النزول</h3>
                 <p>{surahInfo.contextOfRevelation}</p>
               </div>
               <div>
-                <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">أسباب النزول الثابتة</h3>
+                <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">أسباب النزول الثابتة</h3>
                 <p>{surahInfo.confirmedReasons}</p>
               </div>
               <div>
-                <h3 className="font-bold text-[#8A6721] dark:text-[#DFC389]">الروايات المختلف فيها</h3>
+                <h3 className="font-bold text-[#8A6721] dark:text-[#E6C677]">الروايات المختلف فيها</h3>
                 <p>{surahInfo.disputedReports}</p>
               </div>
               {Array.isArray(surahInfo.storiesInSurah) && surahInfo.storiesInSurah.length > 0 && (
                 <div>
-                  <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">القصص الواردة فيها</h3>
+                  <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">القصص الواردة فيها</h3>
                   <ul className="list-disc list-inside space-y-1">
                     {surahInfo.storiesInSurah.map((x: string, i: number) => <li key={i}>{x}</li>)}
                   </ul>
@@ -246,7 +246,7 @@ export function StoriesView({
               )}
               {Array.isArray(surahInfo.lessonsLearned) && surahInfo.lessonsLearned.length > 0 && (
                 <div>
-                  <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">المقاصد والدروس المستفادة</h3>
+                  <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">المقاصد والدروس المستفادة</h3>
                   <ul className="list-disc list-inside space-y-1">
                     {surahInfo.lessonsLearned.map((x: string, i: number) => <li key={i}>{x}</li>)}
                   </ul>
@@ -268,13 +268,13 @@ export function StoriesView({
       />
 
       {/* Crisp Tabs: قصص / صور ومواقف اليوم / قصص سور القرآن */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#064E3B]/10 dark:bg-white/10 w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#0B2442]/10 dark:bg-white/10 w-fit">
         <button
           type="button"
           onClick={() => setTab('stories')}
           className={`px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer transition-colors ${
             tab === 'stories'
-              ? 'bg-[#064E3B] text-[#F0D58B] font-bold shadow-sm'
+              ? 'bg-[#0B2442] text-[#F3D992] font-bold shadow-sm'
               : 'hover:bg-white/40 dark:hover:bg-white/10'
           }`}
         >
@@ -285,7 +285,7 @@ export function StoriesView({
           onClick={() => setTab('situation')}
           className={`px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer transition-colors flex items-center gap-1.5 ${
             tab === 'situation'
-              ? 'bg-[#064E3B] text-[#F0D58B] font-bold shadow-sm'
+              ? 'bg-[#0B2442] text-[#F3D992] font-bold shadow-sm'
               : 'hover:bg-white/40 dark:hover:bg-white/10'
           }`}
         >
@@ -297,7 +297,7 @@ export function StoriesView({
           onClick={() => setTab('surahs')}
           className={`px-4 py-2 rounded-lg text-xs sm:text-sm cursor-pointer transition-colors ${
             tab === 'surahs'
-              ? 'bg-[#064E3B] text-[#F0D58B] font-bold shadow-sm'
+              ? 'bg-[#0B2442] text-[#F3D992] font-bold shadow-sm'
               : 'hover:bg-white/40 dark:hover:bg-white/10'
           }`}
         >
@@ -308,10 +308,10 @@ export function StoriesView({
       {tab === 'stories' && (
         <div className="space-y-4">
           {/* Search any Story or Seerah Event & Launch Instant Voice Narrator */}
-          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#04281E] to-[#064E3B] border border-[#C5A059]/40 text-white space-y-3">
+          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#071A31] to-[#0B2442] border border-[#E6C677]/40 text-white space-y-3">
             <div className="flex items-center gap-2">
-              <Mic className="w-4 h-4 text-[#F0D58B]" />
-              <p className="text-sm font-display font-bold text-[#F0D58B]">
+              <Mic className="w-4 h-4 text-[#F3D992]" />
+              <p className="text-sm font-display font-bold text-[#F3D992]">
                 ابحث عن أي قصة أو حدث في السيرة النبوية وتبدأ قراءتها تلقائيًا كلمةً بكلمة
               </p>
             </div>
@@ -324,19 +324,19 @@ export function StoriesView({
               className="flex flex-col sm:flex-row gap-2"
             >
               <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-[#064E3B]/60" />
+                <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-[#0B2442]/60" />
                 <input
                   type="text"
                   value={storySearch}
                   onChange={(e) => setStorySearch(e.target.value)}
                   placeholder="مثال: أصحاب الكهف، غزوة بدر، قصة يوسف..."
-                  className="w-full rounded-xl bg-white text-[#12241E] pr-10 pl-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F0D58B]"
+                  className="w-full rounded-xl bg-white text-[#0B1F3A] pr-10 pl-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#F3D992]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!storySearch.trim()}
-                className="min-h-[42px] px-5 rounded-xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="min-h-[42px] px-5 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 <Mic className="w-4 h-4" />
                 <span>احكيها لي الآن</span>
@@ -348,7 +348,7 @@ export function StoriesView({
                   key={topic}
                   type="button"
                   onClick={() => setNarrating({ query: topic })}
-                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-[#C5A059]/30 border border-[#DFC389]/30 text-[11px] text-[#F5DE9E] cursor-pointer transition-colors"
+                  className="px-3 py-1 rounded-full bg-white/10 hover:bg-[#E6C677]/30 border border-[#E6C677]/30 text-[11px] text-[#F3D992] cursor-pointer transition-colors"
                 >
                   {topic}
                 </button>
@@ -369,22 +369,22 @@ export function StoriesView({
             }).map((st) => (
               <div
                 key={st.id}
-                className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right space-y-3 flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right space-y-3 flex flex-col justify-between"
               >
                 <button
                   type="button"
                   onClick={() => setSelectedStory(st)}
                   className="text-right space-y-1.5 cursor-pointer w-full"
                 >
-                  <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">{st.categoryLabel} · {st.source}</p>
+                  <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">{st.categoryLabel} · {st.source}</p>
                   <h2 className="text-lg font-display font-bold">{st.title}</h2>
                   <p className="text-xs sm:text-sm text-[#4A5E56] dark:text-[#A3B6AE] leading-6">{st.summary}</p>
                 </button>
-                <div className="flex items-center gap-2 pt-2 border-t border-[#064E3B]/8 dark:border-white/8">
+                <div className="flex items-center gap-2 pt-2 border-t border-[#0B2442]/8 dark:border-white/8">
                   <button
                     type="button"
                     onClick={() => setNarrating({ existingStory: st })}
-                    className="flex-1 min-h-[38px] px-3 rounded-xl bg-[#064E3B] text-[#F0D58B] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#043326]"
+                    className="flex-1 min-h-[38px] px-3 rounded-xl bg-[#0B2442] text-[#F3D992] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#061527]"
                   >
                     <Mic className="w-3.5 h-3.5" />
                     <span>استمع تلقائيًا كلمة بكلمة</span>
@@ -392,7 +392,7 @@ export function StoriesView({
                   <button
                     type="button"
                     onClick={() => setSelectedStory(st)}
-                    className="min-h-[38px] px-3 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs font-medium cursor-pointer"
+                    className="min-h-[38px] px-3 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs font-medium cursor-pointer"
                   >
                     قراءة
                   </button>
@@ -404,13 +404,13 @@ export function StoriesView({
       )}
 
       {tab === 'situation' && (
-        <div className="max-w-3xl mx-auto rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-[#04281E] via-[#064333] to-[#04281E] border border-[#C5A059]/45 text-white space-y-5 shadow-lg">
+        <div className="max-w-3xl mx-auto rounded-3xl p-5 sm:p-7 bg-gradient-to-br from-[#071A31] via-[#0B2442] to-[#071A31] border border-[#E6C677]/45 text-white space-y-5 shadow-lg">
           <div className="flex items-start gap-3">
-            <span className="w-11 h-11 rounded-2xl bg-[#C5A059]/20 border border-[#E8CA7E]/50 flex items-center justify-center shrink-0">
-              <PenLine className="w-5 h-5 text-[#F0D58B]" />
+            <span className="w-11 h-11 rounded-2xl bg-[#E6C677]/20 border border-[#E6C677]/50 flex items-center justify-center shrink-0">
+              <PenLine className="w-5 h-5 text-[#F3D992]" />
             </span>
             <div className="space-y-1">
-              <h2 className="text-lg sm:text-xl font-display font-bold text-[#F0D58B]">
+              <h2 className="text-lg sm:text-xl font-display font-bold text-[#F3D992]">
                 احكي موقف حصل معاك النهاردة
               </h2>
               <p className="text-xs sm:text-sm text-white/80 leading-6">
@@ -432,12 +432,12 @@ export function StoriesView({
               value={situationInput}
               onChange={(e) => setSituationInput(e.target.value)}
               placeholder="مثال: حصل معايا النهاردة موقف ضايقني في الشغل وحسيت إني مش عارف أتصرف صح..."
-              className="w-full rounded-2xl bg-[#FBF8EF] text-[#172822] p-4 text-sm sm:text-base leading-7 focus:outline-none focus:ring-2 focus:ring-[#F0D58B]"
+              className="w-full rounded-2xl bg-[#FBF8EF] text-[#172822] p-4 text-sm sm:text-base leading-7 focus:outline-none focus:ring-2 focus:ring-[#F3D992]"
             />
             <button
               type="submit"
               disabled={!situationInput.trim()}
-              className="w-full min-h-[48px] px-6 rounded-xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 hover:brightness-105"
+              className="w-full min-h-[48px] px-6 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527] font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 hover:brightness-105"
             >
               <Sparkles className="w-4 h-4" />
               <span>اصنع القصة واقرأها لي فورًا</span>
@@ -445,14 +445,14 @@ export function StoriesView({
           </form>
 
           <div className="space-y-2 pt-2 border-t border-white/15">
-            <p className="text-xs text-[#DFC389]">أفكار سريعة للتجربة:</p>
+            <p className="text-xs text-[#E6C677]">أفكار سريعة للتجربة:</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {QUICK_SITUATION_IDEAS.map((idea) => (
                 <button
                   key={idea}
                   type="button"
                   onClick={() => setNarrating({ situationText: idea })}
-                  className="p-3 rounded-xl bg-white/8 hover:bg-[#C5A059]/25 border border-[#DFC389]/25 text-right text-xs leading-5 text-[#F5DE9E] cursor-pointer transition-colors"
+                  className="p-3 rounded-xl bg-white/8 hover:bg-[#E6C677]/25 border border-[#E6C677]/25 text-right text-xs leading-5 text-[#F3D992] cursor-pointer transition-colors"
                 >
                   {idea}
                 </button>
@@ -469,7 +469,7 @@ export function StoriesView({
             value={surahQuery}
             onChange={(e) => setSurahQuery(e.target.value)}
             placeholder="ابحث عن السورة..."
-            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-2.5 text-sm"
+            className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-4 py-2.5 text-sm"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {SURAHS.filter((s) => s.name.includes(surahQuery) || String(s.number).includes(surahQuery)).map((s) => (
@@ -477,7 +477,7 @@ export function StoriesView({
                 key={s.number}
                 type="button"
                 onClick={() => openSurahStory(s)}
-                className="p-4 rounded-xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right flex items-center justify-between hover:border-[#064E3B]/40 cursor-pointer"
+                className="p-4 rounded-xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right flex items-center justify-between hover:border-[#0B2442]/40 cursor-pointer"
               >
                 <div>
                   <p className="text-sm font-bold">{s.number}. سورة {s.name}</p>
@@ -485,7 +485,7 @@ export function StoriesView({
                     {s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'} · {s.ayahCount} آية
                   </p>
                 </div>
-                <span className="text-xs text-[#064E3B] dark:text-[#DFC389]">قصة السورة</span>
+                <span className="text-xs text-[#0B2442] dark:text-[#E6C677]">قصة السورة</span>
               </button>
             ))}
           </div>
@@ -509,18 +509,18 @@ export function EncyclopediaView({ onBack }: { onBack: () => void }) {
           onBack={() => setSelected(null)}
           rightSlot={<TTSButton text={`${selected.title}. ${selected.summary}. ${selected.sections.map((s) => `${s.heading}: ${s.body}`).join('. ')}`} />}
         />
-        <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-5 text-sm leading-8">
+        <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-5 text-sm leading-8">
           <p className="text-base font-medium text-[#1E352C] dark:text-[#E5ECE9]">{selected.summary}</p>
           {selected.sections.map((sec, idx) => (
             <div key={idx} className="space-y-1">
-              <h3 className="text-lg font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              <h3 className="text-lg font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
                 {sec.heading}
               </h3>
               <p>{sec.body}</p>
             </div>
           ))}
-          <div className="pt-3 border-t border-[#064E3B]/10 dark:border-white/10">
-            <h4 className="text-xs font-bold text-[#8A6721] dark:text-[#DFC389] mb-1">المراجع</h4>
+          <div className="pt-3 border-t border-[#0B2442]/10 dark:border-white/10">
+            <h4 className="text-xs font-bold text-[#8A6721] dark:text-[#E6C677] mb-1">المراجع</h4>
             <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
               {selected.references.join(' · ')}
             </p>
@@ -554,7 +554,7 @@ export function EncyclopediaView({ onBack }: { onBack: () => void }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="ابحث داخل الموسوعة الإسلامية..."
-          className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] pr-10 pl-4 py-2.5 text-sm"
+          className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] pr-10 pl-4 py-2.5 text-sm"
         />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -563,7 +563,7 @@ export function EncyclopediaView({ onBack }: { onBack: () => void }) {
             key={topic.id}
             type="button"
             onClick={() => setSelected(topic)}
-            className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right hover:border-[#064E3B]/40 cursor-pointer space-y-1.5"
+            className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right hover:border-[#0B2442]/40 cursor-pointer space-y-1.5"
           >
             <h2 className="text-base font-display font-bold">{topic.title}</h2>
             <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] leading-6 line-clamp-2">{topic.summary}</p>

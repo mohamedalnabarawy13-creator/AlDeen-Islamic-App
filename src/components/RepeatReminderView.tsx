@@ -171,10 +171,10 @@ export function RepeatReminderView({
 
       if (isNative) {
         await ensureNativeNotificationReady();
-        const ok = await scheduleNativeDhikrNotifications(true, safeMin, pool);
+        const ok = await scheduleNativeDhikrNotifications(true, safeMin, pool, draftVoiceId);
         setStatusNote(
           ok
-            ? `سيصلك إشعار مرة واحدة كل ${safeMin} دقيقة حتى لو أغلقت التطبيق، ويختفي تلقائيًا بعد القراءة.`
+            ? `سيصلك إشعار صوتي كل ${safeMin} دقيقة حتى لو أغلقت التطبيق تمامًا.`
             : 'تم التفعيل داخل التطبيق، يرجى تفعيل صلاحية الإشعارات من إعدادات الهاتف.'
         );
       } else {
@@ -217,7 +217,7 @@ export function RepeatReminderView({
       />
       <PageHeader
         title="التكرار"
-        subtitle="إعداد بسيط في 3 خطوات — بصوت أشخاص حقيقيين خاشع (بدون ذكاء اصطناعي ويعمل بدون نت)"
+        subtitle="إعداد بسيط في 3 خطوات — كل مقطع يقرأ الذكر المطلوب مرة واحدة بخشوع ويعمل بدون نت"
         onBack={onBack}
       />
 
@@ -243,10 +243,10 @@ export function RepeatReminderView({
               }}
               className={`min-h-[42px] rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
                 isCurrent
-                  ? 'bg-[#064E3B] text-[#F5DE9E] border-[#064E3B] shadow-sm'
+                  ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677] shadow-sm'
                   : isDone
-                  ? 'bg-[#F6F0E1] dark:bg-[#172B23] text-[#064E3B] dark:text-[#DFC389] border-[#C5A059]/60'
-                  : 'bg-white dark:bg-[#0F231C] text-[#5B6F67] dark:text-[#9CB0A7] border-[#064E3B]/12 dark:border-white/12'
+                  ? 'bg-[#EDF1F7] dark:bg-[#071A31] text-[#071A31] dark:text-[#E6C677] border-[#E6C677]/50'
+                  : 'bg-white dark:bg-[#071A31]/70 text-[#516278] dark:text-[#9BB0CA] border-[#0B2442]/12 dark:border-white/12'
               }`}
             >
               {step > num && <Check className="w-3.5 h-3.5" />}
@@ -259,14 +259,14 @@ export function RepeatReminderView({
       {/* PAGE 1: Choose Duration & Repeats */}
       {step === 1 && (
         <div className="space-y-4">
-          <div className="rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#0F231C] border border-[#C5A059]/30 space-y-5">
+          <div className="rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#071A31] border border-[#E6C677]/35 space-y-5">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#064E3B]/10 dark:bg-[#C5A059]/15 flex items-center justify-center shrink-0">
-                <Clock className="w-5 h-5 text-[#064E3B] dark:text-[#F5DE9E]" />
+              <div className="w-11 h-11 rounded-2xl bg-[#0B2442]/10 dark:bg-[#E6C677]/15 flex items-center justify-center shrink-0">
+                <Clock className="w-5 h-5 text-[#071A31] dark:text-[#F3D992]" />
               </div>
               <div>
                 <h2 className="text-lg font-display font-bold">اختر المدة بين كل تذكير</h2>
-                <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+                <p className="text-xs text-[#516278] dark:text-[#9BB0CA]">
                   سيأتي الإشعار الصوتي مرة واحدة كل مدة تختارها
                 </p>
               </div>
@@ -285,8 +285,8 @@ export function RepeatReminderView({
                     }}
                     className={`min-h-[50px] rounded-2xl border text-sm font-bold tabular-nums cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#064E3B] text-[#F5DE9E] border-[#064E3B] shadow-sm'
-                        : 'bg-[#FAF9F5] dark:bg-[#0A1A14] border-[#064E3B]/15 dark:border-white/15 hover:border-[#C5A059]'
+                        ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677] shadow-sm'
+                        : 'bg-[#F4F6FA] dark:bg-[#040F1E] border-[#0B2442]/15 dark:border-white/15 hover:border-[#E6C677]'
                     }`}
                   >
                     {m} دقيقة
@@ -295,8 +295,8 @@ export function RepeatReminderView({
               })}
             </div>
 
-            <div className="pt-2 border-t border-[#064E3B]/10 dark:border-white/10 space-y-2">
-              <label className="text-xs font-semibold text-[#4A5E56] dark:text-[#BFD0C9] block">
+            <div className="pt-2 border-t border-[#0B2442]/10 dark:border-white/10 space-y-2">
+              <label className="text-xs font-semibold text-[#3C4F67] dark:text-[#BFD0E4] block">
                 أو اكتب مدة أخرى بالدقائق:
               </label>
               <div className="flex items-center gap-2.5">
@@ -310,17 +310,20 @@ export function RepeatReminderView({
                     const n = Number(e.target.value);
                     if (n >= 1 && n <= 720) setDraftMinutes(Math.round(n));
                   }}
-                  className="w-28 rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-[#FAF9F5] dark:bg-[#0A1A14] px-3 py-2.5 text-base font-bold tabular-nums text-center focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+                  className="w-28 rounded-xl border border-[#0B2442]/20 dark:border-[#E6C677]/35 bg-[#F4F6FA] dark:bg-[#040F1E] px-3 py-2.5 text-base font-bold tabular-nums text-center focus:outline-none focus:ring-2 focus:ring-[#E6C677]"
                 />
-                <span className="text-sm text-[#5B6F67] dark:text-[#9CB0A7]">دقيقة</span>
+                <span className="text-sm text-[#516278] dark:text-[#9BB0CA]">دقيقة</span>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#064E3B]/10 dark:border-white/10 space-y-2.5">
+            <div className="pt-3 border-t border-[#0B2442]/10 dark:border-white/10 space-y-2.5">
               <div className="flex items-center gap-2">
-                <Volume2 className="w-4 h-4 text-[#064E3B] dark:text-[#DFC389]" />
+                <Volume2 className="w-4 h-4 text-[#071A31] dark:text-[#E6C677]" />
                 <h3 className="text-sm font-display font-bold">عدد مرات قراءة الذكر في التنبيه</h3>
               </div>
+              <p className="text-[11px] text-[#516278] dark:text-[#9BB0CA]">
+                اختيار 1× يعني يُقال الذكر مرة واحدة فقط بالتمام.
+              </p>
               <div className="flex flex-wrap gap-2">
                 {REPEAT_OPTIONS.map((r) => (
                   <button
@@ -329,8 +332,8 @@ export function RepeatReminderView({
                     onClick={() => setDraftRepeats(r)}
                     className={`min-h-[42px] px-5 rounded-xl border text-sm font-bold tabular-nums cursor-pointer ${
                       draftRepeats === r
-                        ? 'bg-[#064E3B] text-[#F5DE9E] border-[#064E3B]'
-                        : 'border-[#064E3B]/15 dark:border-white/15 bg-[#FAF9F5] dark:bg-[#0A1A14]'
+                        ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677]'
+                        : 'border-[#0B2442]/15 dark:border-white/15 bg-[#F4F6FA] dark:bg-[#040F1E]'
                     }`}
                   >
                     {r}×
@@ -343,7 +346,7 @@ export function RepeatReminderView({
           <button
             type="button"
             onClick={handleGoToStep2}
-            className="w-full min-h-[54px] rounded-2xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] font-display font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer hover:brightness-105"
+            className="w-full min-h-[54px] rounded-2xl bg-gradient-to-l from-[#F3D992] via-[#E6C677] to-[#C8A24D] text-[#061527] font-display font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer hover:brightness-105"
           >
             <span>التالي: اختيار الذكر</span>
             <ArrowLeft className="w-5 h-5" />
@@ -354,34 +357,34 @@ export function RepeatReminderView({
       {/* PAGE 2: Choose or Write Dhikr */}
       {step === 2 && (
         <div className="space-y-4">
-          <div className="rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#0F231C] border border-[#C5A059]/30 space-y-4">
+          <div className="rounded-3xl p-5 sm:p-6 bg-white dark:bg-[#071A31] border border-[#E6C677]/35 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#C5A059]/15 flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5 text-[#8A6721] dark:text-[#F5DE9E]" />
+              <div className="w-11 h-11 rounded-2xl bg-[#E6C677]/15 flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5 text-[#9A7422] dark:text-[#F3D992]" />
               </div>
               <div>
                 <h2 className="text-lg font-display font-bold">اختر الذكر أو اكتبه بنفسك</h2>
-                <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
-                  سيُقرأ كل {draftMinutes} دقيقة · {draftRepeats} مرات ثم يختفي تلقائيًا
+                <p className="text-xs text-[#516278] dark:text-[#9BB0CA]">
+                  سيُقرأ كل {draftMinutes} دقيقة · {draftRepeats === 1 ? 'مرة واحدة فقط' : `${draftRepeats} مرات`} ثم يختفي تلقائيًا
                 </p>
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold block text-[#064E3B] dark:text-[#DFC389]">
+              <label className="text-xs font-bold block text-[#071A31] dark:text-[#E6C677]">
                 اكتب ذكرك الخاص (اختياري):
               </label>
               <textarea
                 rows={2}
                 value={draftCustom}
                 onChange={(e) => setDraftCustom(e.target.value)}
-                placeholder="مثال: اللهم صلِّ وسلم وبارك على سيدنا محمد وعلى آله وصحبه أجمعين..."
-                className="w-full rounded-2xl border border-[#064E3B]/20 dark:border-white/20 bg-[#FAF9F5] dark:bg-[#0A1A14] px-4 py-3 text-sm leading-7 focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
+                placeholder="مثال: اللهم صلِّ وسلم وبارك على سيدنا محمد..."
+                className="w-full rounded-2xl border border-[#0B2442]/20 dark:border-[#E6C677]/35 bg-[#F4F6FA] dark:bg-[#040F1E] px-4 py-3 text-sm leading-7 focus:outline-none focus:ring-2 focus:ring-[#E6C677]"
               />
             </div>
 
-            <div className="space-y-2.5 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
-              <p className="text-xs font-bold text-[#4A5E56] dark:text-[#BFD0C9]">
+            <div className="space-y-2.5 pt-2 border-t border-[#0B2442]/10 dark:border-white/10">
+              <p className="text-xs font-bold text-[#3C4F67] dark:text-[#BFD0E4]">
                 الأذكار الجاهزة (يمكنك اختيار أكثر من ذكر للتبديل بينها):
               </p>
               <div className="grid grid-cols-1 gap-2">
@@ -394,16 +397,16 @@ export function RepeatReminderView({
                       onClick={() => togglePhrase(phrase)}
                       className={`p-3.5 rounded-2xl border text-right text-sm leading-7 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                         active
-                          ? 'border-[#C5A059] bg-[#F6F0E1]/85 dark:bg-[#172B23] font-semibold'
-                          : 'border-[#064E3B]/12 dark:border-white/12 hover:border-[#C5A059]/60'
+                          ? 'border-[#E6C677] bg-[#EDF1F7] dark:bg-[#0B2442] font-semibold'
+                          : 'border-[#0B2442]/12 dark:border-white/12 hover:border-[#E6C677]/60'
                       }`}
                     >
                       <span>{phrase}</span>
                       <span
                         className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center border ${
                           active
-                            ? 'bg-[#064E3B] border-[#064E3B] text-[#F5DE9E]'
-                            : 'border-[#064E3B]/25 dark:border-white/25'
+                            ? 'bg-[#E6C677] border-[#E6C677] text-[#061527]'
+                            : 'border-[#0B2442]/25 dark:border-white/25'
                         }`}
                       >
                         {active && <Check className="w-3.5 h-3.5" />}
@@ -414,11 +417,11 @@ export function RepeatReminderView({
               </div>
             </div>
 
-            {/* Real Human Reverent Dhikr Voice Picker (NO AI TTS) */}
-            <div className="space-y-2.5 pt-3 border-t border-[#064E3B]/10 dark:border-white/10">
+            {/* Exact Single-Phrase Reverent Dhikr Voice Picker */}
+            <div className="space-y-2.5 pt-3 border-t border-[#0B2442]/10 dark:border-white/10">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-[#064E3B] dark:text-[#DFC389]">
-                  اختر صوت الذِّكر البشري الخاشع (بدون نت · بدون ذكاء اصطناعي):
+                <p className="text-xs font-bold text-[#071A31] dark:text-[#E6C677]">
+                  اختر صوت الذِّكر (كل مقطع يقول العبارة المطلوبة مرة واحدة بالتمام · يعمل بدون نت):
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-2">
@@ -427,11 +430,11 @@ export function RepeatReminderView({
                   onClick={() => setDraftVoiceId('auto')}
                   className={`p-3 rounded-2xl border text-right text-xs flex items-center justify-between gap-2 cursor-pointer ${
                     draftVoiceId === 'auto'
-                      ? 'border-[#C5A059] bg-[#064E3B] text-[#F5DE9E] font-bold'
-                      : 'border-[#064E3B]/12 dark:border-white/12'
+                      ? 'border-[#E6C677] bg-[#0B2442] text-[#F3D992] font-bold'
+                      : 'border-[#0B2442]/12 dark:border-white/12'
                   }`}
                 >
-                  <span>تلقائي — يختار الصوت البشري المطابق للذكر</span>
+                  <span>تلقائي — يختار الصوت المطابق للذكر المختار</span>
                   {draftVoiceId === 'auto' && <Check className="w-4 h-4 shrink-0" />}
                 </button>
                 {REAL_DHIKR_VOICES.map((v) => {
@@ -442,8 +445,8 @@ export function RepeatReminderView({
                       key={v.id}
                       className={`p-3 rounded-2xl border flex items-center justify-between gap-2 transition-colors ${
                         active
-                          ? 'border-[#C5A059] bg-[#F6F0E1]/90 dark:bg-[#172B23]'
-                          : 'border-[#064E3B]/12 dark:border-white/12'
+                          ? 'border-[#E6C677] bg-[#EDF1F7] dark:bg-[#0B2442]'
+                          : 'border-[#0B2442]/12 dark:border-white/12'
                       }`}
                     >
                       <button
@@ -452,8 +455,8 @@ export function RepeatReminderView({
                         className="flex-1 min-w-0 text-right cursor-pointer"
                       >
                         <p className="text-xs sm:text-sm font-bold truncate">{v.name}</p>
-                        <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
-                          {v.reciter} · {v.durationSec} ثانية · مدمج دون إنترنت
+                        <p className="text-[11px] text-[#516278] dark:text-[#9BB0CA]">
+                          {v.reciter} · {Math.round(v.durationSec)} ثانية · مدمج دون إنترنت
                         </p>
                       </button>
                       <button
@@ -472,7 +475,7 @@ export function RepeatReminderView({
                             .then(() => setPreviewingId(v.id))
                             .catch(() => setPreviewingId(null));
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-[#064E3B] text-[#F5DE9E] text-xs font-bold shrink-0 flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#C8A24D] text-[#061527] text-xs font-bold shrink-0 flex items-center gap-1 cursor-pointer"
                       >
                         <Play className="w-3 h-3 fill-current" />
                         <span>{isPrev ? 'إيقاف' : 'استماع'}</span>
@@ -488,7 +491,7 @@ export function RepeatReminderView({
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="min-h-[54px] px-5 rounded-2xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] text-sm font-bold flex items-center gap-2 cursor-pointer"
+              className="min-h-[54px] px-5 rounded-2xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] text-sm font-bold flex items-center gap-2 cursor-pointer"
             >
               <ArrowRight className="w-4 h-4" />
               <span>السابق</span>
@@ -497,7 +500,7 @@ export function RepeatReminderView({
               type="button"
               onClick={handleActivateAndFinish}
               disabled={activating || activePool.length === 0}
-              className="flex-1 min-h-[54px] rounded-2xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] font-display font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+              className="flex-1 min-h-[54px] rounded-2xl bg-gradient-to-l from-[#F3D992] via-[#E6C677] to-[#C8A24D] text-[#061527] font-display font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
             >
               <span>{activating ? 'جارٍ التفعيل...' : 'التالي: تفعيل التكرار'}</span>
               <ArrowLeft className="w-5 h-5" />
@@ -509,24 +512,24 @@ export function RepeatReminderView({
       {/* PAGE 3: Confirmation ("تم التفعيل") */}
       {step === 3 && (
         <div className="space-y-4">
-          <div className="ornate-emerald-card rounded-3xl p-6 sm:p-7 text-white text-center space-y-5">
-            <div className="w-16 h-16 rounded-full mx-auto bg-gradient-to-b from-[#F5DE9E] to-[#C5A059] text-[#05231B] flex items-center justify-center shadow-lg">
+          <div className="navy-glass-card rounded-3xl p-6 sm:p-7 text-white text-center space-y-5">
+            <div className="w-16 h-16 rounded-full mx-auto bg-gradient-to-b from-[#F3D992] to-[#C8A24D] text-[#061527] flex items-center justify-center shadow-lg">
               <CheckCircle2 className="w-9 h-9" />
             </div>
 
             <div className="space-y-1">
-              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#F5DE9E]">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#F3D992]">
                 تم التفعيل بنجاح
               </h2>
               <p className="text-xs sm:text-sm text-white/85">
-                التذكير يعمل الآن مرة واحدة كل {settings.dhikrReminderIntervalMin} دقيقة ويُغلق تلقائيًا بعد قراءته
+                التذكير يعمل الآن كل {settings.dhikrReminderIntervalMin} دقيقة ويُغلق تلقائيًا بعد القراءة
               </p>
             </div>
 
             {/* Summary box */}
-            <div className="rounded-2xl bg-black/25 border border-[#DFC389]/35 p-4 text-right space-y-2.5 text-sm">
+            <div className="rounded-2xl bg-[#040F1E]/60 border border-[#E6C677]/35 p-4 text-right space-y-2.5 text-sm">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#DFC389] flex items-center gap-1.5 text-xs">
+                <span className="text-[#E6C677] flex items-center gap-1.5 text-xs">
                   <Clock className="w-3.5 h-3.5" />
                   المدة
                 </span>
@@ -535,17 +538,19 @@ export function RepeatReminderView({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#DFC389] flex items-center gap-1.5 text-xs">
+                <span className="text-[#E6C677] flex items-center gap-1.5 text-xs">
                   <Repeat className="w-3.5 h-3.5" />
                   عدد القراءات
                 </span>
                 <span className="font-bold tabular-nums">
-                  {settings.dhikrReminderRepeats} مرات في كل تنبيه
+                  {(settings.dhikrReminderRepeats || 1) === 1
+                    ? 'مرة واحدة فقط'
+                    : `${settings.dhikrReminderRepeats} مرات في كل تنبيه`}
                 </span>
               </div>
               <div className="pt-2 border-t border-white/10 space-y-1">
-                <span className="text-[#DFC389] text-xs block">الذكر المختار:</span>
-                <p className="font-display text-base font-bold text-[#F5DE9E] leading-relaxed">
+                <span className="text-[#E6C677] text-xs block">الذكر المختار:</span>
+                <p className="font-display text-base font-bold text-[#F3D992] leading-relaxed">
                   {primaryPhrase}
                 </p>
                 {activePool.length > 1 && (
@@ -557,22 +562,22 @@ export function RepeatReminderView({
             </div>
 
             {/* Live Countdown */}
-            <div className="rounded-2xl bg-white/10 border border-[#DFC389]/30 p-3.5 flex items-center justify-between">
+            <div className="rounded-2xl bg-white/10 border border-[#E6C677]/30 p-3.5 flex items-center justify-between">
               <span className="text-xs sm:text-sm text-white/90">التذكير القادم بعد</span>
-              <span className="text-2xl font-bold text-[#F5DE9E] tabular-nums" dir="ltr">
+              <span className="text-2xl font-bold text-[#F3D992] tabular-nums" dir="ltr">
                 {formatCountdown(remainingSec)}
               </span>
             </div>
 
             {statusNote && (
-              <p className="text-xs text-[#F5DE9E]/90 leading-6">{statusNote}</p>
+              <p className="text-xs text-[#F3D992]/90 leading-6">{statusNote}</p>
             )}
 
             <div className="flex flex-wrap gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => onPreviewNow(primaryPhrase, settings.dhikrReminderRepeats || draftRepeats)}
-                className="flex-1 min-w-[160px] min-h-[48px] px-4 rounded-xl bg-gradient-to-l from-[#F5DE9E] to-[#C5A059] text-[#05231B] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 min-w-[160px] min-h-[48px] px-4 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#C8A24D] text-[#061527] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>تجربة الصوت الآن</span>
@@ -580,7 +585,7 @@ export function RepeatReminderView({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="min-h-[48px] px-4 rounded-xl bg-white/15 hover:bg-white/25 border border-[#DFC389]/55 text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[48px] px-4 rounded-xl bg-white/15 hover:bg-white/25 border border-[#E6C677]/55 text-white text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Edit3 className="w-4 h-4" />
                 <span>تعديل</span>
@@ -598,12 +603,12 @@ export function RepeatReminderView({
           </div>
 
           {/* Honest OS Note */}
-          <div className="rounded-2xl p-4 bg-[#F6F0E1] dark:bg-[#142720] border border-[#C5A059]/35 flex items-start gap-3 text-xs leading-6 text-[#2B4038] dark:text-[#CEDAD5]">
-            <Smartphone className="w-4 h-4 text-[#8A6721] dark:text-[#F0D58B] shrink-0 mt-1" />
+          <div className="rounded-2xl p-4 bg-[#EDF1F7] dark:bg-[#071A31] border border-[#E6C677]/35 flex items-start gap-3 text-xs leading-6 text-[#233750] dark:text-[#C5D5E9]">
+            <Smartphone className="w-4 h-4 text-[#9A7422] dark:text-[#F3D992] shrink-0 mt-1" />
             <div>
               {isNative ? (
                 <p>
-                  إشعارات الخلفية مفعّلة في تطبيق الأندرويد لتصلك حتى والتطبيق مغلق. تأكد من السماح بالإشعارات وإيقاف تقييد البطارية.
+                  إشعارات الخلفية مفعّلة في تطبيق الأندرويد (60 تنبيهًا مجدولًا بصوت الذكر المدمج) لتصلك حتى والتطبيق مغلق. تأكد من السماح بالإشعارات وإيقاف تقييد البطارية.
                 </p>
               ) : (
                 <p>

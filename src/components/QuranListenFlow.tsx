@@ -338,7 +338,7 @@ export function QuranListenFlow({
       />
 
       {/* Top Step Bar with crisp Red X exit */}
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#064E3B]/10 dark:border-white/10">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#0B2442]/10 dark:border-white/10">
         <div>
           <h1 className="text-xl sm:text-2xl font-display font-bold">
             {step === 'surah' && 'اختيار السورة'}
@@ -376,7 +376,7 @@ export function QuranListenFlow({
             value={surahQuery}
             onChange={(e) => setSurahQuery(e.target.value)}
             placeholder="ابحث عن السورة بالاسم أو الرقم..."
-            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-3 text-sm"
+            className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-4 py-3 text-sm"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {SURAHS.filter(
@@ -393,12 +393,12 @@ export function QuranListenFlow({
                   }}
                   className={`p-3.5 rounded-xl border text-right flex items-center justify-between cursor-pointer transition-colors ${
                     active
-                      ? 'border-[#064E3B] bg-[#064E3B]/10 dark:border-[#C5A059] dark:bg-[#C5A059]/15'
-                      : 'border-[#064E3B]/12 dark:border-white/12 bg-white dark:bg-[#0F231C] hover:border-[#064E3B]/40'
+                      ? 'border-[#0B2442] bg-[#0B2442]/10 dark:border-[#E6C677] dark:bg-[#E6C677]/15'
+                      : 'border-[#0B2442]/12 dark:border-white/12 bg-white dark:bg-[#071A31] hover:border-[#0B2442]/40'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="w-8 h-8 rounded-lg bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#DFC389] flex items-center justify-center text-xs font-semibold tabular-nums">
+                    <span className="w-8 h-8 rounded-lg bg-[#0B2442]/10 dark:bg-[#E6C677]/15 text-[#0B2442] dark:text-[#E6C677] flex items-center justify-center text-xs font-semibold tabular-nums">
                       {s.number}
                     </span>
                     <div>
@@ -419,7 +419,7 @@ export function QuranListenFlow({
       {/* Step 2: Choose Style — ONLY Two Clear Options: الترتيل vs التجويد */}
       {step === 'mode' && (
         <div className="space-y-4 max-w-2xl mx-auto pt-2">
-          <div className="rounded-xl p-3.5 bg-[#F6F0E1] dark:bg-[#152820] border border-[#C5A059]/35 text-xs sm:text-sm text-[#2A3F37] dark:text-[#D1DDD8]">
+          <div className="rounded-xl p-3.5 bg-[#EDF1F7] dark:bg-[#152820] border border-[#E6C677]/35 text-xs sm:text-sm text-[#2A3F37] dark:text-[#D1DDD8]">
             سورة <strong>{surah.name}</strong> — اختر أسلوب القراءة الذي تفضّله الآن:
           </div>
 
@@ -428,20 +428,20 @@ export function QuranListenFlow({
             <button
               type="button"
               onClick={() => handleSelectMode('tarteel')}
-              className="group p-6 rounded-3xl border-2 border-[#064E3B]/20 dark:border-white/15 bg-white dark:bg-[#0F231C] hover:border-[#064E3B] text-right space-y-4 cursor-pointer transition-all shadow-sm"
+              className="group p-6 rounded-3xl border-2 border-[#0B2442]/20 dark:border-white/15 bg-white dark:bg-[#071A31] hover:border-[#0B2442] text-right space-y-4 cursor-pointer transition-all shadow-sm"
             >
-              <span className="w-14 h-14 rounded-2xl bg-[#064E3B] text-[#F0D58B] flex items-center justify-center shadow">
+              <span className="w-14 h-14 rounded-2xl bg-[#0B2442] text-[#F3D992] flex items-center justify-center shadow">
                 <Zap className="w-7 h-7" />
               </span>
               <div className="space-y-1.5">
-                <h2 className="text-2xl font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+                <h2 className="text-2xl font-display font-bold text-[#0B2442] dark:text-[#F3D992]">
                   الترتيل
                 </h2>
                 <p className="text-xs sm:text-sm text-[#4A5E56] dark:text-[#A3B6AE] leading-6">
                   قراءة سريعة متوازنة مثل قراءة الصلاة والورد اليومي. تختار الشيخ وتبدأ التلاوة فورًا دون مقامات.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#064E3B] dark:text-[#F0D58B]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B2442] dark:text-[#F3D992]">
                 <span>اختيار القارئ والتشغيل فورًا</span>
                 <ArrowLeft className="w-4 h-4" />
               </span>
@@ -451,20 +451,20 @@ export function QuranListenFlow({
             <button
               type="button"
               onClick={() => handleSelectMode('tajweed')}
-              className="group p-6 rounded-3xl border-2 border-[#C5A059]/60 bg-gradient-to-br from-[#04281E] via-[#064333] to-[#04281E] hover:border-[#F0D58B] text-white text-right space-y-4 cursor-pointer transition-all shadow-md"
+              className="group p-6 rounded-3xl border-2 border-[#E6C677]/60 bg-gradient-to-br from-[#071A31] via-[#0B2442] to-[#071A31] hover:border-[#F3D992] text-white text-right space-y-4 cursor-pointer transition-all shadow-md"
             >
-              <span className="w-14 h-14 rounded-2xl bg-[#F0D58B] text-[#05231B] flex items-center justify-center shadow">
+              <span className="w-14 h-14 rounded-2xl bg-[#F3D992] text-[#061527] flex items-center justify-center shadow">
                 <Sparkles className="w-7 h-7" />
               </span>
               <div className="space-y-1.5">
-                <h2 className="text-2xl font-display font-bold text-[#F5DE9E]">
+                <h2 className="text-2xl font-display font-bold text-[#F3D992]">
                   التجويد
                 </h2>
                 <p className="text-xs sm:text-sm text-white/85 leading-6">
                   قراءة بطيئة خاشعة بالتدبّر والمقامات الأصلية. تختار الشيخ ثم مقاماته الموثّقة الخاصة به فقط.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F0D58B]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F3D992]">
                 <span>اختيار القارئ المجوّد ومقامه</span>
                 <ArrowLeft className="w-4 h-4" />
               </span>
@@ -474,7 +474,7 @@ export function QuranListenFlow({
           <button
             type="button"
             onClick={() => setStep('surah')}
-            className="min-h-[42px] px-4 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
+            className="min-h-[42px] px-4 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" />
             <span>العودة لاختيار السورة</span>
@@ -485,7 +485,7 @@ export function QuranListenFlow({
       {/* Step 3: Choose Reciter (Murattal for Tarteel, Mujawwad for Tajweed) */}
       {step === 'reciter' && (
         <div className="space-y-4">
-          <div className="rounded-xl p-3.5 bg-[#F6F0E1] dark:bg-[#152820] border border-[#C5A059]/35 text-xs sm:text-sm text-[#2A3F37] dark:text-[#D1DDD8]">
+          <div className="rounded-xl p-3.5 bg-[#EDF1F7] dark:bg-[#152820] border border-[#E6C677]/35 text-xs sm:text-sm text-[#2A3F37] dark:text-[#D1DDD8]">
             {recMode === 'tajweed' ? (
               <>
                 اختر الشيخ <strong>المجوّد</strong> لسماع <strong>سورة {surah.name}</strong>، ثم ستظهر لك <strong>مقامات هذا الشيخ فقط</strong>.
@@ -503,10 +503,10 @@ export function QuranListenFlow({
               value={reciterQuery}
               onChange={(e) => setReciterQuery(e.target.value)}
               placeholder="ابحث باسم الشيخ..."
-              className="flex-1 rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-2.5 text-sm"
+              className="flex-1 rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-4 py-2.5 text-sm"
             />
             {recMode === 'tarteel' && (
-              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#064E3B]/8 dark:bg-white/10">
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0B2442]/8 dark:bg-white/10">
                 {(
                   [
                     ['all', 'الكل'],
@@ -521,7 +521,7 @@ export function QuranListenFlow({
                     onClick={() => setReciterRegion(key)}
                     className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer ${
                       reciterRegion === key
-                        ? 'bg-white dark:bg-[#064E3B] text-[#064E3B] dark:text-white font-medium shadow-sm'
+                        ? 'bg-white dark:bg-[#0B2442] text-[#0B2442] dark:text-white font-medium shadow-sm'
                         : 'text-[#4A5E56] dark:text-[#BFD0C9]'
                     }`}
                   >
@@ -562,19 +562,19 @@ export function QuranListenFlow({
                     }}
                     className={`p-4 rounded-2xl border text-right flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                       active
-                        ? 'border-[#064E3B] bg-[#064E3B]/10 dark:border-[#C5A059] dark:bg-[#C5A059]/15'
-                        : 'border-[#064E3B]/12 dark:border-white/12 bg-white dark:bg-[#0F231C] hover:border-[#C5A059]'
+                        ? 'border-[#0B2442] bg-[#0B2442]/10 dark:border-[#E6C677] dark:bg-[#E6C677]/15'
+                        : 'border-[#0B2442]/12 dark:border-white/12 bg-white dark:bg-[#071A31] hover:border-[#E6C677]'
                     }`}
                   >
                     <div className="space-y-1">
                       <p className="text-sm sm:text-base font-bold">{r.name}</p>
-                      <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">
+                      <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">
                         {recMode === 'tajweed'
                           ? `${r.regionLabel} · مقامات: ${tags.join(' · ')}`
                           : `${r.regionLabel} · تلاوة مرتلة سريعة`}
                       </p>
                     </div>
-                    <span className="w-10 h-10 rounded-full bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#F5DE9E] flex items-center justify-center shrink-0">
+                    <span className="w-10 h-10 rounded-full bg-[#0B2442]/10 dark:bg-[#E6C677]/15 text-[#0B2442] dark:text-[#F3D992] flex items-center justify-center shrink-0">
                       {recMode === 'tajweed' ? (
                         <Music className="w-4 h-4" />
                       ) : (
@@ -589,7 +589,7 @@ export function QuranListenFlow({
           <button
             type="button"
             onClick={() => setStep('mode')}
-            className="min-h-[42px] px-4 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
+            className="min-h-[42px] px-4 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" />
             <span>تغيير الأسلوب (ترتيل / تجويد)</span>
@@ -600,8 +600,8 @@ export function QuranListenFlow({
       {/* Step 4 (Tajweed Only): ONLY Selected Sheikh's Verified Maqamat */}
       {step === 'maqam' && (
         <div className="space-y-4 max-w-3xl mx-auto">
-          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#04281E] to-[#064E3B] border border-[#C5A059]/45 text-white space-y-1">
-            <p className="text-xs text-[#F0D58B] font-semibold">
+          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#071A31] to-[#0B2442] border border-[#E6C677]/45 text-white space-y-1">
+            <p className="text-xs text-[#F3D992] font-semibold">
               المقامات الأصلية الموثّقة لهذا الشيخ فقط
             </p>
             <p className="text-base sm:text-lg font-display font-bold">{reciter.name}</p>
@@ -609,11 +609,11 @@ export function QuranListenFlow({
           </div>
 
           {/* Smart Auto/Best Maqam Picker for users unfamiliar with Maqamat */}
-          <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-l from-[#FBF6E8] to-[#F4E9CC] dark:from-[#162C22] dark:to-[#10211A] border-2 border-[#C5A059]/70 space-y-3">
+          <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-l from-[#FBF6E8] to-[#F4E9CC] dark:from-[#162C22] dark:to-[#10211A] border-2 border-[#E6C677]/70 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
-                <p className="text-sm sm:text-base font-display font-bold text-[#064E3B] dark:text-[#F5DE9E] flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-[#B68D37] dark:text-[#F0D58B]" />
+                <p className="text-sm sm:text-base font-display font-bold text-[#0B2442] dark:text-[#F3D992] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#B68D37] dark:text-[#F3D992]" />
                   <span>محتار بين المقامات؟ اختر لي أفضل مقام تلقائيًا</span>
                 </p>
                 <p className="text-xs text-[#4A5E56] dark:text-[#BACBC4]">
@@ -623,7 +623,7 @@ export function QuranListenFlow({
               <button
                 type="button"
                 onClick={() => handlePickBestMaqam(false)}
-                className="min-h-[44px] px-4 rounded-xl bg-[#064E3B] text-[#F5DE9E] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow hover:brightness-110 transition-all"
+                className="min-h-[44px] px-4 rounded-xl bg-[#0B2442] text-[#F3D992] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow hover:brightness-110 transition-all"
               >
                 <Shuffle className="w-4 h-4" />
                 <span>{autoPickedMaqamName ? 'غيّر لمقام آخر' : 'اختيار أفضل مقام'}</span>
@@ -631,9 +631,9 @@ export function QuranListenFlow({
             </div>
 
             {autoPickedMaqamName && activeMaqam && (
-              <div className="pt-3 border-t border-[#C5A059]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="pt-3 border-t border-[#E6C677]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
-                  <p className="text-sm font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+                  <p className="text-sm font-bold text-[#0B2442] dark:text-[#F3D992]">
                     تم اختيار لك مقام {autoPickedMaqamName}
                   </p>
                   <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE]">
@@ -643,7 +643,7 @@ export function QuranListenFlow({
                 <button
                   type="button"
                   onClick={() => setStep('player')}
-                  className="min-h-[42px] px-4 rounded-xl bg-[#C5A059] text-[#05231B] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer hover:brightness-105"
+                  className="min-h-[42px] px-4 rounded-xl bg-[#E6C677] text-[#061527] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer hover:brightness-105"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>تشغيل بهذا المقام</span>
@@ -671,21 +671,21 @@ export function QuranListenFlow({
                   }}
                   className={`p-5 rounded-2xl border-2 text-right space-y-2 cursor-pointer transition-all ${
                     isSelected
-                      ? 'border-[#C5A059] bg-[#FBF6E8] dark:bg-[#172C23]'
-                      : 'border-[#064E3B]/15 dark:border-white/15 bg-white dark:bg-[#0F231C] hover:border-[#C5A059]'
+                      ? 'border-[#E6C677] bg-[#FBF6E8] dark:bg-[#172C23]'
+                      : 'border-[#0B2442]/15 dark:border-white/15 bg-white dark:bg-[#071A31] hover:border-[#E6C677]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-xl font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+                    <h2 className="text-xl font-display font-bold text-[#0B2442] dark:text-[#F3D992]">
                       مقام {m.name}
                     </h2>
                     {isSignatureLocal && (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#064E3B] text-[#F0D58B]">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#0B2442] text-[#F3D992]">
                         محفوظ بجودة عالية
                       </span>
                     )}
                   </div>
-                  <p className="text-xs font-semibold text-[#8A6721] dark:text-[#DFC389]">
+                  <p className="text-xs font-semibold text-[#8A6721] dark:text-[#E6C677]">
                     {m.mood}
                   </p>
                   <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE] leading-6">
@@ -699,7 +699,7 @@ export function QuranListenFlow({
           <button
             type="button"
             onClick={() => setStep('reciter')}
-            className="min-h-[42px] px-4 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
+            className="min-h-[42px] px-4 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" />
             <span>العودة لاختيار الشيخ</span>
@@ -710,15 +710,15 @@ export function QuranListenFlow({
       {/* Player Step: Immediate Audio Playback */}
       {step === 'player' && (
         <div className="space-y-5 max-w-3xl mx-auto">
-          <div className="overflow-hidden rounded-2xl border border-[#C5A059]/30 bg-white dark:bg-[#0F231C]">
+          <div className="overflow-hidden rounded-2xl border border-[#E6C677]/30 bg-white dark:bg-[#071A31]">
             <div className="relative h-44 sm:h-52">
               <ResilientImage
                 src={APP_ASSETS.quranBanner}
                 alt="مصحف مفتوح للاستماع"
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#04281E]/95 via-[#04281E]/55 to-transparent flex flex-col justify-end p-5 text-white">
-                <p className="text-xs text-[#DFC389]">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#071A31]/95 via-[#071A31]/55 to-transparent flex flex-col justify-end p-5 text-white">
+                <p className="text-xs text-[#E6C677]">
                   سورة {surah.number} · {surah.ayahCount} آية ·{' '}
                   {recMode === 'tajweed'
                     ? `تجويد بمقام ${activeMaqam?.name || ''}`
@@ -746,7 +746,7 @@ export function QuranListenFlow({
                     setCurrentTime(v);
                   }}
                   aria-label="شريط التقدم"
-                  className="w-full accent-[#064E3B] cursor-pointer"
+                  className="w-full accent-[#0B2442] cursor-pointer"
                 />
                 <div className="flex justify-between text-xs text-[#5B6F67] dark:text-[#9CB0A7] tabular-nums">
                   <span>{formatTime(currentTime)}</span>
@@ -761,7 +761,7 @@ export function QuranListenFlow({
                   onClick={() => setSelectedSurah((s) => Math.max(1, s - 1))}
                   disabled={selectedSurah <= 1}
                   aria-label="السورة السابقة"
-                  className="min-h-[46px] min-w-[46px] rounded-full border border-[#064E3B]/20 dark:border-white/20 flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                  className="min-h-[46px] min-w-[46px] rounded-full border border-[#0B2442]/20 dark:border-white/20 flex items-center justify-center disabled:opacity-35 cursor-pointer"
                 >
                   <SkipForward className="w-5 h-5" />
                 </button>
@@ -770,7 +770,7 @@ export function QuranListenFlow({
                   type="button"
                   onClick={handleTogglePlay}
                   aria-label={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
-                  className="w-16 h-16 rounded-full bg-[#064E3B] text-white hover:bg-[#043326] flex items-center justify-center shadow-md cursor-pointer transition-transform active:scale-95"
+                  className="w-16 h-16 rounded-full bg-[#0B2442] text-white hover:bg-[#061527] flex items-center justify-center shadow-md cursor-pointer transition-transform active:scale-95"
                 >
                   {isBuffering ? (
                     <Loader2 className="w-7 h-7 animate-spin" />
@@ -786,14 +786,14 @@ export function QuranListenFlow({
                   onClick={() => setSelectedSurah((s) => Math.min(114, s + 1))}
                   disabled={selectedSurah >= 114}
                   aria-label="السورة التالية"
-                  className="min-h-[46px] min-w-[46px] rounded-full border border-[#064E3B]/20 dark:border-white/20 flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                  className="min-h-[46px] min-w-[46px] rounded-full border border-[#0B2442]/20 dark:border-white/20 flex items-center justify-center disabled:opacity-35 cursor-pointer"
                 >
                   <SkipBack className="w-5 h-5" />
                 </button>
               </div>
 
               {autoPickedMaqamName && recMode === 'tajweed' && activeMaqam && (
-                <div className="rounded-xl px-4 py-2.5 bg-[#F6F0E1] dark:bg-[#162C22] border border-[#C5A059]/60 text-xs sm:text-sm text-[#064E3B] dark:text-[#F5DE9E] font-bold text-center">
+                <div className="rounded-xl px-4 py-2.5 bg-[#EDF1F7] dark:bg-[#162C22] border border-[#E6C677]/60 text-xs sm:text-sm text-[#0B2442] dark:text-[#F3D992] font-bold text-center">
                   تم اختيار لك مقام {autoPickedMaqamName} ({activeMaqam.mood})
                 </div>
               )}
@@ -803,15 +803,15 @@ export function QuranListenFlow({
               )}
 
               {/* Modes & Volume */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#0B2442]/10 dark:border-white/10">
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setRepeatSurah((v) => !v)}
                     className={`px-3 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer ${
                       repeatSurah
-                        ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                        : 'border-[#064E3B]/20 dark:border-white/20'
+                        ? 'bg-[#0B2442] text-white border-[#0B2442]'
+                        : 'border-[#0B2442]/20 dark:border-white/20'
                     }`}
                   >
                     <Repeat className="w-3.5 h-3.5" />
@@ -822,8 +822,8 @@ export function QuranListenFlow({
                     onClick={() => setAutoNext((v) => !v)}
                     className={`px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
                       autoNext
-                        ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                        : 'border-[#064E3B]/20 dark:border-white/20'
+                        ? 'bg-[#0B2442] text-white border-[#0B2442]'
+                        : 'border-[#0B2442]/20 dark:border-white/20'
                     }`}
                   >
                     السورة التالية تلقائيًا
@@ -834,7 +834,7 @@ export function QuranListenFlow({
                     className={`px-3 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer ${
                       continuousMode
                         ? 'bg-[#8A6721] text-white border-[#8A6721]'
-                        : 'border-[#064E3B]/20 dark:border-white/20'
+                        : 'border-[#0B2442]/20 dark:border-white/20'
                     }`}
                   >
                     <InfinityIcon className="w-3.5 h-3.5" />
@@ -852,32 +852,32 @@ export function QuranListenFlow({
                     value={volume}
                     onChange={(e) => setVolume(Number(e.target.value))}
                     aria-label="مستوى الصوت"
-                    className="w-24 accent-[#064E3B]"
+                    className="w-24 accent-[#0B2442]"
                   />
                 </div>
               </div>
 
               {/* Change Selection + Offline Download */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#0B2442]/10 dark:border-white/10">
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => setStep('surah')}
-                    className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-[#0B2442]/20 dark:border-white/20 text-xs cursor-pointer"
                   >
                     تغيير السورة
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep('mode')}
-                    className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-[#0B2442]/20 dark:border-white/20 text-xs cursor-pointer"
                   >
                     ترتيل / تجويد
                   </button>
                   <button
                     type="button"
                     onClick={() => setStep('reciter')}
-                    className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg border border-[#0B2442]/20 dark:border-white/20 text-xs cursor-pointer"
                   >
                     تغيير الشيخ
                   </button>
@@ -886,7 +886,7 @@ export function QuranListenFlow({
                       <button
                         type="button"
                         onClick={() => setStep('maqam')}
-                        className="px-3 py-1.5 rounded-lg border border-[#C5A059] text-[#8A6721] dark:text-[#DFC389] text-xs cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg border border-[#E6C677] text-[#8A6721] dark:text-[#E6C677] text-xs cursor-pointer"
                       >
                         تغيير المقام
                       </button>
@@ -894,7 +894,7 @@ export function QuranListenFlow({
                         <button
                           type="button"
                           onClick={() => handlePickBestMaqam(false)}
-                          className="px-3 py-1.5 rounded-lg bg-[#064E3B]/10 dark:bg-[#C5A059]/15 border border-[#C5A059]/60 text-[#064E3B] dark:text-[#F5DE9E] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-[#0B2442]/10 dark:bg-[#E6C677]/15 border border-[#E6C677]/60 text-[#0B2442] dark:text-[#F3D992] text-xs font-semibold flex items-center gap-1 cursor-pointer"
                         >
                           <Shuffle className="w-3.5 h-3.5" />
                           <span>مقام عشوائي</span>
@@ -908,7 +908,7 @@ export function QuranListenFlow({
                   type="button"
                   onClick={handleDownload}
                   disabled={downloading || isDownloaded}
-                  className="px-3.5 py-2 rounded-xl border border-[#C5A059] text-[#8A6721] dark:text-[#DFC389] text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-65"
+                  className="px-3.5 py-2 rounded-xl border border-[#E6C677] text-[#8A6721] dark:text-[#E6C677] text-xs font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-65"
                 >
                   {downloading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -929,15 +929,15 @@ export function QuranListenFlow({
                 </button>
               </div>
               {(downloading || dlProgress > 0) && (
-                <div className="w-full h-2 rounded-full bg-[#064E3B]/10 dark:bg-white/10 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-[#0B2442]/10 dark:bg-white/10 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-l from-[#C5A059] to-[#064E3B] transition-all duration-200"
+                    className="h-full bg-gradient-to-l from-[#E6C677] to-[#0B2442] transition-all duration-200"
                     style={{ width: `${dlProgress}%` }}
                   />
                 </div>
               )}
               {dlMessage && (
-                <p className="text-xs text-[#064E3B] dark:text-[#DFC389] font-medium">{dlMessage}</p>
+                <p className="text-xs text-[#0B2442] dark:text-[#E6C677] font-medium">{dlMessage}</p>
               )}
               <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
                 {isSpecialLocalFatihah
@@ -951,11 +951,11 @@ export function QuranListenFlow({
 
           {/* Manage Downloaded Recitations */}
           {downloads.length > 0 && (
-            <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
+            <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3">
               <h3 className="text-base font-display font-bold">
                 التلاوات المحمّلة على جهازك ({downloads.length})
               </h3>
-              <div className="divide-y divide-[#064E3B]/10 dark:divide-white/10">
+              <div className="divide-y divide-[#0B2442]/10 dark:divide-white/10">
                 {downloads.map((d) => (
                   <div key={d.key} className="py-2.5 flex items-center justify-between gap-2 text-sm">
                     <button

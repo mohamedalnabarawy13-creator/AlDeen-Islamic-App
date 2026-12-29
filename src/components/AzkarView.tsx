@@ -153,7 +153,7 @@ export function AzkarView({
           onBack={() => setSelectedCat(null)}
         />
 
-        <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 text-center space-y-6">
+        <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 text-center space-y-6">
           <select
             value={tasbeeh.phraseIdx}
             onChange={(e) => {
@@ -161,10 +161,10 @@ export function AzkarView({
               setTasbeeh(next);
               storage.saveTasbeehState(next);
             }}
-            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-4 py-2.5 text-sm font-medium text-center"
+            className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-transparent px-4 py-2.5 text-sm font-medium text-center"
           >
             {TASBEEH_PHRASES.map((p, idx) => (
-              <option key={p} value={idx} className="bg-white dark:bg-[#0F231C]">
+              <option key={p} value={idx} className="bg-white dark:bg-[#071A31]">
                 {p}
               </option>
             ))}
@@ -173,13 +173,13 @@ export function AzkarView({
           <button
             type="button"
             onClick={incrementTasbeeh}
-            className="mx-auto w-48 h-48 rounded-full bg-[#064E3B] hover:bg-[#043326] text-white flex flex-col items-center justify-center shadow-lg cursor-pointer transition-transform active:scale-95 border-4 border-[#C5A059]/60"
+            className="mx-auto w-48 h-48 rounded-full bg-[#0B2442] hover:bg-[#061527] text-white flex flex-col items-center justify-center shadow-lg cursor-pointer transition-transform active:scale-95 border-4 border-[#E6C677]/60"
           >
             <span className="text-5xl font-bold tabular-nums">{tasbeeh.count}</span>
-            <span className="text-xs text-[#DFC389] mt-2">اضغط للتسبيح</span>
+            <span className="text-xs text-[#E6C677] mt-2">اضغط للتسبيح</span>
           </button>
 
-          <p className="text-base font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+          <p className="text-base font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
             {TASBEEH_PHRASES[tasbeeh.phraseIdx]}
           </p>
 
@@ -191,7 +191,7 @@ export function AzkarView({
                 setTasbeeh(next);
                 storage.saveTasbeehState(next);
               }}
-              className="px-4 py-2 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>تصفير العداد</span>
@@ -220,23 +220,23 @@ export function AzkarView({
             return (
               <div
                 key={d.id}
-                className={`p-5 rounded-2xl border bg-white dark:bg-[#0F231C] space-y-3 transition-colors ${
+                className={`p-5 rounded-2xl border bg-white dark:bg-[#071A31] space-y-3 transition-colors ${
                   done
                     ? 'border-emerald-600/50 bg-emerald-50/40 dark:bg-emerald-950/20'
-                    : 'border-[#064E3B]/10 dark:border-white/10'
+                    : 'border-[#0B2442]/10 dark:border-white/10'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-xs text-[#8A6721] dark:text-[#DFC389]">
+                <div className="flex items-center justify-between gap-2 text-xs text-[#8A6721] dark:text-[#E6C677]">
                   <span>{d.source}</span>
                   <span>{d.authenticity}</span>
                 </div>
-                <p className="text-lg sm:text-xl font-display leading-10 text-[#12241E] dark:text-[#F0EDE5]">
+                <p className="text-lg sm:text-xl font-display leading-10 text-[#0B1F3A] dark:text-[#F0EDE5]">
                   {d.text}
                 </p>
                 <p className="text-xs sm:text-sm text-[#4A5E56] dark:text-[#A3B6AE] leading-6">
                   {d.meaning}
                 </p>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#064E3B]/8 dark:border-white/10">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#0B2442]/8 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() =>
@@ -248,7 +248,7 @@ export function AzkarView({
                     className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold tabular-nums flex items-center gap-2 cursor-pointer ${
                       done
                         ? 'bg-emerald-700 text-white'
-                        : 'bg-[#064E3B] text-white hover:bg-[#043326]'
+                        : 'bg-[#0B2442] text-white hover:bg-[#061527]'
                     }`}
                   >
                     {done && <Check className="w-3.5 h-3.5" />}
@@ -270,7 +270,7 @@ export function AzkarView({
                         });
                         setCopiedId(d.id);
                       }}
-                      className="p-2 rounded-lg border border-[#064E3B]/20 dark:border-white/20 cursor-pointer"
+                      className="p-2 rounded-lg border border-[#0B2442]/20 dark:border-white/20 cursor-pointer"
                       aria-label="حفظ في المفضلة"
                     >
                       <Bookmark className="w-4 h-4" />
@@ -281,7 +281,7 @@ export function AzkarView({
                         navigator.clipboard?.writeText(`${d.text}\n(${d.source})`);
                         setCopiedId(d.id);
                       }}
-                      className="p-2 rounded-lg border border-[#064E3B]/20 dark:border-white/20 cursor-pointer"
+                      className="p-2 rounded-lg border border-[#0B2442]/20 dark:border-white/20 cursor-pointer"
                       aria-label="نسخ"
                     >
                       <Copy className="w-4 h-4" />
@@ -293,7 +293,7 @@ export function AzkarView({
                         if (navigator.share) navigator.share({ text: txt }).catch(() => {});
                         else navigator.clipboard?.writeText(txt);
                       }}
-                      className="p-2 rounded-lg border border-[#064E3B]/20 dark:border-white/20 cursor-pointer"
+                      className="p-2 rounded-lg border border-[#0B2442]/20 dark:border-white/20 cursor-pointer"
                       aria-label="مشاركة"
                     >
                       <Share2 className="w-4 h-4" />
@@ -321,7 +321,7 @@ export function AzkarView({
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
-            className="min-h-[42px] px-3 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[42px] px-3 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
           >
             <Search className="w-4 h-4" />
             <span>ابحث عن دعاء</span>
@@ -330,7 +330,7 @@ export function AzkarView({
       />
 
       {searchOpen && (
-        <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#C5A059]/40 space-y-4">
+        <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#E6C677]/40 space-y-4">
           <p className="text-sm font-semibold">
             اكتب اسم الدعاء أو عبّر عن شعورك أو مشكلتك بلغتك العادية:
           </p>
@@ -340,12 +340,12 @@ export function AzkarView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="مثال: أشعر بالحزن، أريد دعاء للرزق، عندي امتحان..."
-              className="flex-1 rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-3.5 py-2.5 text-sm"
+              className="flex-1 rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-transparent px-3.5 py-2.5 text-sm"
             />
             <button
               type="submit"
               disabled={aiLoading}
-              className="px-5 rounded-xl bg-[#064E3B] text-white text-sm cursor-pointer disabled:opacity-60"
+              className="px-5 rounded-xl bg-[#0B2442] text-white text-sm cursor-pointer disabled:opacity-60"
             >
               {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'بحث'}
             </button>
@@ -358,7 +358,7 @@ export function AzkarView({
                   key={chip}
                   type="button"
                   onClick={() => setQuery(chip)}
-                  className="px-3 py-1.5 rounded-lg border border-[#064E3B]/15 dark:border-white/15 text-xs hover:bg-[#064E3B]/5 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-[#0B2442]/15 dark:border-white/15 text-xs hover:bg-[#0B2442]/5 cursor-pointer"
                 >
                   {chip}
                 </button>
@@ -369,11 +369,11 @@ export function AzkarView({
           {aiError && <p className="text-xs text-amber-700 dark:text-amber-400">{aiError}</p>}
 
           {aiResult && (
-            <div className="space-y-3 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
+            <div className="space-y-3 pt-2 border-t border-[#0B2442]/10 dark:border-white/10">
               <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE]">{aiResult.intro}</p>
               {aiResult.items.map((item, idx) => (
-                <div key={idx} className="p-4 rounded-xl bg-[#F7F6F2] dark:bg-[#0B1B15] space-y-1.5">
-                  <div className="flex justify-between text-xs text-[#8A6721] dark:text-[#DFC389]">
+                <div key={idx} className="p-4 rounded-xl bg-[#F4F6FA] dark:bg-[#0B1B15] space-y-1.5">
+                  <div className="flex justify-between text-xs text-[#8A6721] dark:text-[#E6C677]">
                     <span className="font-semibold">{item.title}</span>
                     <span>{item.authenticity}</span>
                   </div>
@@ -395,11 +395,11 @@ export function AzkarView({
               key={c.id}
               type="button"
               onClick={() => setSelectedCat(c.id)}
-              className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right hover:border-[#064E3B]/40 cursor-pointer space-y-1"
+              className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right hover:border-[#0B2442]/40 cursor-pointer space-y-1"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-display font-bold">{c.title}</h2>
-                <span className="text-xs tabular-nums text-[#8A6721] dark:text-[#DFC389]">
+                <span className="text-xs tabular-nums text-[#8A6721] dark:text-[#E6C677]">
                   {count}
                 </span>
               </div>
@@ -411,9 +411,9 @@ export function AzkarView({
         <button
           type="button"
           onClick={() => (onOpenTasbeeh ? onOpenTasbeeh() : setSelectedCat('tasbeeh'))}
-          className="p-5 rounded-2xl bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/45 text-right cursor-pointer space-y-1"
+          className="p-5 rounded-2xl bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/45 text-right cursor-pointer space-y-1"
         >
-          <h2 className="text-base font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+          <h2 className="text-base font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
             السبحة الإلكترونية الناطقة
           </h2>
           <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE]">

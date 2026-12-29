@@ -25,24 +25,24 @@ export function PageHeader({
 }) {
   const exitHandler = onExit || onBack;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5 pb-3 border-b border-[#064E3B]/10 dark:border-white/10">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5 pb-3 border-b border-[#0B2442]/12 dark:border-[#E6C677]/20">
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         {onBack && onExit && onExit !== onBack && (
           <button
             type="button"
             onClick={onBack}
             aria-label="رجوع"
-            className="min-h-[42px] min-w-[42px] rounded-xl flex items-center justify-center border border-[#064E3B]/15 dark:border-white/15 text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+            className="min-h-[42px] min-w-[42px] rounded-xl flex items-center justify-center border border-[#0B2442]/15 dark:border-[#E6C677]/30 text-[#071A31] dark:text-[#F3D992] hover:bg-[#0B2442]/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
           >
             <ArrowRight className="w-5 h-5" />
           </button>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-display font-bold text-[#0E241C] dark:text-[#F0EDE5] truncate">
+          <h1 className="text-xl sm:text-2xl font-display font-bold text-[#071A31] dark:text-[#F3D992] truncate">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-xs sm:text-sm text-[#4A5E56] dark:text-[#9CB0A7] mt-0.5 truncate">
+            <p className="text-xs sm:text-sm text-[#516278] dark:text-[#9BB0CA] mt-0.5 truncate">
               {subtitle}
             </p>
           )}
@@ -77,7 +77,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={install}
-        className={`flex items-center gap-2 rounded-xl bg-[#064E3B] text-white hover:bg-[#043326] transition-colors cursor-pointer whitespace-nowrap shrink-0 font-medium ${
+        className={`flex items-center gap-2 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#C8A24D] text-[#061527] hover:brightness-105 transition-all cursor-pointer whitespace-nowrap shrink-0 font-bold ${
           compact ? 'px-3 py-2 text-xs' : 'px-4 py-2.5 text-sm'
         }`}
       >
@@ -93,16 +93,16 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="flex items-center gap-2 rounded-xl border border-[#064E3B]/20 dark:border-white/20 px-3 py-2 text-xs font-medium text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/5 dark:hover:bg-white/5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 rounded-xl border border-[#E6C677]/45 px-3 py-2 text-xs font-medium text-[#071A31] dark:text-[#F3D992] hover:bg-[#E6C677]/10 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Download className="w-4 h-4" />
           <span>إضافة للشاشة</span>
         </button>
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#0F231C] p-6 border border-[#064E3B]/15 dark:border-white/10">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#071A31] p-6 border border-[#E6C677]/40">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-display font-bold text-[#0E241C] dark:text-white">
+                <h3 className="text-lg font-display font-bold text-[#071A31] dark:text-[#F3D992]">
                   تثبيت على iPhone / iPad
                 </h3>
                 <button
@@ -113,7 +113,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <ol className="space-y-2 text-sm text-[#384D45] dark:text-[#BFD0C9] leading-7 list-decimal list-inside">
+              <ol className="space-y-2 text-sm text-[#3C4F67] dark:text-[#C5D5E9] leading-7 list-decimal list-inside">
                 <li>اضغط على زر <strong>مشاركة (Share)</strong> أسفل متصفح Safari.</li>
                 <li>اختر <strong>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</strong>.</li>
                 <li>اضغط <strong>إضافة</strong> ليظهر تطبيق «الدين الإسلامي» كأيقونة مستقلة.</li>
@@ -121,7 +121,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-5 w-full py-2.5 rounded-xl bg-[#064E3B] text-white text-sm font-medium cursor-pointer"
+                className="mt-5 w-full py-2.5 rounded-xl bg-gradient-to-l from-[#F3D992] to-[#C8A24D] text-[#061527] text-sm font-bold cursor-pointer"
               >
                 حسناً
               </button>
@@ -195,7 +195,7 @@ export function TTSButton({ text, label = 'استماع', rate = 1 }: { text: st
     <button
       type="button"
       onClick={handleClick}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 px-2.5 py-1.5 text-xs font-medium text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6C677]/40 px-2.5 py-1.5 text-xs font-medium text-[#071A31] dark:text-[#F3D992] hover:bg-[#E6C677]/12 transition-colors cursor-pointer"
     >
       {loading ? (
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -222,10 +222,10 @@ export function ResilientImage({
   if (failed) {
     return (
       <div
-        className={`bg-gradient-to-br from-[#064E3B] to-[#043326] flex items-center justify-center ${className}`}
+        className={`bg-gradient-to-br from-[#071A31] to-[#040F1E] flex items-center justify-center ${className}`}
         aria-label={alt}
       >
-        <span className="text-[#C5A059] font-display text-xl">الدين الإسلامي</span>
+        <span className="text-[#E6C677] font-display text-xl">الدين الإسلامي</span>
       </div>
     );
   }

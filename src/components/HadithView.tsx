@@ -134,19 +134,19 @@ export function HadithView({
           {items.map((h) => (
             <div
               key={h.id}
-              className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3"
+              className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8A6721] dark:text-[#DFC389]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8A6721] dark:text-[#E6C677]">
                 <span>{h.source}{h.number ? ` (${h.number})` : ''}</span>
                 <span>درجة الحديث: {h.grade}</span>
               </div>
-              <p className="text-lg sm:text-xl font-display leading-10 text-[#12241E] dark:text-[#F0EDE5]">
+              <p className="text-lg sm:text-xl font-display leading-10 text-[#0B1F3A] dark:text-[#F0EDE5]">
                 {h.text}
               </p>
               <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
                 الراوي: {h.narrator}
               </p>
-              <div className="pt-2 border-t border-[#064E3B]/8 dark:border-white/10 space-y-1.5 text-sm leading-7">
+              <div className="pt-2 border-t border-[#0B2442]/8 dark:border-white/10 space-y-1.5 text-sm leading-7">
                 <p><strong>الشرح:</strong> {h.explanation}</p>
                 <p><strong>الفائدة المستفادة:</strong> {h.benefits}</p>
               </div>
@@ -166,7 +166,7 @@ export function HadithView({
                       });
                       setFeedbackId(h.id);
                     }}
-                    className="p-2 rounded-lg border border-[#064E3B]/20 dark:border-white/20 cursor-pointer"
+                    className="p-2 rounded-lg border border-[#0B2442]/20 dark:border-white/20 cursor-pointer"
                     aria-label="حفظ"
                   >
                     <Bookmark className="w-4 h-4" />
@@ -177,7 +177,7 @@ export function HadithView({
                       navigator.clipboard?.writeText(`${h.text}\nالراوي: ${h.narrator} | المصدر: ${h.source} (${h.grade})`);
                       setFeedbackId(h.id);
                     }}
-                    className="p-2 rounded-lg border border-[#064E3B]/20 dark:border-white/20 cursor-pointer"
+                    className="p-2 rounded-lg border border-[#0B2442]/20 dark:border-white/20 cursor-pointer"
                     aria-label="نسخ"
                   >
                     <Copy className="w-4 h-4" />
@@ -189,7 +189,7 @@ export function HadithView({
                       if (navigator.share) navigator.share({ text: txt }).catch(() => {});
                       else navigator.clipboard?.writeText(txt);
                     }}
-                    className="p-2 rounded-lg border border-[#064E3B]/20 dark:border-white/20 cursor-pointer"
+                    className="p-2 rounded-lg border border-[#0B2442]/20 dark:border-white/20 cursor-pointer"
                     aria-label="مشاركة"
                   >
                     <Share2 className="w-4 h-4" />
@@ -220,12 +220,12 @@ export function HadithView({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="ابحث بنص الحديث أو موضوع أو موقف (مثال: بر الوالدين، الصبر، الغضب)..."
-          className="flex-1 rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-2.5 text-sm"
+          className="flex-1 rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-4 py-2.5 text-sm"
         />
         <button
           type="submit"
           disabled={aiLoading}
-          className="px-4 rounded-xl bg-[#064E3B] text-white text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          className="px-4 rounded-xl bg-[#0B2442] text-white text-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
         >
           {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
           <span>بحث</span>
@@ -235,14 +235,14 @@ export function HadithView({
       {aiError && <p className="text-xs text-amber-700 dark:text-amber-400">{aiError}</p>}
 
       {localMatches.length > 0 && (
-        <div className="rounded-2xl p-4 bg-white dark:bg-[#0F231C] border border-[#064E3B]/15 dark:border-white/15 space-y-3">
-          <p className="text-xs font-semibold text-[#064E3B] dark:text-[#DFC389]">
+        <div className="rounded-2xl p-4 bg-white dark:bg-[#071A31] border border-[#0B2442]/15 dark:border-white/15 space-y-3">
+          <p className="text-xs font-semibold text-[#0B2442] dark:text-[#E6C677]">
             نتائج محلية موثقة ({localMatches.length})
           </p>
           {localMatches.map((h) => (
-            <div key={h.id} className="pt-2 border-t border-[#064E3B]/8 dark:border-white/10 space-y-1">
+            <div key={h.id} className="pt-2 border-t border-[#0B2442]/8 dark:border-white/10 space-y-1">
               <p className="font-display text-base leading-8">{h.text}</p>
-              <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">
+              <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">
                 {h.source} · {h.grade} · {h.narrator}
               </p>
             </div>
@@ -251,11 +251,11 @@ export function HadithView({
       )}
 
       {aiResult && (
-        <div className="rounded-2xl p-4 bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/40 space-y-3">
+        <div className="rounded-2xl p-4 bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/40 space-y-3">
           <p className="text-xs font-semibold">{aiResult.intro}</p>
           {aiResult.items.map((it, idx) => (
-            <div key={idx} className="p-3.5 rounded-xl bg-white dark:bg-[#0F231C] space-y-1">
-              <div className="flex justify-between text-xs text-[#8A6721] dark:text-[#DFC389]">
+            <div key={idx} className="p-3.5 rounded-xl bg-white dark:bg-[#071A31] space-y-1">
+              <div className="flex justify-between text-xs text-[#8A6721] dark:text-[#E6C677]">
                 <span className="font-bold">{it.title}</span>
                 <span>{it.authenticity}</span>
               </div>
@@ -274,11 +274,11 @@ export function HadithView({
               key={c.id}
               type="button"
               onClick={() => setSelectedCat(c.id)}
-              className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right hover:border-[#064E3B]/40 cursor-pointer space-y-1"
+              className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right hover:border-[#0B2442]/40 cursor-pointer space-y-1"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-display font-bold">{c.title}</h2>
-                <span className="text-xs tabular-nums text-[#8A6721] dark:text-[#DFC389]">{count}</span>
+                <span className="text-xs tabular-nums text-[#8A6721] dark:text-[#E6C677]">{count}</span>
               </div>
               <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">{c.subtitle}</p>
             </button>

@@ -269,13 +269,13 @@ export function OfflineHubView({
       />
 
       {/* Offline Mode Hero Status */}
-      <div className="rounded-3xl p-5 bg-gradient-to-l from-[#04281E] to-[#084434] border border-[#C5A059]/60 text-white flex flex-wrap items-center justify-between gap-4 shadow-md">
+      <div className="rounded-3xl p-5 bg-gradient-to-l from-[#071A31] to-[#084434] border border-[#E6C677]/60 text-white flex flex-wrap items-center justify-between gap-4 shadow-md">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-[#F0D58B]/15 border border-[#F0D58B]/40 text-[#F0D58B] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#F3D992]/15 border border-[#F3D992]/40 text-[#F3D992] flex items-center justify-center shrink-0">
             <WifiOff className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-display font-bold text-[#F5DE9E]">
+            <h2 className="text-lg font-display font-bold text-[#F3D992]">
               الصفحة الرئيسية — بدون إنترنت
             </h2>
             <p className="text-xs text-white/80 leading-6">
@@ -284,14 +284,14 @@ export function OfflineHubView({
           </div>
         </div>
         <div className="text-left">
-          <p className="text-xs text-[#DFC389]">المساحة المحفوظة للتلاوات</p>
+          <p className="text-xs text-[#E6C677]">المساحة المحفوظة للتلاوات</p>
           <p className="text-xl font-bold tabular-nums">{formatBytes(totalDownloadedBytes)}</p>
         </div>
       </div>
 
       {/* Offline-ONLY Sections Grid */}
       <section className="space-y-2.5">
-        <h3 className="text-sm font-display font-bold text-[#064E3B] dark:text-[#DFC389] px-1">
+        <h3 className="text-sm font-display font-bold text-[#0B2442] dark:text-[#E6C677] px-1">
           الأقسام التي تعمل بدون نت ({offlineSections.length})
         </h3>
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
@@ -302,9 +302,9 @@ export function OfflineHubView({
                 key={sec.id}
                 type="button"
                 onClick={() => onNavigate(sec.id)}
-                className="p-3 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 flex flex-col items-center gap-2 text-center hover:border-[#C5A059] transition-colors cursor-pointer"
+                className="p-3 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 flex flex-col items-center gap-2 text-center hover:border-[#E6C677] transition-colors cursor-pointer"
               >
-                <span className="w-11 h-11 rounded-full bg-[#064E3B] text-[#F0D58B] flex items-center justify-center shrink-0">
+                <span className="w-11 h-11 rounded-full bg-[#0B2442] text-[#F3D992] flex items-center justify-center shrink-0">
                   <Icon className="w-5 h-5" />
                 </span>
                 <span className="text-[11px] font-bold leading-snug line-clamp-2">
@@ -317,10 +317,10 @@ export function OfflineHubView({
       </section>
 
       {/* Extra Offline Data Packs (MB / GB selector) */}
-      <section className="rounded-3xl p-5 bg-white dark:bg-[#0F231C] border border-[#C5A059]/45 space-y-4">
+      <section className="rounded-3xl p-5 bg-white dark:bg-[#071A31] border border-[#E6C677]/45 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#C5A059]/15 text-[#8A6721] dark:text-[#F5DE9E] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#E6C677]/15 text-[#8A6721] dark:text-[#F3D992] flex items-center justify-center shrink-0">
               <HardDrive className="w-5 h-5" />
             </div>
             <div>
@@ -345,8 +345,8 @@ export function OfflineHubView({
                 onClick={() => handleSelectQuota(mb)}
                 className={`px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#064E3B] text-[#F5DE9E] border-[#064E3B]'
-                    : 'bg-[#FAF9F5] dark:bg-[#0A1A14] border-[#064E3B]/15 dark:border-white/15'
+                    ? 'bg-[#0B2442] text-[#F3D992] border-[#0B2442]'
+                    : 'bg-[#F4F6FA] dark:bg-[#040F1E] border-[#0B2442]/15 dark:border-white/15'
                 }`}
               >
                 {label}
@@ -362,13 +362,13 @@ export function OfflineHubView({
               المحفوظ: {formatBytes(totalDownloadedBytes)} /{' '}
               {quotaMb >= 1024 ? `${quotaMb / 1024} ج.ب` : `${quotaMb} م.ب`}
             </span>
-            <span className="tabular-nums text-[#8A6721] dark:text-[#DFC389] font-bold">
+            <span className="tabular-nums text-[#8A6721] dark:text-[#E6C677] font-bold">
               {quotaPct}%
             </span>
           </div>
-          <div className="h-2.5 rounded-full bg-[#064E3B]/10 dark:bg-white/10 overflow-hidden">
+          <div className="h-2.5 rounded-full bg-[#0B2442]/10 dark:bg-white/10 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-l from-[#F0D58B] to-[#064E3B] transition-all"
+              className="h-full bg-gradient-to-l from-[#F3D992] to-[#0B2442] transition-all"
               style={{ width: `${quotaPct}%` }}
             />
           </div>
@@ -381,9 +381,9 @@ export function OfflineHubView({
       </section>
 
       {/* Full Quran Audio Download by Reciter */}
-      <section className="rounded-3xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/15 dark:border-white/15 space-y-4">
+      <section className="rounded-3xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/15 dark:border-white/15 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#F5DE9E] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-[#0B2442]/10 dark:bg-[#E6C677]/15 text-[#0B2442] dark:text-[#F3D992] flex items-center justify-center shrink-0">
             <Download className="w-5 h-5" />
           </div>
           <div>
@@ -402,7 +402,7 @@ export function OfflineHubView({
             value={selectedReciterId}
             onChange={(e) => setSelectedReciterId(e.target.value)}
             disabled={downloadingAll}
-            className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0A1A14] px-3.5 py-2.5 text-sm"
+            className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#040F1E] px-3.5 py-2.5 text-sm"
           >
             {RECITERS.map((r) => (
               <option key={r.id} value={r.id}>
@@ -421,7 +421,7 @@ export function OfflineHubView({
               <button
                 type="button"
                 onClick={() => void handleBatchDownload('fill-quota')}
-                className="min-h-[48px] px-4 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+                className="min-h-[48px] px-4 rounded-xl bg-gradient-to-l from-[#0B2442] to-[#10325A] border border-[#E6C677]/60 text-[#F3D992] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <HardDrive className="w-4 h-4" />
                 <span>
@@ -431,7 +431,7 @@ export function OfflineHubView({
               <button
                 type="button"
                 onClick={() => void handleBatchDownload('full-quran')}
-                className="min-h-[48px] px-4 rounded-xl border border-[#064E3B]/25 dark:border-[#C5A059]/45 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-[#064E3B]/5"
+                className="min-h-[48px] px-4 rounded-xl border border-[#0B2442]/25 dark:border-[#E6C677]/45 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-[#0B2442]/5"
               >
                 <Download className="w-4 h-4" />
                 <span>تنزيل المصحف كاملًا (114 سورة)</span>
@@ -453,7 +453,7 @@ export function OfflineHubView({
 
         {/* Download Progress */}
         {downloadingAll && (
-          <div className="rounded-2xl p-3.5 bg-[#F6F0E1] dark:bg-[#172B23] border border-[#C5A059]/40 space-y-2 text-xs">
+          <div className="rounded-2xl p-3.5 bg-[#EDF1F7] dark:bg-[#0E2847] border border-[#E6C677]/40 space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold flex items-center gap-1.5 truncate">
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -465,7 +465,7 @@ export function OfflineHubView({
             </div>
             <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
               <div
-                className="h-full bg-[#064E3B] dark:bg-[#C5A059] transition-all"
+                className="h-full bg-[#0B2442] dark:bg-[#E6C677] transition-all"
                 style={{ width: `${batchCurrentPct}%` }}
               />
             </div>
@@ -473,7 +473,7 @@ export function OfflineHubView({
         )}
 
         {/* Full Mushaf Text Download (604 pages) */}
-        <div className="pt-3 border-t border-[#064E3B]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div className="pt-3 border-t border-[#0B2442]/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold">تنزيل صفحات المصحف النصية كاملةً (604 صفحة)</p>
             <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
@@ -484,7 +484,7 @@ export function OfflineHubView({
             type="button"
             disabled={downloadingPages}
             onClick={() => void handleDownloadMushafPages()}
-            className="px-4 py-2 rounded-xl border border-[#064E3B]/25 dark:border-[#C5A059]/45 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="px-4 py-2 rounded-xl border border-[#0B2442]/25 dark:border-[#E6C677]/45 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             {downloadingPages ? (
               <>
@@ -509,7 +509,7 @@ export function OfflineHubView({
       </section>
 
       {/* Downloaded Surahs Offline Library */}
-      <section className="rounded-3xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-3">
+      <section className="rounded-3xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 space-y-3">
         <h3 className="text-sm font-display font-bold">
           التلاوات المحفوظة للاستماع بدون نت ({downloads.length})
         </h3>
@@ -518,7 +518,7 @@ export function OfflineHubView({
             لا توجد سور محمّلة بعد. اختر شيخًا بالأعلى واضغط «تنزيل» للاستماع في أي وقت دون إنترنت.
           </p>
         ) : (
-          <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8 max-h-80 overflow-y-auto">
+          <div className="divide-y divide-[#0B2442]/8 dark:divide-white/8 max-h-80 overflow-y-auto">
             {downloads.map((d) => {
               const isPlaying = playingKey === d.key;
               return (
@@ -533,7 +533,7 @@ export function OfflineHubView({
                     <button
                       type="button"
                       onClick={() => void handlePlayOfflineSurah(d)}
-                      className="w-9 h-9 rounded-full bg-[#064E3B] text-[#F5DE9E] flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 rounded-full bg-[#0B2442] text-[#F3D992] flex items-center justify-center cursor-pointer"
                       aria-label={isPlaying ? 'إيقاف' : 'تشغيل'}
                     >
                       {isPlaying ? (

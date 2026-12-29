@@ -1,4 +1,5 @@
 import { ADHAN_VOICES, AdhanVoiceId, getAdhanVoice } from '../data/adhanConfig';
+import { pickDhikrAudioForPhrase, REAL_DHIKR_VOICES } from '../data/dhikrVoices';
 import { AdhanMode, PrayerKey, PrayerTimesData } from '../types/app';
 import { apiUrl, isNativeCapacitorApp } from './api';
 import { OBLIGATORY_PRAYERS, PRAYER_LABELS } from './prayerService';
@@ -84,6 +85,20 @@ export async function ensureNativeNotificationReady(): Promise<boolean> {
           sound: `${voice.rawResName}.mp3`,
         });
       }
+      // Dedicated high-priority Android channels per exact single-phrase Dhikr MP3 (res/raw/dhikr_*.mp3)
+      // so scheduled reminders play the exact chosen reverent voice even when the app is completely closed!
+      for (const dv of REAL_DHIKR_VOICES) {
+        await plugin.createChannel({
+          id: `aldeen-dhikr-${dv.id}`,
+          name: `ذكر — ${dv.name}`,
+          description: `تذكير بالذكر (${dv.phraseLabel}) يعمل حتى عند إغلاق التطبيق`,
+          importance: 4,
+          visibility: 1,
+          vibration: true,
+          lights: true,
+          sound: `${dv.rawResName}.mp3`,
+        });
+      }
       await plugin.createChannel({
         id: 'aldeen-dhikr',
         name: 'تكرار الذكر والصلاة على النبي',
@@ -119,7 +134,7 @@ const PRAYER_NOTIF_BASE_ID = 1000;
 const DHIKR_NOTIF_BASE_ID = 2000;
 const TAJWEED_NOTIF_ID = 3001;
 const KHATMA_NOTIF_ID = 3002;
-const MAX_DHIKR_SCHEDULE = 24;
+const MAX_DHIKR_SCHEDULE = 60;
 
 /**
  * Schedule OS-level daily exact prayer notifications with real bundled Muezzin audio
@@ -177,12 +192,14 @@ export async function scheduleNativePrayerNotifications(
 }
 
 /**
- * Schedule up to 24 exact repeating dhikr reminders natively in Android APK.
+ * Schedule up to 60 exact repeating dhikr reminders natively in Android APK
+ * with the exact chosen single-phrase MP3 sound bound to its notification channel.
  */
 export async function scheduleNativeDhikrNotifications(
   enabled: boolean,
   intervalMin: number,
-  phrases: string[]
+  phrases: string[],
+  preferredVoiceId?: string
 ): Promise<boolean> {
   const plugin = getPlugin();
   if (!plugin) return false;
@@ -204,16 +221,18 @@ export async function scheduleNativeDhikrNotifications(
     const notifications: CapLocalNotification[] = [];
     for (let i = 0; i < MAX_DHIKR_SCHEDULE; i++) {
       const phrase = pool[i % pool.length];
+      const dv = pickDhikrAudioForPhrase(phrase, preferredVoiceId);
       notifications.push({
         id: DHIKR_NOTIF_BASE_ID + i,
         title: 'تذكير بالذِّكر والصلاة على النبي ﷺ',
         body: phrase,
-        channelId: 'aldeen-dhikr',
+        channelId: `aldeen-dhikr-${dv.id}`,
+        sound: `${dv.rawResName}.mp3`,
         schedule: {
           at: new Date(nowMs + (i + 1) * safeMin * 60_000),
           allowWhileIdle: true,
         },
-        extra: { type: 'dhikr', phrase },
+        extra: { type: 'dhikr', phrase, voiceId: dv.id },
       });
     }
 
@@ -304,6 +323,30 @@ interface AldeenAndroidBridge {
   openBatterySettings?: () => void;
   openAppSettings?: () => void;
   checkSystemHealth?: () => string;
+  syncPrayerBar?: (prayerJson: string) => void;
+}
+
+/**
+ * Sync the persistent ongoing top status-bar notification on Android APK
+ * showing the next prayer name & exact time (stays visible even when app is closed / after reboot).
+ */
+export function syncNativeOngoingPrayerBar(prayerData: PrayerTimesData | null): boolean {
+  const b = getAndroidBridge();
+  if (!b?.syncPrayerBar || !prayerData) return false;
+  try {
+    const payload = {
+      cityName: prayerData.cityName || 'القاهرة',
+      timings: OBLIGATORY_PRAYERS.map((k) => ({
+        key: k,
+        name: PRAYER_LABELS[k],
+        time: (prayerData.timings[k] || '').slice(0, 5),
+      })),
+    };
+    b.syncPrayerBar(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export interface AndroidPermissionHealth {

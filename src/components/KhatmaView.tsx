@@ -58,7 +58,7 @@ export function KhatmaView({
         <button
           type="button"
           onClick={() => onOpenMushafPage(resumePage)}
-          className="w-full min-h-[54px] px-5 rounded-2xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] font-display font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer hover:brightness-110"
+          className="w-full min-h-[54px] px-5 rounded-2xl bg-gradient-to-l from-[#0B2442] to-[#10325A] border border-[#E6C677]/60 text-[#F3D992] font-display font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer hover:brightness-110"
         >
           <BookOpen className="w-5 h-5" />
           <span>
@@ -69,8 +69,8 @@ export function KhatmaView({
         </button>
 
         {setupStep === 'days' ? (
-          <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-5">
-            <h2 className="text-xl sm:text-2xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+          <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 space-y-5">
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
               في كم يوم تحب تختم القرآن الكريم؟
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -84,8 +84,8 @@ export function KhatmaView({
                   }}
                   className={`p-4 rounded-xl border text-center cursor-pointer transition-colors ${
                     chosenDays === d && !customDays
-                      ? 'border-[#064E3B] bg-[#064E3B] text-white'
-                      : 'border-[#064E3B]/15 dark:border-white/15 hover:border-[#064E3B]/50'
+                      ? 'border-[#0B2442] bg-[#0B2442] text-white'
+                      : 'border-[#0B2442]/15 dark:border-white/15 hover:border-[#0B2442]/50'
                   }`}
                 >
                   <span className="text-2xl font-bold tabular-nums">{d}</span>
@@ -94,7 +94,7 @@ export function KhatmaView({
                   </span>
                 </button>
               ))}
-              <div className="p-3 rounded-xl border border-[#064E3B]/15 dark:border-white/15 flex flex-col justify-center">
+              <div className="p-3 rounded-xl border border-[#0B2442]/15 dark:border-white/15 flex flex-col justify-center">
                 <label className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] mb-1">مدة مخصصة</label>
                 <input
                   type="number"
@@ -107,21 +107,21 @@ export function KhatmaView({
                     if (n >= 1 && n <= 365) setChosenDays(n);
                   }}
                   placeholder="مثال: 60"
-                  className="w-full rounded-lg border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-2.5 py-1.5 text-sm text-center tabular-nums"
+                  className="w-full rounded-lg border border-[#0B2442]/20 dark:border-white/20 bg-transparent px-2.5 py-1.5 text-sm text-center tabular-nums"
                 />
               </div>
             </div>
             <button
               type="button"
               onClick={() => setSetupStep('reminder')}
-              className="w-full min-h-[46px] rounded-xl bg-[#064E3B] text-white font-medium text-sm cursor-pointer hover:bg-[#043326]"
+              className="w-full min-h-[46px] rounded-xl bg-[#0B2442] text-white font-medium text-sm cursor-pointer hover:bg-[#061527]"
             >
               التالي ({chosenDays} يومًا)
             </button>
           </div>
         ) : (
-          <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-5">
-            <div className="flex items-center gap-3 text-[#064E3B] dark:text-[#DFC389]">
+          <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 space-y-5">
+            <div className="flex items-center gap-3 text-[#0B2442] dark:text-[#E6C677]">
               <Bell className="w-6 h-6" />
               <h2 className="text-xl font-display font-bold">هل تريد تذكيرًا يوميًا بموعد القراءة؟</h2>
             </div>
@@ -131,8 +131,8 @@ export function KhatmaView({
                 onClick={() => setReminderEnabled(true)}
                 className={`p-4 rounded-xl border text-sm font-medium cursor-pointer ${
                   reminderEnabled
-                    ? 'border-[#064E3B] bg-[#064E3B]/10 text-[#064E3B] dark:text-[#DFC389]'
-                    : 'border-[#064E3B]/15 dark:border-white/15'
+                    ? 'border-[#0B2442] bg-[#0B2442]/10 text-[#0B2442] dark:text-[#E6C677]'
+                    : 'border-[#0B2442]/15 dark:border-white/15'
                 }`}
               >
                 نعم، ذكّرني يوميًا
@@ -142,8 +142,8 @@ export function KhatmaView({
                 onClick={() => setReminderEnabled(false)}
                 className={`p-4 rounded-xl border text-sm font-medium cursor-pointer ${
                   !reminderEnabled
-                    ? 'border-[#064E3B] bg-[#064E3B]/10 text-[#064E3B] dark:text-[#DFC389]'
-                    : 'border-[#064E3B]/15 dark:border-white/15'
+                    ? 'border-[#0B2442] bg-[#0B2442]/10 text-[#0B2442] dark:text-[#E6C677]'
+                    : 'border-[#0B2442]/15 dark:border-white/15'
                 }`}
               >
                 لا، بدون تذكير
@@ -156,7 +156,7 @@ export function KhatmaView({
                   type="time"
                   value={reminderTime}
                   onChange={(e) => setReminderTime(e.target.value)}
-                  className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent px-4 py-2.5 text-sm tabular-nums"
+                  className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-transparent px-4 py-2.5 text-sm tabular-nums"
                 />
               </div>
             )}
@@ -164,14 +164,14 @@ export function KhatmaView({
               <button
                 type="button"
                 onClick={() => setSetupStep('days')}
-                className="min-h-[46px] px-5 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm cursor-pointer"
+                className="min-h-[46px] px-5 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-sm cursor-pointer"
               >
                 السابق
               </button>
               <button
                 type="button"
                 onClick={() => createPlan(reminderEnabled)}
-                className="flex-1 min-h-[46px] rounded-xl bg-[#064E3B] text-white text-sm font-medium cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-xl bg-[#0B2442] text-white text-sm font-medium cursor-pointer"
               >
                 بدء الختمة المباركة
               </button>
@@ -210,7 +210,7 @@ export function KhatmaView({
           <button
             type="button"
             onClick={() => onSaveKhatma({ ...khatma, active: !khatma.active })}
-            className="px-3 py-2 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <PauseCircle className="w-4 h-4" />
             <span>{khatma.active ? 'إيقاف مؤقت' : 'استئناف'}</span>
@@ -219,10 +219,10 @@ export function KhatmaView({
       />
 
       {/* Active Progress Card */}
-      <div className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-4">
+      <div className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">
+            <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">
               ورد اليوم {khatma.currentDay} · {khatma.reminderEnabled ? `تذكير ${khatma.reminderTime}` : 'دون تذكير'}
             </p>
             <h2 className="text-2xl font-display font-bold mt-1">
@@ -234,7 +234,7 @@ export function KhatmaView({
             </p>
           </div>
           <div className="text-left">
-            <span className="text-3xl font-bold tabular-nums text-[#064E3B] dark:text-[#DFC389]">
+            <span className="text-3xl font-bold tabular-nums text-[#0B2442] dark:text-[#E6C677]">
               {percent}%
             </span>
             <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
@@ -243,15 +243,15 @@ export function KhatmaView({
           </div>
         </div>
 
-        <div className="h-2.5 rounded-full bg-[#064E3B]/10 dark:bg-white/10 overflow-hidden">
-          <div className="h-full bg-[#064E3B] dark:bg-[#C5A059] transition-all" style={{ width: `${percent}%` }} />
+        <div className="h-2.5 rounded-full bg-[#0B2442]/10 dark:bg-white/10 overflow-hidden">
+          <div className="h-full bg-[#0B2442] dark:bg-[#E6C677] transition-all" style={{ width: `${percent}%` }} />
         </div>
 
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => onOpenMushafPage(resumePage)}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] text-sm font-bold flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#0B2442] to-[#10325A] border border-[#E6C677]/60 text-[#F3D992] text-sm font-bold flex items-center gap-2 cursor-pointer"
           >
             <BookOpen className="w-4 h-4" />
             <span>
@@ -263,7 +263,7 @@ export function KhatmaView({
           <button
             type="button"
             onClick={() => onOpenMushafPage(currentRange.startPage)}
-            className="px-4 py-2.5 rounded-xl bg-[#064E3B]/10 dark:bg-white/10 text-[#064E3B] dark:text-[#DFC389] text-sm font-medium flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-[#0B2442]/10 dark:bg-white/10 text-[#0B2442] dark:text-[#E6C677] text-sm font-medium flex items-center gap-2 cursor-pointer"
           >
             <span>بداية ورد اليوم (ص {currentRange.startPage})</span>
           </button>
@@ -278,7 +278,7 @@ export function KhatmaView({
           <button
             type="button"
             onClick={() => onSaveKhatma(null)}
-            className="px-4 py-2.5 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>ختمة جديدة / تعديل المدة</span>
@@ -288,9 +288,9 @@ export function KhatmaView({
 
       {/* Post-Wird Azkar & Dua (explicitly distinguishes authentic Sunnah vs general dua!) */}
       {showPostWirdDua && (
-        <div className="rounded-2xl p-5 bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/45 space-y-3">
+        <div className="rounded-2xl p-5 bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/45 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+            <h3 className="text-lg font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
               أذكار ودعاء بعد إتمام الورد
             </h3>
             <button
@@ -313,7 +313,7 @@ export function KhatmaView({
       )}
 
       {/* Daily Schedule List */}
-      <div className="rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 divide-y divide-[#064E3B]/8 dark:divide-white/8">
+      <div className="rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 divide-y divide-[#0B2442]/8 dark:divide-white/8">
         {Array.from({ length: khatma.totalDays }, (_, i) => i + 1).map((d) => {
           const range = getKhatmaRangeForDay(d, khatma.totalDays);
           const done = khatma.completedDays.includes(d);
@@ -328,7 +328,7 @@ export function KhatmaView({
                   className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border ${
                     done
                       ? 'bg-emerald-700 border-emerald-700 text-white'
-                      : 'border-[#064E3B]/25 dark:border-white/25'
+                      : 'border-[#0B2442]/25 dark:border-white/25'
                   }`}
                 >
                   {done && <CheckCircle2 className="w-4 h-4" />}
@@ -345,7 +345,7 @@ export function KhatmaView({
               <button
                 type="button"
                 onClick={() => onOpenMushafPage(range.startPage)}
-                className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs shrink-0 cursor-pointer hover:bg-[#064E3B]/5"
+                className="px-3 py-1.5 rounded-lg border border-[#0B2442]/20 dark:border-white/20 text-xs shrink-0 cursor-pointer hover:bg-[#0B2442]/5"
               >
                 فتح بالمصحف
               </button>

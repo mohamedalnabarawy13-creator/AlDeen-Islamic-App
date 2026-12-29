@@ -130,13 +130,13 @@ export function AdhanOverlay({
         className="relative z-10 text-center space-y-2 pt-safe"
         style={{ textShadow: '0 2px 12px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.95)' }}
       >
-        <p className="text-sm sm:text-base font-medium text-[#F5DE9E]">
+        <p className="text-sm sm:text-base font-medium text-[#F3D992]">
           حان الآن موعد صلاة
         </p>
         <h1 className="text-5xl sm:text-6xl font-display font-bold text-white leading-tight">
           {prayerName}
         </h1>
-        <p className="text-lg sm:text-xl font-bold tabular-nums text-[#F5DE9E]">
+        <p className="text-lg sm:text-xl font-bold tabular-nums text-[#F3D992]">
           {prayerTime} · {cityName}
         </p>
       </div>
@@ -147,14 +147,14 @@ export function AdhanOverlay({
         style={{ textShadow: '0 2px 14px rgba(0,0,0,0.9), 0 1px 4px rgba(0,0,0,0.95)' }}
       >
         <div className="space-y-1.5">
-          <p className="font-quran text-3xl sm:text-4xl text-[#F5DE9E] leading-[1.9]">
+          <p className="font-quran text-3xl sm:text-4xl text-[#F3D992] leading-[1.9]">
             اللهُ أَكْبَرُ، اللهُ أَكْبَرُ
           </p>
           <p className="font-display text-sm sm:text-base text-white leading-relaxed">
             حَيَّ عَلَى الصَّلَاةِ · حَيَّ عَلَى الْفَلَاحِ
           </p>
           {audioError && (
-            <p className="text-xs text-[#F5DE9E] pt-1">
+            <p className="text-xs text-[#F3D992] pt-1">
               اضغط في أي مكان لتشغيل صوت الأذان
             </p>
           )}
@@ -166,7 +166,7 @@ export function AdhanOverlay({
             e.stopPropagation();
             handlePrayed();
           }}
-          className="w-full max-w-[220px] mx-auto min-h-[54px] rounded-full bg-gradient-to-l from-[#F5DE9E] to-[#C5A059] text-[#04231B] font-display font-bold text-xl flex items-center justify-center shadow-2xl cursor-pointer hover:brightness-105 active:scale-[0.97] transition-transform"
+          className="w-full max-w-[220px] mx-auto min-h-[54px] rounded-full bg-gradient-to-l from-[#F3D992] via-[#E6C677] to-[#C8A24D] text-[#061527] font-display font-bold text-xl flex items-center justify-center shadow-2xl cursor-pointer hover:brightness-105 active:scale-[0.97] transition-transform"
           style={{ textShadow: 'none' }}
         >
           صَلَّيْتُ
@@ -196,12 +196,15 @@ export function DhikrReminderBanner({
   const [cycle, setCycle] = useState(0);
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const runIdRef = useRef(0);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   const voice = pickDhikrAudioForPhrase(phrase, dhikrVoiceId);
 
   useEffect(() => {
+    const myRunId = ++runIdRef.current;
+
     if (!open || !phrase.trim()) {
       setCycle(0);
       setPlaying(false);
@@ -212,30 +215,32 @@ export function DhikrReminderBanner({
       return;
     }
 
-    const totalCycles = Math.max(1, Math.min(10, Number(repeats) || 1));
+    const totalCycles = Math.max(1, Math.min(10, Math.round(Number(repeats) || 1)));
     let cancelled = false;
     let currentCycle = 0;
     let gapTimer: number | null = null;
     let closeTimer: number | null = null;
 
+    const isStale = () => cancelled || myRunId !== runIdRef.current;
+
     const safetyTimer = window.setTimeout(() => {
-      if (!cancelled) {
+      if (!isStale()) {
         audioRef.current?.pause();
         onCloseRef.current();
       }
-    }, Math.max(15000, totalCycles * (voice.durationSec * 1000 + 2000) + 5000));
+    }, Math.max(15000, totalCycles * (voice.durationSec * 1000 + 2500) + 6000));
 
     const el = audioRef.current;
     const finishAll = () => {
-      if (cancelled) return;
+      if (isStale()) return;
       setPlaying(false);
       closeTimer = window.setTimeout(() => {
-        if (!cancelled) onCloseRef.current();
-      }, 1400);
+        if (!isStale()) onCloseRef.current();
+      }, 1200);
     };
 
     const playNext = async () => {
-      if (cancelled || !el) return;
+      if (isStale() || !el) return;
       if (currentCycle >= totalCycles) {
         finishAll();
         return;
@@ -244,19 +249,21 @@ export function DhikrReminderBanner({
       setCycle(currentCycle);
       setPlaying(true);
       try {
+        el.pause();
         el.src = voice.url;
         el.currentTime = 0;
+        el.loop = false;
         el.volume = 1;
         await el.play();
       } catch {
-        // Autoplay restricted — wait briefly and finish cleanly so banner still displays
+        if (isStale()) return;
         setPlaying(false);
-        gapTimer = window.setTimeout(() => finishAll(), 5000);
+        gapTimer = window.setTimeout(() => finishAll(), 4500);
       }
     };
 
     const handleEnded = () => {
-      if (cancelled) return;
+      if (isStale()) return;
       if (currentCycle >= totalCycles) {
         finishAll();
       } else {
@@ -281,16 +288,18 @@ export function DhikrReminderBanner({
 
   if (!open) return null;
 
+  const safeRepeats = Math.max(1, Math.min(10, Math.round(Number(repeats) || 1)));
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-4 left-1/2 -translate-x-1/2 z-[110] w-[calc(100%-1.5rem)] max-w-md ornate-emerald-card rounded-3xl p-4 sm:p-5 text-white shadow-2xl"
+      className="fixed top-4 left-1/2 -translate-x-1/2 z-[110] w-[calc(100%-1.5rem)] max-w-md navy-glass-card rounded-3xl p-4 sm:p-5 text-white shadow-2xl"
     >
       <audio ref={audioRef} preload="auto" />
 
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#F0D58B]">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#F3D992]">
           <Sparkles className="w-4 h-4 shrink-0" />
           <span>تذكير بالذِّكر · {voice.reciter}</span>
         </div>
@@ -307,18 +316,22 @@ export function DhikrReminderBanner({
         </button>
       </div>
 
-      <p className="font-display text-xl sm:text-2xl font-bold text-[#F5DE9E] text-center py-3 leading-relaxed">
+      <p className="font-display text-xl sm:text-2xl font-bold text-[#F3D992] text-center py-3 leading-relaxed">
         {phrase}
       </p>
 
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#C5A059]/30">
-        <span className="text-[11px] text-white/80 flex items-center gap-1.5 tabular-nums">
-          <Volume2 className={`w-3.5 h-3.5 text-[#F0D58B] ${playing ? 'animate-pulse' : ''}`} />
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E6C677]/30">
+        <span className="text-[11px] text-white/85 flex items-center gap-1.5 tabular-nums">
+          <Volume2 className={`w-3.5 h-3.5 text-[#F3D992] ${playing ? 'animate-pulse' : ''}`} />
           {playing
-            ? `صوت بشري خاشع · التكرار ${cycle} من ${repeats}`
-            : `تم التذكير (${repeats} مرات) — سيختفي تلقائيًا`}
+            ? safeRepeats === 1
+              ? 'تشغيل الذكر مرة واحدة'
+              : `التكرار ${cycle} من ${safeRepeats}`
+            : safeRepeats === 1
+            ? 'تم التذكير مرة واحدة — سيختفي تلقائيًا'
+            : `تم التذكير (${safeRepeats} مرات) — سيختفي تلقائيًا`}
         </span>
-        <span className="text-[11px] text-[#DFC389]/80">يعمل بدون نت</span>
+        <span className="text-[11px] text-[#E6C677]/90">يعمل بدون نت</span>
       </div>
     </div>
   );

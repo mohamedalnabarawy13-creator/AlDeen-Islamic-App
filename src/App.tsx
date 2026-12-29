@@ -52,6 +52,7 @@ import {
   scheduleNativeKhatmaNotification,
   scheduleNativePrayerNotifications,
   scheduleNativeTajweedNotification,
+  syncNativeOngoingPrayerBar,
 } from './services/nativeNotifications';
 import {
   fetchPrayerTimes,
@@ -250,10 +251,11 @@ export default function App() {
     }
   }, [now, prayerData, settings.onboardingDone, settings.prayerModes, settings.adhanBackgroundId]);
 
-  // Schedule native Android OS background notifications for Adhan & repeating dhikr (fires even when app is closed)
+  // Schedule native Android OS background notifications for Adhan & sync sticky ongoing prayer bar
   useEffect(() => {
     if (!settings.onboardingDone || !prayerData) return;
     scheduleNativePrayerNotifications(prayerData, settings.prayerModes, settings.adhanVoice).catch(() => {});
+    syncNativeOngoingPrayerBar(prayerData);
   }, [settings.onboardingDone, prayerData, settings.prayerModes, settings.adhanVoice]);
 
   useEffect(() => {
@@ -281,7 +283,8 @@ export default function App() {
     scheduleNativeDhikrNotifications(
       Boolean(settings.dhikrReminderEnabled),
       Number(settings.dhikrReminderIntervalMin) || 10,
-      pool
+      pool,
+      settings.dhikrVoiceId
     ).catch(() => {});
   }, [
     settings.onboardingDone,
@@ -289,6 +292,7 @@ export default function App() {
     settings.dhikrReminderIntervalMin,
     settings.dhikrReminderPhrases,
     settings.dhikrReminderCustomPhrase,
+    settings.dhikrVoiceId,
   ]);
 
   // Periodic Salawat & Dhikr Voice Reminder scheduler
@@ -501,10 +505,10 @@ export default function App() {
   const isHome = screen === 'home';
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#081511] text-[#12241E] dark:text-[#ECF2EF] flex flex-col">
+    <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#040F1E] text-[#0B1F3A] dark:text-[#F2F5FA] flex flex-col">
       {/* Top Bar — ONLY shown on Home (every opened screen fills 100% of the viewport cleanly with its red X button) */}
       <header
-        className={`sticky top-0 z-30 pt-safe bg-[#F7F6F2]/95 dark:bg-[#081511]/95 backdrop-blur-md border-b border-[#064E3B]/10 dark:border-white/10 ${
+        className={`sticky top-0 z-30 pt-safe bg-[#F4F6FA]/95 dark:bg-[#071A31]/95 backdrop-blur-md border-b border-[#0B2442]/10 dark:border-[#E6C677]/20 ${
           isHome ? 'hidden md:block' : 'hidden'
         }`}
       >
@@ -515,10 +519,10 @@ export default function App() {
             onClick={() => navigate('home')}
             className="flex items-center gap-2.5 cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#C5A059]/40">
+            <div className="w-8 h-8 rounded-lg overflow-hidden border border-[#E6C677]/50">
               <ResilientImage src={APP_ASSETS.appIcon} alt="الدين الإسلامي" className="w-full h-full object-cover" />
             </div>
-            <span className="text-lg font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+            <span className="text-lg font-display font-bold text-[#071A31] dark:text-[#F3D992]">
               الدين الإسلامي
             </span>
           </button>
@@ -534,8 +538,8 @@ export default function App() {
               onClick={() => navigate('home')}
               className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
                 activeTab === 'home'
-                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
-                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+                  ? 'text-[#071A31] dark:text-[#F3D992] font-bold border-b-2 border-[#E6C677]'
+                  : 'text-[#516278] dark:text-[#9BB0CA] hover:text-[#F3D992]'
               }`}
             >
               الرئيسية
@@ -545,8 +549,8 @@ export default function App() {
               onClick={() => navigate('quran')}
               className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
                 activeTab === 'quran'
-                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
-                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+                  ? 'text-[#071A31] dark:text-[#F3D992] font-bold border-b-2 border-[#E6C677]'
+                  : 'text-[#516278] dark:text-[#9BB0CA] hover:text-[#F3D992]'
               }`}
             >
               القرآن الكريم
@@ -556,8 +560,8 @@ export default function App() {
               onClick={() => navigate('worship')}
               className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
                 activeTab === 'worship'
-                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
-                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+                  ? 'text-[#071A31] dark:text-[#F3D992] font-bold border-b-2 border-[#E6C677]'
+                  : 'text-[#516278] dark:text-[#9BB0CA] hover:text-[#F3D992]'
               }`}
             >
               العبادة
@@ -567,8 +571,8 @@ export default function App() {
               onClick={() => navigate('stories')}
               className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
                 activeTab === 'content'
-                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
-                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+                  ? 'text-[#071A31] dark:text-[#F3D992] font-bold border-b-2 border-[#E6C677]'
+                  : 'text-[#516278] dark:text-[#9BB0CA] hover:text-[#F3D992]'
               }`}
             >
               المحتوى الإسلامي
@@ -578,8 +582,8 @@ export default function App() {
               onClick={() => navigate('account')}
               className={`whitespace-nowrap shrink-0 py-1 cursor-pointer ${
                 activeTab === 'account'
-                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold border-b-2 border-[#064E3B] dark:border-[#C5A059]'
-                  : 'text-[#4A5E56] dark:text-[#9CB0A7] hover:text-[#064E3B]'
+                  ? 'text-[#071A31] dark:text-[#F3D992] font-bold border-b-2 border-[#E6C677]'
+                  : 'text-[#516278] dark:text-[#9BB0CA] hover:text-[#F3D992]'
               }`}
             >
               حسابي
@@ -599,7 +603,7 @@ export default function App() {
               onClick={() => navigate('search')}
               aria-label="البحث الشامل"
               title="البحث الشامل"
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
+              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#071A31] dark:text-[#F3D992] hover:bg-[#E6C677]/15 cursor-pointer"
             >
               <Search className="w-5 h-5" />
             </button>
@@ -608,7 +612,7 @@ export default function App() {
               onClick={() => setShowNotifNote((v) => !v)}
               aria-label="التنبيهات"
               title="التنبيهات"
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
+              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#071A31] dark:text-[#F3D992] hover:bg-[#E6C677]/15 cursor-pointer"
             >
               <Bell className="w-5 h-5" />
             </button>
@@ -617,7 +621,7 @@ export default function App() {
               onClick={() => navigate('settings')}
               aria-label="الإعدادات"
               title="الإعدادات"
-              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
+              className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#071A31] dark:text-[#F3D992] hover:bg-[#E6C677]/15 cursor-pointer"
             >
               <Settings className="w-5 h-5" />
             </button>
@@ -628,7 +632,7 @@ export default function App() {
       {/* Lightweight Notifications Popover */}
       {showNotifNote && (
         <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-2">
-          <div className="rounded-xl p-4 bg-white dark:bg-[#0F231C] border border-[#C5A059]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="rounded-xl p-4 bg-white dark:bg-[#071A31] border border-[#E6C677]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span>
               {settings.notificationsEnabled
                 ? `تنبيهات الصلاة مفعّلة للمدينة: ${prayerData?.cityName || 'القاهرة'}.`
@@ -640,7 +644,7 @@ export default function App() {
                 setShowNotifNote(false);
                 navigate('prayers');
               }}
-              className="text-[#064E3B] dark:text-[#DFC389] font-semibold underline cursor-pointer"
+              className="text-[#0B2442] dark:text-[#E6C677] font-semibold underline cursor-pointer"
             >
               إعدادات الأذان
             </button>
@@ -651,8 +655,8 @@ export default function App() {
       {/* Gentle Daily Tajweed Lesson Reminder Banner */}
       {tajweedAlert && (
         <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-2">
-          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#04281E] to-[#064E3B] border border-[#F0D58B]/60 text-white flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm shadow-md">
-            <span className="font-semibold text-[#F5DE9E]">
+          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#071A31] to-[#0B2442] border border-[#F3D992]/60 text-white flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm shadow-md">
+            <span className="font-semibold text-[#F3D992]">
               حان الآن موعد درس التجويد اليومي ({settings.tajweedReminderTime}) — جاهز تبدأ؟
             </span>
             <div className="flex items-center gap-2">
@@ -662,7 +666,7 @@ export default function App() {
                   setTajweedAlert(false);
                   navigate('tajweed');
                 }}
-                className="px-4 py-1.5 rounded-lg bg-[#F0D58B] text-[#05231B] font-bold cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-[#F3D992] text-[#061527] font-bold cursor-pointer"
               >
                 افتح درس اليوم
               </button>
@@ -923,12 +927,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Fixed 5-Tab Bottom Navigation Bar — ONLY shown on Home so inner pages fill 100% of the screen */}
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar — Deep Midnight Navy + Champagne Gold matching reference */}
       {isHome && (
       <nav
         data-tour-id="tour-nav"
         aria-label="شريط التنقل السفلي"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 pointer-events-auto select-none min-h-16 h-auto pt-1.5 pb-safe bg-[#F7F6F2]/98 dark:bg-[#081511]/98 backdrop-blur-md border-t border-[#064E3B]/12 dark:border-white/12 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 pointer-events-auto select-none min-h-16 h-auto pt-1.5 pb-safe bg-[#071A31]/98 backdrop-blur-md border-t border-[#E6C677]/28 grid grid-cols-5 items-center shadow-[0_-8px_28px_rgba(0,0,0,0.5)]"
       >
         {NAV_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -938,12 +942,18 @@ export default function App() {
               key={tab.id}
               type="button"
               onClick={() => navigate(tab.screen)}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              className={`relative min-h-[46px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                 isActive
-                  ? 'text-[#064E3B] dark:text-[#DFC389] font-semibold'
-                  : 'text-[#5B6F67] dark:text-[#8CA39A]'
+                  ? 'text-[#F3D992] font-bold'
+                  : 'text-[#8FA4C0] hover:text-white'
               }`}
             >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1.5 h-[2.5px] w-9 rounded-full bg-gradient-to-l from-[#F3D992] to-[#C8A24D]"
+                />
+              )}
               <Icon className="w-5 h-5" />
               <span className="text-[10px] leading-tight truncate max-w-full px-0.5">
                 {tab.label}
@@ -1001,12 +1011,12 @@ export default function App() {
             dir="rtl"
             className="fixed inset-0 z-[115] bg-black/70 backdrop-blur-sm flex items-center justify-center p-5"
           >
-            <div className="w-full max-w-sm rounded-3xl bg-[#05231B] border-2 border-[#C5A059]/70 text-white p-6 space-y-4 text-center shadow-2xl">
-              <div className="w-14 h-14 rounded-2xl bg-[#F0D58B]/15 text-[#F0D58B] border border-[#F0D58B]/40 flex items-center justify-center mx-auto">
+            <div className="w-full max-w-sm rounded-3xl bg-[#061527] border-2 border-[#E6C677]/70 text-white p-6 space-y-4 text-center shadow-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-[#F3D992]/15 text-[#F3D992] border border-[#F3D992]/40 flex items-center justify-center mx-auto">
                 <WifiOff className="w-7 h-7" />
               </div>
               <div className="space-y-1.5">
-                <h2 className="text-xl font-display font-bold text-[#F5DE9E]">
+                <h2 className="text-xl font-display font-bold text-[#F3D992]">
                   لا يوجد اتصال بالإنترنت
                 </h2>
                 <p className="text-xs text-white/85 leading-6">
@@ -1025,7 +1035,7 @@ export default function App() {
                     setOfflinePromptOpen(false);
                     navigate('offline-hub');
                   }}
-                  className="w-full min-h-[48px] rounded-2xl bg-gradient-to-l from-[#F5DE9E] to-[#C5A059] text-[#05231B] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[48px] rounded-2xl bg-gradient-to-l from-[#F3D992] to-[#E6C677] text-[#061527] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <WifiOff className="w-4 h-4" />
                   <span>الدخول إلى صفحة بدون نت</span>
@@ -1037,7 +1047,7 @@ export default function App() {
                       setOfflinePromptOpen(false);
                       navigate('offline-hub');
                     }}
-                    className="w-full min-h-[46px] rounded-2xl bg-[#0A4A38] border border-[#DFC389]/55 text-[#F5DE9E] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full min-h-[46px] rounded-2xl bg-[#0E2D52] border border-[#E6C677]/55 text-[#F3D992] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <HardDrive className="w-4 h-4" />
                     <span>استخدام البيانات المحفوظة ({savedMbLabel})</span>

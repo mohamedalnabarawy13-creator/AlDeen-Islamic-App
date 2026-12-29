@@ -122,7 +122,7 @@ export function TasbeehView({
       <div className="ornate-emerald-card rounded-3xl p-5 sm:p-7 text-white space-y-6 islamic-geo-bg">
         {/* Phrase Chips */}
         <div className="space-y-2.5">
-          <p className="text-xs font-semibold text-[#DFC389]">اختر الذكر الذي تريد ترديده:</p>
+          <p className="text-xs font-semibold text-[#E6C677]">اختر الذكر الذي تريد ترديده:</p>
           <div className="flex flex-wrap gap-2">
             {TASBEEH_PHRASES.map((phrase, idx) => {
               const selected = !useCustom && tasbeeh.phraseIdx === idx;
@@ -133,7 +133,7 @@ export function TasbeehView({
                   onClick={() => handleSelectPhrase(idx)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-[#F0D58B] text-[#05231B] border-[#F0D58B] font-bold'
+                      ? 'bg-[#F3D992] text-[#061527] border-[#F3D992] font-bold'
                       : 'bg-white/8 text-white/90 border-white/15 hover:bg-white/15'
                   }`}
                 >
@@ -153,7 +153,7 @@ export function TasbeehView({
                 if (e.target.value.trim()) setUseCustom(true);
               }}
               placeholder="أو اكتب ذكرًا خاصًا بك هنا..."
-              className="flex-1 rounded-xl bg-white/10 border border-[#C5A059]/35 px-3.5 py-2 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#F0D58B]"
+              className="flex-1 rounded-xl bg-white/10 border border-[#E6C677]/35 px-3.5 py-2 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#F3D992]"
             />
             {customPhrase.trim() && (
               <button
@@ -164,7 +164,7 @@ export function TasbeehView({
                   setTasbeeh(next);
                   storage.saveTasbeehState(next);
                 }}
-                className="px-3 rounded-xl bg-[#C5A059] text-[#05231B] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                className="px-3 rounded-xl bg-[#E6C677] text-[#061527] text-xs font-bold flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>اعتماد</span>
@@ -174,11 +174,11 @@ export function TasbeehView({
         </div>
 
         {/* Active Dhikr Banner */}
-        <div className="rounded-2xl bg-black/25 border border-[#C5A059]/35 px-4 py-3 text-center space-y-1">
-          <p className="text-lg sm:text-2xl font-display font-bold text-[#F5DE9E] leading-relaxed">
+        <div className="rounded-2xl bg-black/25 border border-[#E6C677]/35 px-4 py-3 text-center space-y-1">
+          <p className="text-lg sm:text-2xl font-display font-bold text-[#F3D992] leading-relaxed">
             {activePhrase}
           </p>
-          <div className="ornate-gold-divider text-[#DFC389]/80 text-[10px]">✦</div>
+          <div className="ornate-gold-divider text-[#E6C677]/80 text-[10px]">✦</div>
         </div>
 
         {/* Big Instant-Echo Tap Circle */}
@@ -186,8 +186,8 @@ export function TasbeehView({
           <button
             type="button"
             onClick={handleTap}
-            className={`relative w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-gradient-to-b from-[#0A5A44] to-[#04241B] border-[5px] border-[#DFC389] shadow-[0_0_40px_rgba(240,213,139,0.22)] flex flex-col items-center justify-center cursor-pointer select-none transition-transform duration-100 ${
-              pulse ? 'scale-95 ring-8 ring-[#F0D58B]/35' : 'hover:scale-[1.02]'
+            className={`relative w-56 h-56 sm:w-64 sm:h-64 rounded-full bg-gradient-to-b from-[#10325A] to-[#06162A] border-[5px] border-[#E6C677] shadow-[0_0_40px_rgba(240,213,139,0.22)] flex flex-col items-center justify-center cursor-pointer select-none transition-transform duration-100 ${
+              pulse ? 'scale-95 ring-8 ring-[#F3D992]/35' : 'hover:scale-[1.02]'
             }`}
             aria-label={`اضغط لتسبيح ${activePhrase}`}
           >
@@ -196,7 +196,7 @@ export function TasbeehView({
               <span
                 className="absolute inset-1.5 rounded-full pointer-events-none"
                 style={{
-                  background: `conic-gradient(#F0D58B ${pct * 3.6}deg, rgba(255,255,255,0.08) 0deg)`,
+                  background: `conic-gradient(#F3D992 ${pct * 3.6}deg, rgba(255,255,255,0.08) 0deg)`,
                   WebkitMask: 'radial-gradient(farthest-side, transparent calc(100% - 6px), #000 0)',
                   mask: 'radial-gradient(farthest-side, transparent calc(100% - 6px), #000 0)',
                 }}
@@ -205,14 +205,14 @@ export function TasbeehView({
             <span className="text-6xl sm:text-7xl font-bold tabular-nums text-white drop-shadow">
               {tasbeeh.count}
             </span>
-            <span className="text-xs sm:text-sm font-semibold text-[#F0D58B] mt-2 flex items-center gap-1">
+            <span className="text-xs sm:text-sm font-semibold text-[#F3D992] mt-2 flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" />
               {tasbeeh.target > 0 ? `من ${tasbeeh.target} · اضغط للتسبيح` : 'اضغط للتسبيح'}
             </span>
           </button>
 
           {justFinished && (
-            <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F0D58B] text-[#05231B] text-xs font-bold shadow">
+            <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F3D992] text-[#061527] text-xs font-bold shadow">
               <CheckCircle2 className="w-4 h-4" />
               <span>ما شاء الله! أتممت {tasbeeh.target} تسبيحة، تقبل الله منك</span>
             </div>
@@ -222,7 +222,7 @@ export function TasbeehView({
         {/* Target Selector & Reset */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/15">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-[#DFC389] ml-1">الهدف:</span>
+            <span className="text-xs text-[#E6C677] ml-1">الهدف:</span>
             {TARGETS.map((t) => (
               <button
                 key={t}
@@ -230,7 +230,7 @@ export function TasbeehView({
                 onClick={() => handleSelectTarget(t)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums cursor-pointer border transition-colors ${
                   tasbeeh.target === t
-                    ? 'bg-[#C5A059] text-[#05231B] border-[#C5A059]'
+                    ? 'bg-[#E6C677] text-[#061527] border-[#E6C677]'
                     : 'bg-white/8 text-white/85 border-white/15 hover:bg-white/15'
                 }`}
               >
@@ -242,7 +242,7 @@ export function TasbeehView({
           <button
             type="button"
             onClick={handleReset}
-            className="min-h-[38px] px-4 rounded-xl border border-[#DFC389]/50 text-[#F5DE9E] text-xs font-semibold flex items-center gap-1.5 hover:bg-white/10 cursor-pointer"
+            className="min-h-[38px] px-4 rounded-xl border border-[#E6C677]/50 text-[#F3D992] text-xs font-semibold flex items-center gap-1.5 hover:bg-white/10 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>تصفير العداد</span>
@@ -254,10 +254,10 @@ export function TasbeehView({
         <button
           type="button"
           onClick={onOpenReminders}
-          className="w-full p-4 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#C5A059]/40 flex items-center justify-between gap-3 text-right hover:border-[#064E3B] cursor-pointer"
+          className="w-full p-4 rounded-2xl bg-white dark:bg-[#071A31] border border-[#E6C677]/40 flex items-center justify-between gap-3 text-right hover:border-[#0B2442] cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#F0D58B] flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-[#0B2442]/10 dark:bg-[#E6C677]/15 text-[#0B2442] dark:text-[#F3D992] flex items-center justify-center shrink-0">
               <Bell className="w-5 h-5" />
             </span>
             <div>
@@ -271,7 +271,7 @@ export function TasbeehView({
               </p>
             </div>
           </div>
-          <span className="text-xs font-bold text-[#064E3B] dark:text-[#F0D58B] shrink-0">
+          <span className="text-xs font-bold text-[#0B2442] dark:text-[#F3D992] shrink-0">
             ضبط
           </span>
         </button>

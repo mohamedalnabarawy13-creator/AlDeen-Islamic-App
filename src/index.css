@@ -5,13 +5,17 @@
   --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
   --font-display: "Amiri", Georgia, serif;
   --font-quran: "Amiri Quran", "Amiri", Georgia, serif;
-  --color-emerald-brand: #064E3B;
-  --color-emerald-deep: #043326;
-  --color-emerald-soft: #0D6B52;
-  --color-gold-brand: #C5A059;
-  --color-gold-deep: #9E7B34;
-  --color-gold-soft: #DFC389;
-  --color-parchment: #F6F0E1;
+  --color-navy-abyss: #040F1E;
+  --color-navy-deep: #071A31;
+  --color-navy-card: #0B2442;
+  --color-navy-soft: #103055;
+  --color-emerald-brand: #071A31;
+  --color-emerald-deep: #040F1E;
+  --color-emerald-soft: #0F2D52;
+  --color-gold-brand: #E6C677;
+  --color-gold-deep: #C8A24D;
+  --color-gold-soft: #F3D992;
+  --color-parchment: #F4F6FA;
 }
 
 @layer base {
@@ -87,20 +91,28 @@
   }
 }
 
-/* Luxury Islamic geometric pattern & gilded card accents */
+/* Luxury Midnight Navy & Champagne Gold design surfaces */
 .islamic-geo-bg {
   background-image:
-    radial-gradient(circle at 1px 1px, rgba(212, 175, 55, 0.18) 1px, transparent 0),
-    radial-gradient(circle at 15px 15px, rgba(6, 78, 59, 0.08) 1px, transparent 0);
+    radial-gradient(circle at 1px 1px, rgba(230, 198, 119, 0.14) 1px, transparent 0),
+    radial-gradient(circle at 15px 15px, rgba(16, 48, 85, 0.25) 1px, transparent 0);
   background-size: 28px 28px;
 }
 
-.ornate-emerald-card {
-  background: linear-gradient(145deg, #032018 0%, #064333 52%, #04281E 100%);
-  border: 1px solid rgba(212, 175, 55, 0.48);
+.ornate-emerald-card,
+.navy-glass-card {
+  background: linear-gradient(150deg, rgba(7, 26, 49, 0.94) 0%, rgba(11, 36, 66, 0.92) 55%, rgba(4, 15, 30, 0.96) 100%);
+  border: 1px solid rgba(230, 198, 119, 0.45);
   box-shadow:
-    0 18px 42px -18px rgba(3, 32, 24, 0.55),
-    inset 0 1px 0 rgba(245, 222, 158, 0.22);
+    0 18px 44px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(243, 217, 146, 0.22);
+  backdrop-filter: blur(12px);
+}
+
+.navy-gold-ribbon {
+  background: linear-gradient(135deg, #F3D992 0%, #E6C677 52%, #C8A24D 100%);
+  color: #061527;
+  box-shadow: 0 4px 14px -4px rgba(230, 198, 119, 0.45);
 }
 
 .ornate-gold-divider {
@@ -115,7 +127,7 @@
   content: "";
   height: 1px;
   flex: 1;
-  background: linear-gradient(to left, transparent, rgba(212, 175, 55, 0.65), transparent);
+  background: linear-gradient(to left, transparent, rgba(230, 198, 119, 0.75), transparent);
 }
 
 .mushaf-paper {
@@ -125,12 +137,12 @@
 
 .mushaf-light {
   background-color: #FFFFFF;
-  color: #14231D;
+  color: #0B1F3A;
 }
 
 .mushaf-night {
-  background-color: #0D1915;
-  color: #EAE4D3;
+  background-color: #061326;
+  color: #ECE7DA;
 }
 
 .pt-safe {

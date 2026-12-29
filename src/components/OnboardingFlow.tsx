@@ -91,16 +91,16 @@ export function OnboardingFlow({
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#081511] text-[#12241E] dark:text-[#ECF2EF] flex flex-col">
+    <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#040F1E] text-[#0B1F3A] dark:text-[#ECF2EF] flex flex-col">
       {/* Subtle Top Progress Indicator */}
       <div className="w-full max-w-2xl mx-auto px-5 pt-6 pb-2">
         <div className="flex items-center justify-between text-xs text-[#4A5E56] dark:text-[#9CB0A7] mb-2">
           <span>الدين الإسلامي</span>
           <span className="tabular-nums">الخطوة {step} من {TOTAL_STEPS}</span>
         </div>
-        <div className="h-1.5 w-full rounded-full bg-[#064E3B]/10 dark:bg-white/10 overflow-hidden">
+        <div className="h-1.5 w-full rounded-full bg-[#0B2442]/10 dark:bg-white/10 overflow-hidden">
           <div
-            className="h-full bg-[#064E3B] dark:bg-[#C5A059] transition-all duration-300"
+            className="h-full bg-[#0B2442] dark:bg-[#E6C677] transition-all duration-300"
             style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
           />
         </div>
@@ -110,7 +110,7 @@ export function OnboardingFlow({
       <div className="flex-1 w-full max-w-2xl mx-auto px-5 py-6 flex flex-col justify-center">
         {step === 1 && (
           <div className="text-center space-y-6">
-            <div className="mx-auto w-28 h-28 rounded-3xl overflow-hidden border border-[#C5A059]/40 shadow-sm">
+            <div className="mx-auto w-28 h-28 rounded-3xl overflow-hidden border border-[#E6C677]/40 shadow-sm">
               <ResilientImage
                 src={APP_ASSETS.appIcon}
                 alt="أيقونة تطبيق الدين الإسلامي"
@@ -118,7 +118,7 @@ export function OnboardingFlow({
               />
             </div>
             <div className="space-y-3">
-              <h1 className="text-4xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              <h1 className="text-4xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
                 الدين الإسلامي
               </h1>
               <p className="text-base text-[#3D524A] dark:text-[#B8CBC3] leading-8 max-w-md mx-auto">
@@ -134,7 +134,7 @@ export function OnboardingFlow({
         {step === 2 && (
           <div className="space-y-5">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
                 عرّفنا بنفسك
               </h2>
               <p className="text-sm text-[#4A5E56] dark:text-[#9CB0A7] mt-1 leading-6">
@@ -150,7 +150,7 @@ export function OnboardingFlow({
                   value={draft.name}
                   onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
                   placeholder="مثال: محمد، أحمد، فاطمة، سارة..."
-                  className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-3.5 text-base focus:outline-none focus:ring-2 focus:ring-[#064E3B]/40 dark:focus:ring-[#C5A059]/50"
+                  className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-4 py-3.5 text-base focus:outline-none focus:ring-2 focus:ring-[#0B2442]/40 dark:focus:ring-[#E6C677]/50"
                   autoFocus
                 />
               </div>
@@ -172,7 +172,7 @@ export function OnboardingFlow({
                       }));
                     }}
                     placeholder="مثال: 20"
-                    className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-3 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-[#064E3B]/40 dark:focus:ring-[#C5A059]/50"
+                    className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-4 py-3 text-base tabular-nums focus:outline-none focus:ring-2 focus:ring-[#0B2442]/40 dark:focus:ring-[#E6C677]/50"
                   />
                 </div>
 
@@ -184,8 +184,8 @@ export function OnboardingFlow({
                       onClick={() => setDraft((d) => ({ ...d, gender: 'male' }))}
                       className={`min-h-[48px] rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${
                         draft.gender === 'male'
-                          ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#C5A059] dark:bg-[#C5A059] dark:text-[#081511]'
-                          : 'border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C]'
+                          ? 'border-[#0B2442] bg-[#0B2442] text-white dark:border-[#E6C677] dark:bg-[#E6C677] dark:text-[#040F1E]'
+                          : 'border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31]'
                       }`}
                     >
                       ذكر
@@ -195,8 +195,8 @@ export function OnboardingFlow({
                       onClick={() => setDraft((d) => ({ ...d, gender: 'female' }))}
                       className={`min-h-[48px] rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${
                         draft.gender === 'female'
-                          ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#C5A059] dark:bg-[#C5A059] dark:text-[#081511]'
-                          : 'border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C]'
+                          ? 'border-[#0B2442] bg-[#0B2442] text-white dark:border-[#E6C677] dark:bg-[#E6C677] dark:text-[#040F1E]'
+                          : 'border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31]'
                       }`}
                     >
                       أنثى
@@ -211,7 +211,7 @@ export function OnboardingFlow({
         {step === 3 && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
                 إعدادات البداية الأساسية
               </h2>
               <p className="text-sm text-[#4A5E56] dark:text-[#9CB0A7] mt-1">
@@ -227,8 +227,8 @@ export function OnboardingFlow({
                   onClick={() => setTheme('light')}
                   className={`p-4 rounded-xl border flex flex-col items-center gap-2 cursor-pointer transition-colors ${
                     draft.theme === 'light'
-                      ? 'border-[#064E3B] bg-[#064E3B]/10 text-[#064E3B]'
-                      : 'border-[#064E3B]/15 dark:border-white/15 bg-white dark:bg-[#0F231C]'
+                      ? 'border-[#0B2442] bg-[#0B2442]/10 text-[#0B2442]'
+                      : 'border-[#0B2442]/15 dark:border-white/15 bg-white dark:bg-[#071A31]'
                   }`}
                 >
                   <Sun className="w-5 h-5" />
@@ -239,8 +239,8 @@ export function OnboardingFlow({
                   onClick={() => setTheme('dark')}
                   className={`p-4 rounded-xl border flex flex-col items-center gap-2 cursor-pointer transition-colors ${
                     draft.theme === 'dark'
-                      ? 'border-[#C5A059] bg-[#C5A059]/15 text-[#DFC389]'
-                      : 'border-[#064E3B]/15 dark:border-white/15 bg-white dark:bg-[#0F231C]'
+                      ? 'border-[#E6C677] bg-[#E6C677]/15 text-[#E6C677]'
+                      : 'border-[#0B2442]/15 dark:border-white/15 bg-white dark:bg-[#071A31]'
                   }`}
                 >
                   <Moon className="w-5 h-5" />
@@ -252,7 +252,7 @@ export function OnboardingFlow({
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="font-medium">حجم خط المصحف</span>
-                <span className="tabular-nums text-[#064E3B] dark:text-[#DFC389]">
+                <span className="tabular-nums text-[#0B2442] dark:text-[#E6C677]">
                   {draft.mushafFontSize}px
                 </span>
               </div>
@@ -262,10 +262,10 @@ export function OnboardingFlow({
                 max={34}
                 value={draft.mushafFontSize}
                 onChange={(e) => setDraft((d) => ({ ...d, mushafFontSize: Number(e.target.value) }))}
-                className="w-full accent-[#064E3B]"
+                className="w-full accent-[#0B2442]"
               />
               <p
-                className="font-quran text-center p-4 rounded-xl bg-[#F6F0E1] text-[#1F1A11] border border-[#C5A059]/30"
+                className="font-quran text-center p-4 rounded-xl bg-[#EDF1F7] text-[#1F1A11] border border-[#E6C677]/30"
                 style={{ fontSize: `${draft.mushafFontSize}px` }}
               >
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
@@ -277,7 +277,7 @@ export function OnboardingFlow({
         {step === 4 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
                 اختيار المحافظة والمدينة
               </h2>
               <p className="text-sm text-[#4A5E56] dark:text-[#9CB0A7] mt-1">
@@ -291,12 +291,12 @@ export function OnboardingFlow({
                 value={cityQuery}
                 onChange={(e) => setCityQuery(e.target.value)}
                 placeholder="ابحث باسم المحافظة أو المدينة..."
-                className="flex-1 rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#064E3B]/40"
+                className="flex-1 rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0B2442]/40"
               />
               <button
                 type="button"
                 onClick={requestGps}
-                className="min-h-[44px] px-4 rounded-xl border border-[#C5A059] text-[#8E6A22] dark:text-[#DFC389] text-xs font-medium flex items-center justify-center gap-2 hover:bg-[#C5A059]/10 cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] px-4 rounded-xl border border-[#E6C677] text-[#8E6A22] dark:text-[#E6C677] text-xs font-medium flex items-center justify-center gap-2 hover:bg-[#E6C677]/10 cursor-pointer whitespace-nowrap"
               >
                 <MapPin className="w-4 h-4" />
                 <span>استخدام GPS (اختياري)</span>
@@ -304,10 +304,10 @@ export function OnboardingFlow({
             </div>
 
             {gpsStatus && (
-              <p className="text-xs text-[#064E3B] dark:text-[#DFC389]">{gpsStatus}</p>
+              <p className="text-xs text-[#0B2442] dark:text-[#E6C677]">{gpsStatus}</p>
             )}
 
-            <div className="max-h-60 overflow-y-auto rounded-xl border border-[#064E3B]/15 dark:border-white/15 bg-white dark:bg-[#0F231C] divide-y divide-[#064E3B]/10 dark:divide-white/10">
+            <div className="max-h-60 overflow-y-auto rounded-xl border border-[#0B2442]/15 dark:border-white/15 bg-white dark:bg-[#071A31] divide-y divide-[#0B2442]/10 dark:divide-white/10">
               {filteredCities.map((c) => {
                 const active = draft.cityId === c.id && !draft.useGps;
                 return (
@@ -317,7 +317,7 @@ export function OnboardingFlow({
                     onClick={() => setDraft((d) => ({ ...d, cityId: c.id, useGps: false, gpsCoords: null }))}
                     className={`w-full px-4 py-3 text-right flex items-center justify-between text-sm cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#064E3B]/10 text-[#064E3B] dark:bg-[#C5A059]/15 dark:text-[#DFC389] font-semibold'
+                        ? 'bg-[#0B2442]/10 text-[#0B2442] dark:bg-[#E6C677]/15 dark:text-[#E6C677] font-semibold'
                         : 'hover:bg-black/5 dark:hover:bg-white/5'
                     }`}
                   >
@@ -337,11 +337,11 @@ export function OnboardingFlow({
 
         {step === 5 && (
           <div className="text-center space-y-6">
-            <div className="mx-auto w-16 h-16 rounded-2xl bg-[#064E3B]/10 dark:bg-[#C5A059]/15 flex items-center justify-center text-[#064E3B] dark:text-[#DFC389]">
+            <div className="mx-auto w-16 h-16 rounded-2xl bg-[#0B2442]/10 dark:bg-[#E6C677]/15 flex items-center justify-center text-[#0B2442] dark:text-[#E6C677]">
               <Bell className="w-8 h-8" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
                 تفعيل التنبيهات والإشعارات
               </h2>
               <p className="text-sm text-[#4A5E56] dark:text-[#9CB0A7] max-w-md mx-auto leading-7">
@@ -352,14 +352,14 @@ export function OnboardingFlow({
               <button
                 type="button"
                 onClick={() => handleNotificationChoice(true)}
-                className="flex-1 min-h-[46px] rounded-xl bg-[#064E3B] text-white font-medium text-sm hover:bg-[#043326] cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-xl bg-[#0B2442] text-white font-medium text-sm hover:bg-[#061527] cursor-pointer"
               >
                 نعم، فعّل التنبيهات
               </button>
               <button
                 type="button"
                 onClick={() => handleNotificationChoice(false)}
-                className="flex-1 min-h-[46px] rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                className="flex-1 min-h-[46px] rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
               >
                 لا، ربما لاحقًا
               </button>
@@ -369,16 +369,16 @@ export function OnboardingFlow({
 
         {step === 6 && (
           <div className="text-center space-y-6">
-            <div className="mx-auto w-16 h-16 rounded-2xl bg-[#064E3B]/10 dark:bg-[#C5A059]/15 flex items-center justify-center text-[#064E3B] dark:text-[#DFC389]">
+            <div className="mx-auto w-16 h-16 rounded-2xl bg-[#0B2442]/10 dark:bg-[#E6C677]/15 flex items-center justify-center text-[#0B2442] dark:text-[#E6C677]">
               <MousePointerClick className="w-8 h-8" />
             </div>
             <div className="space-y-3 max-w-md mx-auto">
-              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+              <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
                 أهلًا بك{draft.name ? ` يا ${draft.name}` : ''} في الدين الإسلامي
               </h2>
               <p className="text-sm text-[#4A5E56] dark:text-[#9CB0A7] leading-7">
                 تم إعداد تطبيقك بنجاح. عند دخول الشاشة الرئيسية سيبدأ معك مباشرةً{' '}
-                <strong className="text-[#064E3B] dark:text-[#DFC389]">الدليل التعليمي التفاعلي</strong>{' '}
+                <strong className="text-[#0B2442] dark:text-[#E6C677]">الدليل التعليمي التفاعلي</strong>{' '}
                 ليشير لك بسهم واضح على كل جزء في الشاشة ويشرح لك وظيفته خطوة بخطوة.
               </p>
               <p className="text-xs text-[#647870] dark:text-[#8CA39A]">
@@ -395,7 +395,7 @@ export function OnboardingFlow({
           <button
             type="button"
             onClick={() => setStep((s) => s - 1)}
-            className="min-h-[46px] px-5 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm font-medium flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+            className="min-h-[46px] px-5 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-sm font-medium flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" />
             <span>السابق</span>
@@ -415,7 +415,7 @@ export function OnboardingFlow({
             <button
               type="button"
               onClick={() => setStep((s) => s + 1)}
-              className="min-h-[46px] px-6 rounded-xl bg-[#064E3B] text-white text-sm font-medium flex items-center gap-2 hover:bg-[#043326] cursor-pointer"
+              className="min-h-[46px] px-6 rounded-xl bg-[#0B2442] text-white text-sm font-medium flex items-center gap-2 hover:bg-[#061527] cursor-pointer"
             >
               <span>التالي</span>
               <ArrowLeft className="w-4 h-4" />
@@ -425,7 +425,7 @@ export function OnboardingFlow({
           <button
             type="button"
             onClick={finish}
-            className="min-h-[46px] px-7 rounded-xl bg-[#064E3B] text-white text-sm font-semibold flex items-center gap-2 hover:bg-[#043326] cursor-pointer"
+            className="min-h-[46px] px-7 rounded-xl bg-[#0B2442] text-white text-sm font-semibold flex items-center gap-2 hover:bg-[#061527] cursor-pointer"
           >
             <span>دخول الشاشة الرئيسية</span>
             <ArrowLeft className="w-4 h-4" />

@@ -181,6 +181,20 @@ jobs:
                   1,
               )
 
+          if ".PrayerBootReceiver" not in content:
+              receiver_xml = (
+                  '        <receiver android:name=".PrayerBootReceiver" android:exported="true">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'
+                  '                <action android:name="android.intent.action.TIME_SET" />\n'
+                  '                <action android:name="android.intent.action.TIMEZONE_CHANGED" />\n'
+                  '                <action android:name="com.aldeen.alislami.UPDATE_PRAYER_BAR" />\n'
+                  '            </intent-filter>\n'
+                  '        </receiver>\n'
+              )
+              if "</application>" in content:
+                  content = content.replace("</application>", receiver_xml + "    </application>", 1)
+
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(content)
 
@@ -193,7 +207,7 @@ jobs:
               with open(styles_path, "r", encoding="utf-8") as f:
                   s_content = f.read()
               if "windowOptOutEdgeToEdgeEnforcement" not in s_content:
-                  item = '        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>\n        <item name="android:statusBarColor">#04281E</item>\n        <item name="android:navigationBarColor">#081511</item>\n'
+                  item = '        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>\n        <item name="android:statusBarColor">#040F1E</item>\n        <item name="android:navigationBarColor">#071A31</item>\n'
                   target_idx = s_content.find('name="AppTheme.NoActionBar"')
                   if target_idx == -1:
                       target_idx = s_content.find('name="AppTheme"')
@@ -227,6 +241,156 @@ jobs:
                       break
               if not pkg_line:
                   continue
+              pkg_name = pkg_line.replace("package ", "").replace(";", "").strip()
+              pkg_dir = os.path.dirname(ma_path)
+
+              # Generate PrayerNotificationHelper.java for sticky ongoing top status-bar next-prayer notification
+              helper_java = (
+                  f"package {pkg_name};\n\n"
+                  "import android.app.AlarmManager;\n"
+                  "import android.app.Notification;\n"
+                  "import android.app.NotificationChannel;\n"
+                  "import android.app.NotificationManager;\n"
+                  "import android.app.PendingIntent;\n"
+                  "import android.content.Context;\n"
+                  "import android.content.Intent;\n"
+                  "import android.content.SharedPreferences;\n"
+                  "import android.os.Build;\n"
+                  "import androidx.core.app.NotificationCompat;\n"
+                  "import org.json.JSONArray;\n"
+                  "import org.json.JSONObject;\n"
+                  "import java.util.Calendar;\n\n"
+                  "public class PrayerNotificationHelper {\n"
+                  "    private static final String PREFS = \"aldeen_prayer_prefs\";\n"
+                  "    private static final String KEY_JSON = \"prayer_json\";\n"
+                  "    private static final String CHANNEL_ID = \"aldeen_next_prayer_bar\";\n"
+                  "    private static final int NOTIF_ID = 9001;\n"
+                  "    public static final String ACTION_UPDATE = \"com.aldeen.alislami.UPDATE_PRAYER_BAR\";\n\n"
+                  "    public static void saveAndUpdate(Context ctx, String json) {\n"
+                  "        if (ctx == null || json == null || json.isEmpty()) return;\n"
+                  "        try {\n"
+                  "            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);\n"
+                  "            sp.edit().putString(KEY_JSON, json).apply();\n"
+                  "            updateFromPrefs(ctx);\n"
+                  "        } catch (Throwable ignored) {}\n"
+                  "    }\n\n"
+                  "    public static void updateFromPrefs(Context ctx) {\n"
+                  "        try {\n"
+                  "            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);\n"
+                  "            String json = sp.getString(KEY_JSON, null);\n"
+                  "            if (json == null || json.isEmpty()) return;\n"
+                  "            JSONObject obj = new JSONObject(json);\n"
+                  "            String city = obj.optString(\"cityName\", \"القاهرة\");\n"
+                  "            JSONArray arr = obj.optJSONArray(\"timings\");\n"
+                  "            if (arr == null || arr.length() == 0) return;\n\n"
+                  "            Calendar now = Calendar.getInstance();\n"
+                  "            int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);\n"
+                  "            String nextName = \"\";\n"
+                  "            String nextTimeRaw = \"\";\n"
+                  "            int nextTotalMin = -1;\n"
+                  "            boolean tomorrow = false;\n\n"
+                  "            for (int i = 0; i < arr.length(); i++) {\n"
+                  "                JSONObject p = arr.getJSONObject(i);\n"
+                  "                String t = p.optString(\"time\", \"\");\n"
+                  "                String[] parts = t.split(\":\");\n"
+                  "                if (parts.length < 2) continue;\n"
+                  "                int h = Integer.parseInt(parts[0].trim());\n"
+                  "                int m = Integer.parseInt(parts[1].trim());\n"
+                  "                int total = h * 60 + m;\n"
+                  "                if (total > nowMin) {\n"
+                  "                    nextName = p.optString(\"name\", \"الصلاة\");\n"
+                  "                    nextTimeRaw = t;\n"
+                  "                    nextTotalMin = total;\n"
+                  "                    break;\n"
+                  "                }\n"
+                  "            }\n"
+                  "            if (nextTotalMin < 0) {\n"
+                  "                JSONObject first = arr.getJSONObject(0);\n"
+                  "                nextName = first.optString(\"name\", \"الفجر\");\n"
+                  "                nextTimeRaw = first.optString(\"time\", \"05:00\");\n"
+                  "                String[] parts = nextTimeRaw.split(\":\");\n"
+                  "                int h = Integer.parseInt(parts[0].trim());\n"
+                  "                int m = Integer.parseInt(parts[1].trim());\n"
+                  "                nextTotalMin = h * 60 + m;\n"
+                  "                tomorrow = true;\n"
+                  "            }\n\n"
+                  "            String time12 = format12h(nextTimeRaw);\n"
+                  "            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);\n"
+                  "            if (nm == null) return;\n"
+                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {\n"
+                  "                NotificationChannel ch = new NotificationChannel(CHANNEL_ID, \"شريط الصلاة القادمة\", NotificationManager.IMPORTANCE_LOW);\n"
+                  "                ch.setDescription(\"إشعار دائم في أعلى الشاشة يوضح الصلاة القادمة ووقتها\");\n"
+                  "                ch.setSound(null, null);\n"
+                  "                ch.enableVibration(false);\n"
+                  "                ch.setShowBadge(false);\n"
+                  "                nm.createNotificationChannel(ch);\n"
+                  "            }\n\n"
+                  "            Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());\n"
+                  "            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);\n"
+                  "            PendingIntent contentPi = launch != null ? PendingIntent.getActivity(ctx, 9001, launch, piFlags) : null;\n\n"
+                  "            int iconRes = ctx.getApplicationInfo().icon;\n"
+                  "            NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)\n"
+                  "                .setSmallIcon(iconRes)\n"
+                  "                .setContentTitle(\"الصلاة القادمة: \" + nextName + \" — \" + time12)\n"
+                  "                .setContentText(\"بتوقيت \" + city + \" · تطبيق الدين الإسلامي\")\n"
+                  "                .setOngoing(true)\n"
+                  "                .setSilent(true)\n"
+                  "                .setOnlyAlertOnce(true)\n"
+                  "                .setPriority(NotificationCompat.PRIORITY_LOW)\n"
+                  "                .setCategory(NotificationCompat.CATEGORY_STATUS)\n"
+                  "                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);\n"
+                  "            if (contentPi != null) b.setContentIntent(contentPi);\n"
+                  "            Notification n = b.build();\n"
+                  "            n.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;\n"
+                  "            nm.notify(NOTIF_ID, n);\n\n"
+                  "            Calendar nextCal = Calendar.getInstance();\n"
+                  "            if (tomorrow) nextCal.add(Calendar.DAY_OF_YEAR, 1);\n"
+                  "            nextCal.set(Calendar.HOUR_OF_DAY, nextTotalMin / 60);\n"
+                  "            nextCal.set(Calendar.MINUTE, nextTotalMin % 60);\n"
+                  "            nextCal.set(Calendar.SECOND, 5);\n"
+                  "            long triggerAt = nextCal.getTimeInMillis() + 60000L;\n"
+                  "            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);\n"
+                  "            if (am != null) {\n"
+                  "                Intent ui = new Intent(ctx, PrayerBootReceiver.class);\n"
+                  "                ui.setAction(ACTION_UPDATE);\n"
+                  "                PendingIntent upi = PendingIntent.getBroadcast(ctx, 9002, ui, piFlags);\n"
+                  "                am.set(AlarmManager.RTC_WAKEUP, triggerAt, upi);\n"
+                  "            }\n"
+                  "        } catch (Throwable ignored) {}\n"
+                  "    }\n\n"
+                  "    private static String format12h(String hm) {\n"
+                  "        try {\n"
+                  "            String[] p = hm.split(\":\");\n"
+                  "            int h = Integer.parseInt(p[0].trim());\n"
+                  "            int m = Integer.parseInt(p[1].trim());\n"
+                  "            String suf = h >= 12 ? \"م\" : \"ص\";\n"
+                  "            int h12 = h % 12;\n"
+                  "            if (h12 == 0) h12 = 12;\n"
+                  "            return h12 + \":\" + (m < 10 ? \"0\" + m : \"\" + m) + \" \" + suf;\n"
+                  "        } catch (Throwable e) {\n"
+                  "            return hm;\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n"
+              )
+              with open(os.path.join(pkg_dir, "PrayerNotificationHelper.java"), "w", encoding="utf-8") as f:
+                  f.write(helper_java)
+
+              boot_java = (
+                  f"package {pkg_name};\n\n"
+                  "import android.content.BroadcastReceiver;\n"
+                  "import android.content.Context;\n"
+                  "import android.content.Intent;\n\n"
+                  "public class PrayerBootReceiver extends BroadcastReceiver {\n"
+                  "    @Override\n"
+                  "    public void onReceive(Context context, Intent intent) {\n"
+                  "        PrayerNotificationHelper.updateFromPrefs(context);\n"
+                  "    }\n"
+                  "}\n"
+              )
+              with open(os.path.join(pkg_dir, "PrayerBootReceiver.java"), "w", encoding="utf-8") as f:
+                  f.write(boot_java)
+
               new_ma = (
                   f"{pkg_line}\n\n"
                   "import android.Manifest;\n"
@@ -255,6 +419,7 @@ jobs:
                   "        super.onCreate(savedInstanceState);\n"
                   "        attachAldeenBridge();\n"
                   "        hideSystemBars();\n"
+                  "        PrayerNotificationHelper.updateFromPrefs(this);\n"
                   "    }\n\n"
                   "    @Override\n"
                   "    public void onStart() {\n"
@@ -308,6 +473,10 @@ jobs:
                   "        });\n"
                   "    }\n\n"
                   "    private class AldeenBridge {\n"
+                  "        @JavascriptInterface\n"
+                  "        public void syncPrayerBar(String prayerJson) {\n"
+                  "            PrayerNotificationHelper.saveAndUpdate(MainActivity.this, prayerJson);\n"
+                  "        }\n\n"
                   "        @JavascriptInterface\n"
                   "        public void openNotificationSettings() {\n"
                   "            Intent intent;\n"
@@ -380,14 +549,21 @@ jobs:
               )
               with open(ma_path, "w", encoding="utf-8") as f:
                   f.write(new_ma)
-              print(f"Immersive fullscreen + AldeenAndroid bridge patched in {ma_path}")
+              print(f"Immersive fullscreen + AldeenAndroid bridge + PrayerNotificationHelper patched in {ma_path}")
           PY
 
-          # Bundle real Adhan audio files into Android res/raw so OS notification channels play them even when closed
+          # Bundle real Adhan & exact single-phrase Dhikr MP3s into Android res/raw so OS notification channels play them even when closed
           mkdir -p android/app/src/main/res/raw
           for f in makkah madinah egypt alafasy; do
             if [ -f "public/audio/adhan-${f}.mp3" ]; then
               cp "public/audio/adhan-${f}.mp3" "android/app/src/main/res/raw/adhan_${f}.mp3"
+            fi
+          done
+          for src in public/audio/dhikr-*.mp3; do
+            if [ -f "$src" ]; then
+              base="$(basename "$src")"
+              raw_name="${base//-/_}"
+              cp "$src" "android/app/src/main/res/raw/${raw_name}"
             fi
           done
           ls -lh android/app/src/main/res/raw/ || true
@@ -407,7 +583,7 @@ jobs:
 
           base_img = Image.open(base_src).convert("RGBA")
           fg_img = Image.open(fg_src).convert("RGBA")
-          bg_color = (5, 61, 46, 255)  # #053D2E deep emerald
+          bg_color = (7, 26, 49, 255)  # #071A31 deep midnight navy
 
           res_dir = "android/app/src/main/res"
           densities = [
@@ -441,12 +617,12 @@ jobs:
                   os.remove(stale)
                   print(f"Removed default Capacitor drawable: {stale}")
 
-          # Force emerald background color resource
+          # Force midnight navy background color resource
           values_dir = os.path.join(res_dir, "values")
           os.makedirs(values_dir, exist_ok=True)
           bg_xml = os.path.join(values_dir, "ic_launcher_background.xml")
           with open(bg_xml, "w", encoding="utf-8") as f:
-              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#053D2E</color>\n</resources>\n')
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#071A31</color>\n</resources>\n')
           ET.parse(bg_xml)
 
           # Rewrite adaptive icon XMLs to point strictly to our mosque mipmap foreground + emerald background

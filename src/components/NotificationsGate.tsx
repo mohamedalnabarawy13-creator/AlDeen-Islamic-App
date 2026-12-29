@@ -221,18 +221,18 @@ export function NotificationsGate({
   return (
     <div
       dir="rtl"
-      className="fixed inset-0 z-[105] min-h-[100dvh] w-full bg-gradient-to-b from-[#04281E] via-[#064333] to-[#031B14] text-white flex flex-col items-center justify-center p-5 islamic-geo-bg overflow-y-auto"
+      className="fixed inset-0 z-[105] min-h-[100dvh] w-full bg-gradient-to-b from-[#040F1E] via-[#071A31] to-[#040F1E] text-white flex flex-col items-center justify-center p-5 islamic-geo-bg overflow-y-auto"
     >
-      <div className="w-full max-w-md rounded-3xl bg-[#05231B]/92 border-2 border-[#C5A059]/60 shadow-2xl p-6 space-y-4 my-auto">
+      <div className="w-full max-w-md rounded-3xl navy-glass-card p-6 space-y-4 my-auto">
         <div className="text-center space-y-2.5">
-          <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[#DFC389] mx-auto shadow-lg">
+          <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[#E6C677] mx-auto shadow-lg">
             <img src={APP_ASSETS.appIcon} alt="الدين الإسلامي" className="w-full h-full object-cover" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-[#F5DE9E]">
+          <h1 className="text-2xl font-display font-bold text-[#F3D992]">
             تفعيل الإشعارات كاملةً
           </h1>
           <p className="text-xs sm:text-sm text-white/85 leading-6">
-            قبل دخول التطبيق، فعّل إشعارات الأذان والذكر والتجويد والختمة لتصلك في وقتها بالصوت والصورة حتى وأنت في تطبيق آخر.
+            قبل دخول التطبيق، فعّل إشعارات الأذان والذكر والتجويد والختمة وشريط الصلاة القادمة لتصلك في وقتها بالصوت والصورة حتى وأنت في تطبيق آخر.
           </p>
         </div>
 
@@ -246,11 +246,11 @@ export function NotificationsGate({
                 onClick={it.toggle}
                 className={`w-full p-3 rounded-2xl border text-right flex items-center gap-3 cursor-pointer transition-all ${
                   it.checked
-                    ? 'bg-[#0A4A38]/80 border-[#DFC389]/65'
+                    ? 'bg-[#0B2442]/90 border-[#E6C677]/65'
                     : 'bg-black/25 border-white/15 opacity-75'
                 }`}
               >
-                <span className="w-10 h-10 rounded-xl bg-[#F0D58B]/15 text-[#F0D58B] flex items-center justify-center shrink-0">
+                <span className="w-10 h-10 rounded-xl bg-[#E6C677]/15 text-[#F3D992] flex items-center justify-center shrink-0">
                   <Icon className="w-5 h-5" />
                 </span>
                 <div className="flex-1 min-w-0">
@@ -259,7 +259,7 @@ export function NotificationsGate({
                 </div>
                 <span
                   className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                    it.checked ? 'bg-[#F0D58B] text-[#05231B]' : 'border border-white/35'
+                    it.checked ? 'bg-[#E6C677] text-[#061527]' : 'border border-white/35'
                   }`}
                 >
                   {it.checked && <CheckCircle2 className="w-4 h-4" />}
@@ -311,41 +311,41 @@ export function NotificationsGate({
 
         {/* Android 12+ exact alarm & battery guidance */}
         {(needsExactAlarmFix || needsBatteryFix) && (
-          <div className="rounded-2xl bg-black/35 border border-[#DFC389]/45 p-3.5 space-y-2 text-xs">
-            <p className="font-bold text-[#F5DE9E]">
+          <div className="rounded-2xl bg-black/35 border border-[#E6C677]/45 p-3.5 space-y-2 text-xs">
+            <p className="font-bold text-[#F3D992]">
               خطوات سريعة لضمان عمل الأذان والتطبيق مغلق:
             </p>
             {needsExactAlarmFix && (
               <button
                 type="button"
                 onClick={handleOpenExactAlarmSettings}
-                className="w-full min-h-[42px] px-3 rounded-xl bg-[#DFC389]/15 border border-[#DFC389]/45 text-white flex items-center justify-between gap-2 cursor-pointer"
+                className="w-full min-h-[42px] px-3 rounded-xl bg-[#E6C677]/15 border border-[#E6C677]/45 text-white flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-2 font-semibold">
-                  <Clock className="w-4 h-4 text-[#F0D58B]" />
+                  <Clock className="w-4 h-4 text-[#F3D992]" />
                   <span>تفعيل المنبهات الدقيقة</span>
                 </span>
-                <span className="text-[11px] text-[#F0D58B] font-bold">فتح الإعدادات ←</span>
+                <span className="text-[11px] text-[#F3D992] font-bold">فتح الإعدادات ←</span>
               </button>
             )}
             {needsBatteryFix && (
               <button
                 type="button"
                 onClick={handleOpenBatterySettings}
-                className="w-full min-h-[42px] px-3 rounded-xl bg-[#DFC389]/15 border border-[#DFC389]/45 text-white flex items-center justify-between gap-2 cursor-pointer"
+                className="w-full min-h-[42px] px-3 rounded-xl bg-[#E6C677]/15 border border-[#E6C677]/45 text-white flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-2 font-semibold">
-                  <BatteryCharging className="w-4 h-4 text-[#F0D58B]" />
+                  <BatteryCharging className="w-4 h-4 text-[#F3D992]" />
                   <span>استثناء من توفير البطارية</span>
                 </span>
-                <span className="text-[11px] text-[#F0D58B] font-bold">فتح الإعدادات ←</span>
+                <span className="text-[11px] text-[#F3D992] font-bold">فتح الإعدادات ←</span>
               </button>
             )}
           </div>
         )}
 
         {settingsOpenedHint && (
-          <p className="text-[11px] text-[#F5DE9E] text-center leading-5 bg-white/5 rounded-xl px-3 py-2 border border-white/15">
+          <p className="text-[11px] text-[#F3D992] text-center leading-5 bg-white/5 rounded-xl px-3 py-2 border border-white/15">
             {settingsOpenedHint}
           </p>
         )}
@@ -355,7 +355,7 @@ export function NotificationsGate({
             <button
               type="button"
               onClick={() => finishGate(true)}
-              className="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-base font-bold flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105"
+              className="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-[#F3D992] via-[#E6C677] to-[#C8A24D] text-[#061527] text-base font-bold flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105"
             >
               <CheckCircle2 className="w-5 h-5" />
               <span>دخول التطبيق الآن</span>
@@ -365,7 +365,7 @@ export function NotificationsGate({
               type="button"
               disabled={requesting}
               onClick={handleEnableAll}
-              className="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-base font-bold flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105 disabled:opacity-70"
+              className="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-[#F3D992] via-[#E6C677] to-[#C8A24D] text-[#061527] text-base font-bold flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105 disabled:opacity-70"
             >
               <Bell className="w-5 h-5" />
               <span>{requesting ? 'جارٍ طلب الإذن...' : 'تفعيل جميع الإشعارات والمتابعة'}</span>

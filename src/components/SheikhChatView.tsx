@@ -14,7 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import { apiUrl, safeParseJson } from '../services/api';
-import { speakInstant, stopSpeech } from '../services/fastSpeech';
+import {
+  playPreloadedAudio,
+  preloadSpeechUrl,
+  speakInstant,
+  stopSpeech,
+} from '../services/fastSpeech';
 import { answerQuestionLocally } from '../services/offlineIslamicQa';
 import { storage } from '../services/storage';
 import { ChatMessage, ChatSession, UserSettings } from '../types/app';
@@ -33,222 +38,137 @@ function stripMarkdownSymbols(text: string): string {
     .replace(/[*#_`]/g, '');
 }
 
-type SectionTheme = {
-  box: string;
-  heading: string;
-  body: string;
-  activeWord: string;
+const RED_KEYWORDS = /^(حرام|محرم|محرّم|لا يجوز|غير جائز|مكروه|تحذير|انتبه|خطر|شرك|كبيرة|باطل|فاحش)[.,،؛:!?؟]*$/;
+const GREEN_KEYWORDS = /^(حلال|جائز|مباح|مستحب|سنة|سُنة|صحيح|مقبول|مأجور)[.,،؛:!?؟]*$/;
+const GOLD_KEYWORDS = /^(واجب|فرض|ركن|الخلاصة|الخلاصه|مهم|تنبيه|ملحوظة|الأهم|أولًا|ثانيًا|ثالثًا)[.,،؛:!?؟:]*$/;
+
+type InlineSegment = {
+  text: string;
+  kind: 'plain' | 'quran' | 'hadith' | 'source';
 };
 
-function getSectionTheme(heading: string | null): SectionTheme {
-  const h = heading || '';
-  if (h.includes('الإجابة') || h.includes('الجواب') || h.includes('الحكم')) {
-    return {
-      box: 'rounded-2xl bg-[#065F46]/8 dark:bg-[#065F46]/20 px-4 py-3 border-r-[3px] border-[#065F46] dark:border-[#34D399]',
-      heading: 'text-[#065F46] dark:text-[#6EE7B7]',
-      body: 'text-[#0B2D24] dark:text-[#E6F8F1]',
-      activeWord: 'text-[#044E3A] dark:text-[#A7F3D0] underline decoration-[#10B981]/60 decoration-2 underline-offset-4',
-    };
-  }
-  if (h.includes('التفسير') || h.includes('الشرح') || h.includes('التوضيح') || h.includes('خطوات')) {
-    return {
-      box: 'rounded-2xl bg-[#1E40AF]/7 dark:bg-[#1E3A8A]/22 px-4 py-3 border-r-[3px] border-[#2563EB] dark:border-[#60A5FA]',
-      heading: 'text-[#1E40AF] dark:text-[#93C5FD]',
-      body: 'text-[#172554] dark:text-[#E0ECFF]',
-      activeWord: 'text-[#1D4ED8] dark:text-[#BFDBFE] underline decoration-[#3B82F6]/60 decoration-2 underline-offset-4',
-    };
-  }
-  if (h.includes('قرآن') || h.includes('الآية') || h.includes('الدليل من القرآن') || h.includes('الأدلة')) {
-    return {
-      box: 'rounded-2xl bg-[#047857]/8 dark:bg-[#064E3B]/30 px-4 py-3 border-r-[3px] border-[#059669] dark:border-[#34D399]',
-      heading: 'text-[#047857] dark:text-[#6EE7B7]',
-      body: 'text-[#064E3B] dark:text-[#D1FAE5]',
-      activeWord: 'text-[#065F46] dark:text-[#A7F3D0] underline decoration-[#059669]/65 decoration-2 underline-offset-4',
-    };
-  }
-  if (h.includes('حديث') || h.includes('الأحاديث') || h.includes('السنة') || h.includes('النبوي')) {
-    return {
-      box: 'rounded-2xl bg-[#B45309]/9 dark:bg-[#92400E]/22 px-4 py-3 border-r-[3px] border-[#D97706] dark:border-[#FBBF24]',
-      heading: 'text-[#92400E] dark:text-[#FCD34D]',
-      body: 'text-[#451A03] dark:text-[#FEF3C7]',
-      activeWord: 'text-[#B45309] dark:text-[#FDE68A] underline decoration-[#D97706]/65 decoration-2 underline-offset-4',
-    };
-  }
-  if (h.includes('دعاء') || h.includes('الدعاء') || h.includes('الأدعية')) {
-    return {
-      box: 'rounded-2xl bg-[#0F766E]/9 dark:bg-[#115E59]/25 px-4 py-3 border-r-[3px] border-[#0D9488] dark:border-[#2DD4BF]',
-      heading: 'text-[#0F766E] dark:text-[#5EEAD4]',
-      body: 'text-[#134E4A] dark:text-[#CCFBF1]',
-      activeWord: 'text-[#0D9488] dark:text-[#99F6E4] underline decoration-[#14B8A6]/65 decoration-2 underline-offset-4',
-    };
-  }
-  if (h.includes('أذكار') || h.includes('الأذكار') || h.includes('ذكر') || h.includes('الذكر')) {
-    return {
-      box: 'rounded-2xl bg-[#86194E]/8 dark:bg-[#86194E]/22 px-4 py-3 border-r-[3px] border-[#A21C5E] dark:border-[#E879A9]',
-      heading: 'text-[#86194E] dark:text-[#F0ABCA]',
-      body: 'text-[#4A112C] dark:text-[#FCE7F3]',
-      activeWord: 'text-[#9D174D] dark:text-[#FBCFE8] underline decoration-[#DB2777]/60 decoration-2 underline-offset-4',
-    };
-  }
-  if (h.includes('الخلاصة') || h.includes('الخلاصه') || h.includes('النصيحة')) {
-    return {
-      box: 'rounded-2xl bg-[#C5A059]/14 dark:bg-[#C5A059]/18 px-4 py-3 border-r-[3px] border-[#B89040] dark:border-[#F0D58B]',
-      heading: 'text-[#7C5A13] dark:text-[#F5DE9E]',
-      body: 'text-[#2D220A] dark:text-[#FAF1D6]',
-      activeWord: 'text-[#8A6721] dark:text-[#FEF3C7] underline decoration-[#C5A059]/70 decoration-2 underline-offset-4',
-    };
-  }
-  return {
-    box: 'space-y-1.5',
-    heading: 'text-[#064E3B] dark:text-[#F0D58B]',
-    body: 'text-[#132922] dark:text-[#EEF2F0]',
-    activeWord: 'text-[#065F46] dark:text-[#F5DE9E] underline decoration-[#C5A059]/65 decoration-2 underline-offset-4',
-  };
-}
-
-interface ParsedSection {
-  heading: string | null;
-  body: string[];
-}
-
-function parseArabicSections(text: string): ParsedSection[] {
-  const cleaned = stripMarkdownSymbols(text);
-  const lines = cleaned.split('\n');
-  const sections: ParsedSection[] = [];
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    if (line.endsWith(':') && line.length <= 52 && !line.includes('﴿') && !line.includes('«')) {
-      sections.push({ heading: line, body: [] });
-    } else {
-      if (sections.length === 0) sections.push({ heading: null, body: [] });
-      sections[sections.length - 1].body.push(line);
-    }
-  }
-  return sections;
-}
-
-type InlineKind = 'plain' | 'quran' | 'hadith' | 'source';
-
-function tokenizeColoredWords(text: string): Array<{ word: string; kind: InlineKind }> {
+function parseInlineSegments(paragraph: string): InlineSegment[] {
   const regex = /(﴿[^﴾]+﴾|«[^»]+»|\[[^\]]+\])/g;
-  const parts = text.split(regex);
-  const result: Array<{ word: string; kind: InlineKind }> = [];
+  const parts = paragraph.split(regex);
+  const out: InlineSegment[] = [];
   for (const part of parts) {
     if (!part) continue;
-    let kind: InlineKind = 'plain';
-    if (part.startsWith('﴿') && part.endsWith('﴾')) kind = 'quran';
-    else if (part.startsWith('«') && part.endsWith('»')) kind = 'hadith';
-    else if (part.startsWith('[') && part.endsWith(']')) kind = 'source';
-
-    const words = part.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
-    for (const w of words) {
-      if (/^[.,،؛:!?؟]+$/.test(w) && result.length > 0) {
-        result[result.length - 1].word += w;
-      } else {
-        result.push({ word: w, kind });
-      }
+    if (part.startsWith('﴿') && part.endsWith('﴾')) {
+      out.push({ text: part, kind: 'quran' });
+    } else if (part.startsWith('«') && part.endsWith('»')) {
+      out.push({ text: part, kind: 'hadith' });
+    } else if (part.startsWith('[') && part.endsWith(']')) {
+      out.push({ text: part, kind: 'source' });
+    } else {
+      out.push({ text: part, kind: 'plain' });
     }
   }
-  return result;
+  return out;
+}
+
+function renderColoredPlainText(text: string): React.ReactNode {
+  // Handle "لا يجوز" as a two-word red highlight cleanly
+  const chunks = text.split(/(لا\s+يجوز|غير\s+جائز)/g);
+  return chunks.map((chunk, idx) => {
+    if (/^(لا\s+يجوز|غير\s+جائز)$/.test(chunk)) {
+      return (
+        <span key={idx} className="font-bold text-red-600 dark:text-[#F87171]">
+          {chunk}
+        </span>
+      );
+    }
+    const words = chunk.split(/(\s+)/);
+    return (
+      <React.Fragment key={idx}>
+        {words.map((w, wi) => {
+          if (!w || /^\s+$/.test(w)) return w;
+          const clean = w.replace(/[()]/g, '');
+          if (RED_KEYWORDS.test(clean)) {
+            return (
+              <span key={wi} className="font-bold text-red-600 dark:text-[#F87171]">
+                {w}
+              </span>
+            );
+          }
+          if (GREEN_KEYWORDS.test(clean)) {
+            return (
+              <span key={wi} className="font-bold text-emerald-700 dark:text-[#34D399]">
+                {w}
+              </span>
+            );
+          }
+          if (GOLD_KEYWORDS.test(clean)) {
+            return (
+              <span key={wi} className="font-bold text-[#B45309] dark:text-[#F3D992]">
+                {w}
+              </span>
+            );
+          }
+          return w;
+        })}
+      </React.Fragment>
+    );
+  });
 }
 
 /**
- * Renders structured color-coded Islamic Sheikh replies where every single word
- * preserves its exact semantic color (Answer / Explanation / Quran / Hadith / Dua / Azkar / Summary)
- * AND synchronizes word-by-word reveal smoothly with live voice playback!
+ * Renders ONE natural cohesive message where regular prose is crisp white (dark) / black (light)
+ * and important elements (Quran verses, Hadith, rulings, warnings, sources) are colored cleanly in place.
+ * ZERO word-by-word hiding and ZERO active-word underlines.
  */
-function SyncedColoredSheikhText({
-  text,
-  isSpeaking,
-  activeWordIdx,
-}: {
-  text: string;
-  isSpeaking: boolean;
-  activeWordIdx: number;
-}) {
-  const sections = useMemo(() => parseArabicSections(text), [text]);
-  let globalCursor = 0;
-
-  const getWordRevealClass = (idx: number, baseClass: string, activeClass: string) => {
-    if (!isSpeaking) return baseClass;
-    if (idx === activeWordIdx) {
-      return `opacity-100 font-bold ${activeClass}`;
-    }
-    if (idx < activeWordIdx) {
-      return `opacity-100 ${baseClass}`;
-    }
-    return `opacity-0 ${baseClass}`;
-  };
-
-  const inlineColorClass = (kind: InlineKind, fallback: string) => {
-    if (kind === 'quran') return 'font-quran text-[1.16em] leading-[2.25] text-[#047857] dark:text-[#6EE7B7]';
-    if (kind === 'hadith') return 'font-medium text-[#92400E] dark:text-[#FCD34D]';
-    if (kind === 'source') return 'text-[0.86em] text-[#2F6F62] dark:text-[#86C7B7]';
-    return fallback;
-  };
+function NaturalColoredSheikhText({ text }: { text: string }) {
+  const paragraphs = useMemo(() => {
+    const cleaned = stripMarkdownSymbols(text);
+    return cleaned
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }, [text]);
 
   return (
-    <div className="space-y-3 text-[15.5px] leading-8">
-      {sections.map((sec, sIdx) => {
-        const theme = getSectionTheme(sec.heading);
-        const headingWords = sec.heading ? sec.heading.split(/\s+/).filter(Boolean) : [];
-        const sectionStartIdx = globalCursor;
-        const hideEmptyBox = isSpeaking && activeWordIdx < sectionStartIdx;
-
+    <div className="space-y-3 text-[15.5px] leading-[1.95] text-[#0B1F3A] dark:text-white/95">
+      {paragraphs.map((para, pIdx) => {
+        const segments = parseInlineSegments(para);
         return (
-          <div
-            key={sIdx}
-            className={`${theme.box} space-y-1.5 transition-opacity duration-300 ${
-              hideEmptyBox ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
-            }`}
-          >
-            {sec.heading && (
-              <p className="font-display font-bold text-base flex flex-wrap gap-x-1">
-                {headingWords.map((w, i) => {
-                  const idx = globalCursor++;
-                  return (
-                    <span
-                      key={i}
-                      className={`inline-block transition-opacity duration-200 ease-out ${getWordRevealClass(
-                        idx,
-                        theme.heading,
-                        theme.activeWord
-                      )}`}
-                    >
-                      {w}
-                    </span>
-                  );
-                })}
-              </p>
-            )}
-
-            {sec.body.map((line, lIdx) => {
-              const tokens = tokenizeColoredWords(line);
+          <p key={pIdx} className="whitespace-pre-wrap">
+            {segments.map((seg, sIdx) => {
+              if (seg.kind === 'quran') {
+                return (
+                  <span
+                    key={sIdx}
+                    className="font-quran text-[1.15em] leading-[2.2] text-emerald-700 dark:text-[#34D399]"
+                  >
+                    {seg.text}
+                  </span>
+                );
+              }
+              if (seg.kind === 'hadith') {
+                return (
+                  <span
+                    key={sIdx}
+                    className="font-medium text-amber-700 dark:text-[#F3D992]"
+                  >
+                    {seg.text}
+                  </span>
+                );
+              }
+              if (seg.kind === 'source') {
+                return (
+                  <span
+                    key={sIdx}
+                    className="text-[0.86em] text-[#7A622B] dark:text-[#D5BC7E]/85 mx-0.5"
+                  >
+                    {seg.text}
+                  </span>
+                );
+              }
               return (
-                <p key={lIdx} className="leading-[2.05]">
-                  {tokens.map((tok, tIdx) => {
-                    const idx = globalCursor++;
-                    const cClass = inlineColorClass(tok.kind, theme.body);
-                    return (
-                      <React.Fragment key={tIdx}>
-                        <span
-                          data-active-word={isSpeaking && idx === activeWordIdx ? 'true' : undefined}
-                          className={`inline transition-opacity duration-200 ease-out ${getWordRevealClass(
-                            idx,
-                            cClass,
-                            theme.activeWord
-                          )}`}
-                        >
-                          {tok.word}
-                        </span>{' '}
-                      </React.Fragment>
-                    );
-                  })}
-                </p>
+                <React.Fragment key={sIdx}>
+                  {renderColoredPlainText(seg.text)}
+                </React.Fragment>
               );
             })}
-          </div>
+          </p>
         );
       })}
     </div>
@@ -272,9 +192,8 @@ export function SheikhChatView({
   const [autoRead, setAutoRead] = useState<boolean>(settings.autoReadAloud ?? true);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [audioLoadingMsgId, setAudioLoadingMsgId] = useState<string | null>(null);
-  const [speakingWordIdx, setSpeakingWordIdx] = useState<number>(-1);
   const [loading, setLoading] = useState(false);
-  const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
+  const [loadingLabel, setLoadingLabel] = useState('يكتب الإجابة...');
   const [error, setError] = useState('');
   const [showHistory, setShowHistory] = useState(false);
 
@@ -288,16 +207,7 @@ export function SheikhChatView({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, loading, messages[messages.length - 1]?.content]);
-
-  // Gently keep the actively spoken word visible inside the viewport
-  useEffect(() => {
-    if (!speakingMsgId || speakingWordIdx < 0) return;
-    const el = document.querySelector('[data-active-word="true"]');
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [speakingMsgId, speakingWordIdx]);
+  }, [messages.length, loading]);
 
   useEffect(() => {
     return () => {
@@ -313,42 +223,39 @@ export function SheikhChatView({
     stopSpeech();
     setSpeakingMsgId(null);
     setAudioLoadingMsgId(null);
-    setSpeakingWordIdx(-1);
   };
 
-  const readReplyAloud = (msgId: string, rawText: string) => {
+  const readReplyAloud = (msgId: string, rawText: string, preloadedUrl?: string | null) => {
     stopReading();
     const cleaned = stripMarkdownSymbols(rawText);
     if (!cleaned) return;
-    setAudioLoadingMsgId(msgId);
-    setSpeakingWordIdx(0);
-    stopSpeakRef.current = speakInstant(cleaned, {
+    const callbacks = {
       rate: 1.0,
-      voice: 'Charon',
-      onLoading: (l) => {
+      voice: 'Charon' as const,
+      onLoading: (l: boolean) => {
         setAudioLoadingMsgId(l ? msgId : null);
       },
       onStart: () => {
         setAudioLoadingMsgId(null);
         setSpeakingMsgId(msgId);
-        setSpeakingWordIdx(0);
-      },
-      onWordIndex: (idx) => {
-        setSpeakingWordIdx(idx);
       },
       onEnd: () => {
         setAudioLoadingMsgId(null);
         setSpeakingMsgId(null);
-        setSpeakingWordIdx(-1);
         stopSpeakRef.current = null;
       },
       onError: () => {
         setAudioLoadingMsgId(null);
         setSpeakingMsgId(null);
-        setSpeakingWordIdx(-1);
         stopSpeakRef.current = null;
       },
-    });
+    };
+    if (preloadedUrl) {
+      stopSpeakRef.current = playPreloadedAudio(preloadedUrl, cleaned, callbacks);
+    } else {
+      setAudioLoadingMsgId(msgId);
+      stopSpeakRef.current = speakInstant(cleaned, callbacks);
+    }
   };
 
   const toggleAutoRead = () => {
@@ -367,7 +274,6 @@ export function SheikhChatView({
     abortRef.current?.abort();
     abortRef.current = null;
     setLoading(false);
-    setStreamingMsgId(null);
   };
 
   const startNewChat = () => {
@@ -432,40 +338,58 @@ export function SheikhChatView({
       setActiveId(targetSession.id);
     }
 
-    const sessionWithPlaceholder: ChatSession = {
-      ...targetSession,
-      messages: [...targetSession.messages, placeholderBotMsg],
-      updatedAt: new Date().toISOString(),
-    };
     const otherSessions = baseSessions.filter((s) => s.id !== targetSession.id);
-    persistSessions([sessionWithPlaceholder, ...otherSessions]);
+    persistSessions([targetSession, ...otherSessions]);
 
     setInput('');
     setLoading(true);
-    setStreamingMsgId(botMsgId);
+    setLoadingLabel(autoRead ? 'جارٍ تجهيز الإجابة والصوت...' : 'جارٍ تجهيز الإجابة...');
 
     const controller = new AbortController();
     abortRef.current = controller;
 
-    let accumulated = '';
+    // Fetch reply text FIRST in full, preload high-quality TTS audio BEFORE showing text,
+    // then display text & start voice simultaneously with zero lag!
+    const revealWithSyncedVoice = async (rawReply: string) => {
+      const finalText = rawReply.trim();
+      if (!finalText) {
+        persistSessions([targetSession, ...otherSessions]);
+        return;
+      }
+
+      let preloadedUrl: string | null = null;
+      if (autoRead && navigator.onLine) {
+        setLoadingLabel('جارٍ تحميل الصوت الطبيعي...');
+        preloadedUrl = await preloadSpeechUrl(stripMarkdownSymbols(finalText), {
+          voice: 'Charon',
+          timeoutMs: 12000,
+        });
+      }
+
+      if (controller.signal.aborted) return;
+
+      const finalSession: ChatSession = {
+        ...targetSession,
+        messages: [
+          ...targetSession.messages,
+          { ...placeholderBotMsg, content: finalText },
+        ],
+        updatedAt: new Date().toISOString(),
+      };
+      persistSessions([finalSession, ...otherSessions]);
+      setLoading(false);
+
+      if (autoRead) {
+        readReplyAloud(botMsgId, finalText, preloadedUrl);
+      }
+    };
 
     const deliverLocalAnswer = async () => {
       const localText = await answerQuestionLocally(content, {
         name: settings.name,
         gender: settings.gender,
       });
-      const localSession: ChatSession = {
-        ...targetSession,
-        messages: [
-          ...targetSession.messages,
-          { ...placeholderBotMsg, content: localText },
-        ],
-        updatedAt: new Date().toISOString(),
-      };
-      persistSessions([localSession, ...otherSessions]);
-      if (autoRead && localText.trim()) {
-        readReplyAloud(botMsgId, localText);
-      }
+      await revealWithSyncedVoice(localText);
     };
 
     try {
@@ -494,6 +418,7 @@ export function SheikhChatView({
         throw new Error(`HTTP_${res.status}`);
       }
 
+      let accumulated = '';
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('text/event-stream') && res.body) {
         const reader = res.body.getReader();
@@ -522,15 +447,6 @@ export function SheikhChatView({
             if (payload.error) throw new Error(payload.error);
             if (payload.delta) {
               accumulated += payload.delta;
-              const liveSession: ChatSession = {
-                ...targetSession,
-                messages: [
-                  ...targetSession.messages,
-                  { ...placeholderBotMsg, content: accumulated },
-                ],
-                updatedAt: new Date().toISOString(),
-              };
-              setSessions([liveSession, ...otherSessions]);
             }
           }
         }
@@ -544,41 +460,16 @@ export function SheikhChatView({
         return;
       }
 
-      const finalText = accumulated.trim();
-      const finalSession: ChatSession = {
-        ...targetSession,
-        messages: [
-          ...targetSession.messages,
-          { ...placeholderBotMsg, content: finalText },
-        ],
-        updatedAt: new Date().toISOString(),
-      };
-      persistSessions([finalSession, ...otherSessions]);
-      if (autoRead) {
-        readReplyAloud(botMsgId, finalText);
-      }
+      await revealWithSyncedVoice(accumulated);
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') {
-        if (accumulated.trim()) {
-          const stoppedSession: ChatSession = {
-            ...targetSession,
-            messages: [
-              ...targetSession.messages,
-              { ...placeholderBotMsg, content: accumulated.trim() },
-            ],
-            updatedAt: new Date().toISOString(),
-          };
-          persistSessions([stoppedSession, ...otherSessions]);
-        } else {
-          persistSessions([targetSession, ...otherSessions]);
-        }
+        persistSessions([targetSession, ...otherSessions]);
       } else {
         await deliverLocalAnswer();
       }
     } finally {
       abortRef.current = null;
       setLoading(false);
-      setStreamingMsgId(null);
     }
   };
 
@@ -595,16 +486,16 @@ export function SheikhChatView({
   return (
     <div
       dir="rtl"
-      className="fixed inset-0 z-[70] h-[100dvh] w-full flex flex-col bg-[#F9F8F4] dark:bg-[#07130F] text-[#132922] dark:text-[#EEF2F0]"
+      className="fixed inset-0 z-[70] h-[100dvh] w-full flex flex-col bg-[#F4F6FA] dark:bg-[#040F1E] text-[#0B1F3A] dark:text-white"
     >
-      {/* Ultra-clean Gemini / ChatGPT Top Bar: ONLY title + crisp X exit button */}
-      <header className="shrink-0 pt-safe border-b border-[#064E3B]/10 dark:border-white/10 bg-[#F9F8F4]/95 dark:bg-[#07130F]/95 backdrop-blur-md">
+      {/* Top Bar: Title + crisp Red X exit button */}
+      <header className="shrink-0 pt-safe border-b border-[#0B2442]/10 dark:border-[#E6C677]/20 bg-[#F4F6FA]/95 dark:bg-[#071A31]/95 backdrop-blur-md">
         <div className="h-14 px-4 sm:px-6 max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-full bg-gradient-to-br from-[#064E3B] to-[#0A7A5A] border border-[#C5A059]/60 flex items-center justify-center shadow-sm">
-              <Sparkles className="w-4 h-4 text-[#F5DE9E]" />
+            <span className="w-9 h-9 rounded-full bg-[#071A31] border border-[#E6C677]/65 flex items-center justify-center shadow-sm">
+              <Sparkles className="w-4 h-4 text-[#F3D992]" />
             </span>
-            <h1 className="text-lg font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+            <h1 className="text-lg font-display font-bold text-[#071A31] dark:text-[#F3D992]">
               اسأل الشيخ
             </h1>
           </div>
@@ -624,12 +515,12 @@ export function SheikhChatView({
         </div>
       </header>
 
-      {/* Saved Conversations Popover (opened quietly from bottom subtle menu) */}
+      {/* Saved Conversations Popover */}
       {showHistory && (
         <div className="shrink-0 max-w-3xl w-full mx-auto px-4 pt-2">
-          <div className="p-3 rounded-2xl bg-white dark:bg-[#0E211A] border border-[#C5A059]/30 max-h-52 overflow-y-auto space-y-1 shadow-lg">
-            <div className="flex items-center justify-between px-2 pb-1.5 border-b border-[#064E3B]/10 dark:border-white/10">
-              <span className="text-xs font-bold text-[#064E3B] dark:text-[#F0D58B]">
+          <div className="p-3 rounded-2xl bg-white dark:bg-[#0B2442] border border-[#E6C677]/35 max-h-52 overflow-y-auto space-y-1 shadow-lg">
+            <div className="flex items-center justify-between px-2 pb-1.5 border-b border-[#0B2442]/10 dark:border-white/10">
+              <span className="text-xs font-bold text-[#071A31] dark:text-[#F3D992]">
                 المحادثات السابقة ({sessions.length})
               </span>
               <button
@@ -641,14 +532,14 @@ export function SheikhChatView({
               </button>
             </div>
             {sessions.length === 0 ? (
-              <p className="text-xs text-center text-[#5B6F67] dark:text-[#9CB0A7] py-4">
+              <p className="text-xs text-center text-[#516278] dark:text-[#9BB0CA] py-4">
                 لا توجد محادثات محفوظة بعد.
               </p>
             ) : (
               sessions.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between gap-2 px-2 py-2 rounded-xl hover:bg-[#064E3B]/5 dark:hover:bg-white/5"
+                  className="flex items-center justify-between gap-2 px-2 py-2 rounded-xl hover:bg-[#0B2442]/5 dark:hover:bg-white/5"
                 >
                   <button
                     type="button"
@@ -664,7 +555,7 @@ export function SheikhChatView({
                   <button
                     type="button"
                     onClick={() => deleteSession(s.id)}
-                    className="p-1.5 text-red-600 cursor-pointer"
+                    className="p-1.5 text-red-500 cursor-pointer"
                     aria-label="حذف المحادثة"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -676,35 +567,29 @@ export function SheikhChatView({
         </div>
       )}
 
-      {/* Full-Screen Scrollable Chat Stream (Gemini / ChatGPT spacious canvas) */}
+      {/* Scrollable Chat Stream */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
         <div className="max-w-3xl mx-auto space-y-6">
           {messages.length === 0 ? (
             <div className="min-h-[58dvh] flex flex-col items-center justify-center text-center space-y-6">
               <div className="space-y-2.5 max-w-md">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#064E3B] to-[#0B6D52] border border-[#C5A059]/60 flex items-center justify-center shadow-md">
-                  <Sparkles className="w-7 h-7 text-[#F5DE9E]" />
+                <div className="w-16 h-16 mx-auto rounded-full bg-[#071A31] border-2 border-[#E6C677]/70 flex items-center justify-center shadow-lg">
+                  <Sparkles className="w-8 h-8 text-[#F3D992]" />
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
-                  {userName
-                    ? `أهلًا بك يا ${userName}`
-                    : 'السلام عليكم ورحمة الله'}
+                <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#071A31] dark:text-[#F3D992]">
+                  {userName ? `أهلًا بك يا ${userName}` : 'السلام عليكم ورحمة الله'}
                 </h2>
-                <p className="text-sm text-[#5B6F67] dark:text-[#9CB0A7] leading-7">
+                <p className="text-sm text-[#4B5D73] dark:text-[#B4C6DC] leading-7">
                   {isFemale
-                    ? 'اسألي في أي سؤال ديني، وستصلك الإجابة مرتّبة وملوّنة بالقرآن والحديث والدعاء والأذكار مع صوت طليق متزامن كلمة بكلمة.'
-                    : 'اسأل في أي سؤال ديني، وستصلك الإجابة مرتّبة وملوّنة بالقرآن والحديث والدعاء والأذكار مع صوت طليق متزامن كلمة بكلمة.'}
+                    ? 'اسألي في أي سؤال ديني، وستصلك الإجابة في رسالة واحدة طبيعية ملوّن فيها المهم بالقرآن والحديث مع صوت نقي جاهز فور الظهور.'
+                    : 'اسأل في أي سؤال ديني، وستصلك الإجابة في رسالة واحدة طبيعية ملوّن فيها المهم بالقرآن والحديث مع صوت نقي جاهز فور الظهور.'}
                 </p>
               </div>
 
-              {/* Clean Color Legend */}
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-semibold">
-                <span className="text-[#065F46] dark:text-[#6EE7B7]">الإجابة المباشرة</span>
-                <span className="text-[#1E40AF] dark:text-[#93C5FD]">التفسير</span>
-                <span className="text-[#047857] dark:text-[#6EE7B7]">القرآن</span>
-                <span className="text-[#92400E] dark:text-[#FCD34D]">الحديث</span>
-                <span className="text-[#0F766E] dark:text-[#5EEAD4]">الدعاء</span>
-                <span className="text-[#86194E] dark:text-[#F0ABCA]">الأذكار</span>
+                <span className="text-emerald-700 dark:text-[#34D399]">آية قرآنية</span>
+                <span className="text-amber-700 dark:text-[#F3D992]">حديث نبوي</span>
+                <span className="text-red-600 dark:text-[#F87171]">تحذير أو حكم</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl">
@@ -713,7 +598,7 @@ export function SheikhChatView({
                     key={qp}
                     type="button"
                     onClick={() => sendMessage(qp)}
-                    className="p-3.5 rounded-2xl bg-white dark:bg-[#0E211A] border border-[#064E3B]/12 dark:border-white/12 text-right text-xs sm:text-sm hover:border-[#C5A059] transition-colors cursor-pointer"
+                    className="p-3.5 rounded-2xl bg-white dark:bg-[#0B2442] border border-[#0B2442]/12 dark:border-[#E6C677]/28 text-right text-xs sm:text-sm hover:border-[#E6C677] transition-colors cursor-pointer"
                   >
                     {qp}
                   </button>
@@ -722,7 +607,6 @@ export function SheikhChatView({
             </div>
           ) : (
             messages.map((m) => {
-              const isStreamingThis = m.id === streamingMsgId;
               const isSpeakingThis = speakingMsgId === m.id;
               return (
                 <div
@@ -730,82 +614,66 @@ export function SheikhChatView({
                   className={`flex flex-col ${m.role === 'user' ? 'items-start' : 'items-stretch'}`}
                 >
                   {m.role === 'user' ? (
-                    <div className="max-w-[85%] rounded-3xl rounded-tr-md bg-[#064E3B] text-white px-5 py-3 text-[15px] leading-7 shadow-sm">
+                    <div className="max-w-[85%] rounded-3xl rounded-tr-md bg-[#0B2442] border border-[#E6C677]/35 text-white px-5 py-3 text-[15px] leading-7 shadow-sm">
                       {m.content}
                     </div>
-                  ) : m.content ? (
-                    <div className="space-y-2.5">
-                      <SyncedColoredSheikhText
-                        text={m.content}
-                        isSpeaking={isSpeakingThis}
-                        activeWordIdx={speakingWordIdx}
-                      />
-                      {isStreamingThis && (
-                        <span className="inline-block w-2 h-4 bg-[#C5A059] rounded-sm animate-pulse align-middle" />
-                      )}
-                      {!isStreamingThis && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          {isSpeakingThis ? (
-                            <button
-                              type="button"
-                              onClick={stopReading}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#064E3B] text-[#F5DE9E] px-3.5 py-1.5 text-xs font-bold cursor-pointer"
-                            >
-                              <Square className="w-3 h-3 fill-current" />
-                              <span>إيقاف الصوت</span>
-                            </button>
-                          ) : audioLoadingMsgId === m.id ? (
-                            <button
-                              type="button"
-                              onClick={stopReading}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A059]/50 px-3.5 py-1.5 text-xs font-medium text-[#064E3B] dark:text-[#F0D58B] cursor-pointer"
-                            >
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              <span>جارٍ تجهيز الصوت الطبيعي...</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => readReplyAloud(m.id, m.content)}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#064E3B]/8 dark:bg-white/10 hover:bg-[#064E3B]/15 px-3.5 py-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#F0D58B] cursor-pointer"
-                            >
-                              <Volume2 className="w-3.5 h-3.5" />
-                              <span>استماع متزامن كلمة بكلمة</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigator.clipboard?.writeText(stripMarkdownSymbols(m.content))
-                            }
-                            className="p-2 rounded-full hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
-                            aria-label="نسخ الإجابة"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (navigator.share) {
-                                navigator
-                                  .share({ text: stripMarkdownSymbols(m.content) })
-                                  .catch(() => {});
-                              }
-                            }}
-                            className="p-2 rounded-full hover:bg-[#064E3B]/8 dark:hover:bg-white/10 cursor-pointer"
-                            aria-label="مشاركة"
-                          >
-                            <Share2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
                   ) : (
-                    <div className="inline-flex items-center gap-2 text-xs text-[#5B6F67] dark:text-[#9CB0A7] py-2">
-                      <span className="w-2 h-2 rounded-full bg-[#C5A059] animate-bounce" />
-                      <span className="w-2 h-2 rounded-full bg-[#C5A059] animate-bounce [animation-delay:120ms]" />
-                      <span className="w-2 h-2 rounded-full bg-[#C5A059] animate-bounce [animation-delay:240ms]" />
-                      <span>يكتب الإجابة...</span>
+                    <div className="space-y-3 rounded-3xl rounded-tl-md bg-white/95 dark:bg-[#071A31]/92 border border-[#0B2442]/10 dark:border-[#E6C677]/25 px-5 py-4 shadow-sm">
+                      <NaturalColoredSheikhText text={m.content} />
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#0B2442]/8 dark:border-white/10">
+                        {isSpeakingThis ? (
+                          <button
+                            type="button"
+                            onClick={stopReading}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#E6C677] text-[#061527] px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                          >
+                            <Square className="w-3 h-3 fill-current" />
+                            <span>إيقاف الصوت</span>
+                          </button>
+                        ) : audioLoadingMsgId === m.id ? (
+                          <button
+                            type="button"
+                            onClick={stopReading}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6C677]/55 px-3.5 py-1.5 text-xs font-medium text-[#071A31] dark:text-[#F3D992] cursor-pointer"
+                          >
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>جارٍ تجهيز الصوت...</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => readReplyAloud(m.id, m.content)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#0B2442]/8 dark:bg-[#E6C677]/15 hover:bg-[#E6C677]/25 px-3.5 py-1.5 text-xs font-semibold text-[#071A31] dark:text-[#F3D992] cursor-pointer transition-colors"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            <span>استماع</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigator.clipboard?.writeText(stripMarkdownSymbols(m.content))
+                          }
+                          className="p-2 rounded-full hover:bg-[#0B2442]/8 dark:hover:bg-white/10 cursor-pointer"
+                          aria-label="نسخ الإجابة"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (navigator.share) {
+                              navigator
+                                .share({ text: stripMarkdownSymbols(m.content) })
+                                .catch(() => {});
+                            }
+                          }}
+                          className="p-2 rounded-full hover:bg-[#0B2442]/8 dark:hover:bg-white/10 cursor-pointer"
+                          aria-label="مشاركة"
+                        >
+                          <Share2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -813,8 +681,15 @@ export function SheikhChatView({
             })
           )}
 
+          {loading && (
+            <div className="inline-flex items-center gap-2.5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#E6C677]/35 px-4 py-3 text-xs font-medium text-[#071A31] dark:text-[#F3D992] shadow-sm">
+              <Loader2 className="w-4 h-4 animate-spin text-[#E6C677]" />
+              <span>{loadingLabel}</span>
+            </div>
+          )}
+
           {error && (
-            <p className="text-xs text-amber-700 dark:text-amber-400 text-center py-2">
+            <p className="text-xs text-amber-600 dark:text-[#F3D992] text-center py-2">
               {error}
             </p>
           )}
@@ -822,15 +697,15 @@ export function SheikhChatView({
         </div>
       </div>
 
-      {/* Bottom Gemini / ChatGPT-style Composer Bar */}
-      <footer className="shrink-0 pb-safe px-3 sm:px-6 pt-2 pb-2 bg-[#F9F8F4]/95 dark:bg-[#07130F]/95 border-t border-[#064E3B]/8 dark:border-white/8">
+      {/* Bottom Composer Bar */}
+      <footer className="shrink-0 pb-safe px-3 sm:px-6 pt-2 pb-2 bg-[#F4F6FA]/95 dark:bg-[#071A31]/95 border-t border-[#0B2442]/10 dark:border-[#E6C677]/20">
         <div className="max-w-3xl mx-auto space-y-2">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               sendMessage();
             }}
-            className="flex items-center gap-2 rounded-full bg-white dark:bg-[#10241D] border border-[#064E3B]/20 dark:border-white/20 px-4 py-1.5 shadow-sm focus-within:ring-2 focus-within:ring-[#C5A059]/60"
+            className="flex items-center gap-2 rounded-full bg-white dark:bg-[#0B2442] border border-[#0B2442]/18 dark:border-[#E6C677]/38 px-4 py-1.5 shadow-sm focus-within:ring-2 focus-within:ring-[#E6C677]/65"
           >
             <input
               ref={inputRef}
@@ -838,7 +713,7 @@ export function SheikhChatView({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="اسأل في أي سؤال ديني..."
-              className="flex-1 bg-transparent py-2.5 text-[15px] focus:outline-none placeholder:text-[#6B7E76] dark:placeholder:text-[#8DA39A]"
+              className="flex-1 bg-transparent py-2.5 text-[15px] focus:outline-none placeholder:text-[#667A92] dark:placeholder:text-[#8CA4C0]"
             />
             {loading ? (
               <button
@@ -854,21 +729,21 @@ export function SheikhChatView({
                 type="submit"
                 disabled={!input.trim()}
                 aria-label="إرسال السؤال"
-                className="w-10 h-10 rounded-full bg-[#064E3B] text-[#F5DE9E] flex items-center justify-center hover:bg-[#043326] disabled:opacity-40 cursor-pointer shrink-0 transition-opacity"
+                className="w-10 h-10 rounded-full bg-gradient-to-br from-[#F3D992] to-[#C8A24D] text-[#061527] flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0 transition-opacity"
               >
                 <Send className="w-4 h-4" />
               </button>
             )}
           </form>
 
-          {/* Subtle minimal micro-controls beneath composer (keeps top bar strictly X only!) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-2 text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
+          {/* Subtle minimal micro-controls beneath composer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 text-[11px] text-[#516278] dark:text-[#9BB0CA]">
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={toggleAutoRead}
                 className={`flex items-center gap-1 cursor-pointer ${
-                  autoRead ? 'text-[#065F46] dark:text-[#6EE7B7] font-semibold' : ''
+                  autoRead ? 'text-[#071A31] dark:text-[#F3D992] font-bold' : ''
                 }`}
               >
                 {autoRead ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -877,14 +752,14 @@ export function SheikhChatView({
               <button
                 type="button"
                 onClick={() => setStyle((s) => (s === 'simple' ? 'detailed' : 'simple'))}
-                className="cursor-pointer hover:text-[#064E3B] dark:hover:text-[#F0D58B]"
+                className="cursor-pointer hover:text-[#071A31] dark:hover:text-[#F3D992]"
               >
-                {style === 'detailed' ? 'بالتفصيل والأدلة' : 'مختصر'}
+                {style === 'detailed' ? 'تفصيل حسب السؤال' : 'مختصر'}
               </button>
               <button
                 type="button"
                 onClick={() => setDialect((d) => (d === 'egyptian' ? 'fusha' : 'egyptian'))}
-                className="cursor-pointer hover:text-[#064E3B] dark:hover:text-[#F0D58B]"
+                className="cursor-pointer hover:text-[#071A31] dark:hover:text-[#F3D992]"
               >
                 {dialect === 'fusha' ? 'فصحى' : 'مصري مهذب'}
               </button>
@@ -894,7 +769,7 @@ export function SheikhChatView({
               <button
                 type="button"
                 onClick={() => setShowHistory((v) => !v)}
-                className="flex items-center gap-1 cursor-pointer hover:text-[#064E3B] dark:hover:text-[#F0D58B]"
+                className="flex items-center gap-1 cursor-pointer hover:text-[#071A31] dark:hover:text-[#F3D992]"
               >
                 <History className="w-3.5 h-3.5" />
                 <span>السجل ({sessions.length})</span>
@@ -902,7 +777,7 @@ export function SheikhChatView({
               <button
                 type="button"
                 onClick={startNewChat}
-                className="flex items-center gap-1 cursor-pointer hover:text-[#064E3B] dark:hover:text-[#F0D58B]"
+                className="flex items-center gap-1 cursor-pointer hover:text-[#071A31] dark:hover:text-[#F3D992]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>جديدة</span>

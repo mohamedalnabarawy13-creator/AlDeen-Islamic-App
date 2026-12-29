@@ -18,16 +18,16 @@ export interface FastSpeechOptions {
 const TTS_CACHE_NAME = 'aldeen-tts-cache-v1';
 const DEFAULT_VOICE = 'Charon';
 const DEFAULT_STYLE =
-  'Speak like a warm, extraordinarily eloquent, compassionate native Arabic scholar talking naturally face-to-face. Effortless human fluency, subtle realistic breathing, expressive natural tone, gentle pauses at commas and colons, and softly slower reverence when reading Quranic verses, hadiths, and duas. Never sound robotic, mechanical, or over-articulated.';
+  'Calm, warm, eloquent natural Arabic scholar voice speaking clearly with gentle human pauses.';
 
 export const ADHAN_SPEECH_TEXT =
   'اللهُ أَكْبَرُ، اللهُ أَكْبَرُ. اللهُ أَكْبَرُ، اللهُ أَكْبَرُ. أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللهُ، أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللهُ. أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ، أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ. حَيَّ عَلَى الصَّلَاةِ، حَيَّ عَلَى الصَّلَاةِ. حَيَّ عَلَى الْفَلَاحِ، حَيَّ عَلَى الْفَلَاحِ. اللهُ أَكْبَرُ، اللهُ أَكْبَرُ. لَا إِلٰهَ إِلَّا اللهُ.';
 
 export const ADHAN_STYLE =
-  'Solemn, reverent, dignified, deeply resonant natural Arabic Adhan voice reciting Allahu Akbar slowly and majestically with clear pauses.';
+  'Solemn, reverent Arabic Adhan voice reciting slowly once only with calm pauses.';
 
 export const SALAWAT_STYLE =
-  'Gentle, warm, heartfelt, serene natural Arabic voice filled with peace and reverence, slow melodic cadence.';
+  'Calm, warm, reverent Arabic voice reciting slowly once only.';
 
 const memoryBlobUrls = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string>>();
@@ -355,9 +355,9 @@ export async function fetchTtsBlobUrl(
       throw new Error('tts_cooldown_active');
     }
 
-    // 2. Fetch flagship natural human WAV (gemini-3.8-flash-tts) with ample timeout so we avoid robotic fallback
+    // 2. Fetch flagship natural human WAV (gemini-3.8-flash-tts) with sensible timeout
     const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 16000);
+    const timer = window.setTimeout(() => ctrl.abort(), 14000);
     let res: Response;
     try {
       res = await fetch(apiUrl('/api/audio/tts'), {
@@ -367,8 +367,8 @@ export async function fetchTtsBlobUrl(
         signal: ctrl.signal,
       });
     } catch (fetchErr) {
-      // Short cooldown on unreachable/CORS error so fallback voice fires immediately next time
-      ttsCooldownUntil = Math.max(ttsCooldownUntil, Date.now() + 25_000);
+      // Short cooldown on transient hiccup so recovery happens fast
+      ttsCooldownUntil = Math.max(ttsCooldownUntil, Date.now() + 8_000);
       throw fetchErr;
     } finally {
       window.clearTimeout(timer);
@@ -385,8 +385,8 @@ export async function fetchTtsBlobUrl(
         }
         const waitSec =
           res.status === 429
-            ? Math.max(60, Math.min(3600, bodySec || headerSec || 300))
-            : 30;
+            ? Math.max(30, Math.min(3600, bodySec || headerSec || 120))
+            : 12;
         ttsCooldownUntil = Date.now() + waitSec * 1000;
       }
       throw new Error(`tts_http_${res.status}`);
@@ -421,6 +421,86 @@ export async function fetchTtsBlobUrl(
   } finally {
     inFlightRequests.delete(key);
   }
+}
+
+/**
+ * Preload high-quality AI TTS audio URL before revealing text so audio & text arrive together.
+ * Resolves to null on timeout/offline without throwing.
+ */
+export async function preloadSpeechUrl(
+  rawText: string,
+  opts: { voice?: FastSpeechOptions['voice']; style?: string; timeoutMs?: number } = {}
+): Promise<string | null> {
+  const cleaned = cleanForSpeech(rawText);
+  if (!cleaned) return null;
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+  const timeoutMs = opts.timeoutMs ?? 12000;
+  try {
+    return await Promise.race([
+      fetchTtsBlobUrl(cleaned, { voice: opts.voice, style: opts.style }),
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Play a preloaded high-quality WAV URL immediately (zero fetch delay).
+ * Falls back gracefully to local Arabic speech if playback is rejected.
+ */
+export function playPreloadedAudio(
+  preloadedUrl: string | null,
+  rawText: string,
+  options: FastSpeechOptions = {}
+): () => void {
+  if (!preloadedUrl) {
+    return speakInstant(rawText, options);
+  }
+  stopSpeech();
+  const sessionId = activeSessionId;
+  const words = splitArabicWords(rawText);
+  const cleaned = cleanForSpeech(rawText);
+  const rate = Math.min(1.5, Math.max(0.75, options.rate ?? 1));
+
+  try {
+    const audio = new Audio(preloadedUrl);
+    audio.playbackRate = rate;
+    activeAudio = audio;
+    options.onLoading?.(false);
+
+    audio.onplay = () => {
+      if (sessionId !== activeSessionId) return;
+      options.onStart?.();
+    };
+    audio.onended = () => {
+      if (sessionId !== activeSessionId) return;
+      activeAudio = null;
+      options.onEnd?.();
+    };
+    audio.onerror = () => {
+      if (sessionId !== activeSessionId) return;
+      activeAudio = null;
+      speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+        options.onEnd?.();
+      });
+    };
+    audio.play().catch(() => {
+      if (sessionId !== activeSessionId) return;
+      activeAudio = null;
+      speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+        options.onEnd?.();
+      });
+    });
+  } catch {
+    speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+      options.onEnd?.();
+    });
+  }
+
+  return () => {
+    if (sessionId === activeSessionId) stopSpeech();
+  };
 }
 
 /** Silently prefetch only when online and not rate-limited */

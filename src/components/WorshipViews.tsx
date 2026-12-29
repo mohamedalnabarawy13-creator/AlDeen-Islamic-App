@@ -74,17 +74,17 @@ export function WorshipHubView({
         tabIndex={0}
         onClick={() => onNavigate('prayers')}
         onKeyDown={(e) => e.key === 'Enter' && onNavigate('prayers')}
-        className="relative overflow-hidden rounded-2xl cursor-pointer border border-[#C5A059]/30"
+        className="relative overflow-hidden rounded-2xl cursor-pointer border border-[#E6C677]/30"
       >
         <ResilientImage src={APP_ASSETS.prayerBanner} alt="ساحة مسجد وقت الفجر" className="absolute inset-0 w-full h-full object-cover" />
-        <div className="relative bg-gradient-to-l from-[#04281E]/92 to-[#04281E]/60 p-6 text-white flex items-center justify-between gap-4">
+        <div className="relative bg-gradient-to-l from-[#071A31]/92 to-[#071A31]/60 p-6 text-white flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs text-[#DFC389]">الصلاة القادمة · {prayerData?.cityName || 'القاهرة'}</p>
+            <p className="text-xs text-[#E6C677]">الصلاة القادمة · {prayerData?.cityName || 'القاهرة'}</p>
             <p className="text-2xl font-display font-bold mt-1">
               {next ? `${next.name} — ${formatTimeArabic12h(next.time)}` : 'جارٍ التحميل...'}
             </p>
           </div>
-          <p className="text-2xl font-semibold tabular-nums text-[#DFC389]" dir="ltr">
+          <p className="text-2xl font-semibold tabular-nums text-[#E6C677]" dir="ltr">
             {next?.remainingText || '--:--:--'}
           </p>
         </div>
@@ -98,9 +98,9 @@ export function WorshipHubView({
               key={c.id}
               type="button"
               onClick={() => onNavigate(c.id)}
-              className="p-5 rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right flex items-start gap-4 hover:border-[#064E3B]/35 transition-colors cursor-pointer"
+              className="p-5 rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right flex items-start gap-4 hover:border-[#0B2442]/35 transition-colors cursor-pointer"
             >
-              <span className="w-11 h-11 rounded-xl bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#DFC389] flex items-center justify-center shrink-0">
+              <span className="w-11 h-11 rounded-xl bg-[#0B2442]/10 dark:bg-[#E6C677]/15 text-[#0B2442] dark:text-[#E6C677] flex items-center justify-center shrink-0">
                 <Icon className="w-5 h-5" />
               </span>
               <div>
@@ -116,10 +116,10 @@ export function WorshipHubView({
         <button
           type="button"
           onClick={() => onNavigate('seasonal')}
-          className="w-full p-5 rounded-2xl bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/40 text-right flex items-center justify-between gap-3 cursor-pointer"
+          className="w-full p-5 rounded-2xl bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/40 text-right flex items-center justify-between gap-3 cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <CalendarHeart className="w-6 h-6 text-[#8A6721] dark:text-[#DFC389]" />
+            <CalendarHeart className="w-6 h-6 text-[#8A6721] dark:text-[#E6C677]" />
             <div>
               <p className="text-sm font-bold">{occasions[0].title}</p>
               <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
@@ -127,7 +127,7 @@ export function WorshipHubView({
               </p>
             </div>
           </div>
-          <span className="text-xs font-medium text-[#064E3B] dark:text-[#DFC389]">عرض</span>
+          <span className="text-xs font-medium text-[#0B2442] dark:text-[#E6C677]">عرض</span>
         </button>
       )}
     </div>
@@ -211,7 +211,7 @@ export function PrayerTimesView({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="px-3 py-2 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-xl border border-[#0B2442]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <MapPin className="w-3.5 h-3.5" />
             <span>المدينة</span>
@@ -221,7 +221,7 @@ export function PrayerTimesView({
 
       {/* Per-prayer Clear On/Off Adhan Control */}
       {prayerData && (
-        <div className="rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 divide-y divide-[#064E3B]/8 dark:divide-white/8 overflow-hidden">
+        <div className="rounded-2xl bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 divide-y divide-[#0B2442]/8 dark:divide-white/8 overflow-hidden">
           {allKeys.map((key) => {
             const isNext = next?.key === key;
             const isObligatory = key !== 'Sunrise';
@@ -230,14 +230,14 @@ export function PrayerTimesView({
               <div
                 key={key}
                 className={`px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5 ${
-                  isNext ? 'bg-[#064E3B]/8 dark:bg-[#C5A059]/12' : ''
+                  isNext ? 'bg-[#0B2442]/8 dark:bg-[#E6C677]/12' : ''
                 }`}
               >
                 <div>
-                  <p className={`text-base font-bold ${isNext ? 'text-[#064E3B] dark:text-[#DFC389]' : ''}`}>
+                  <p className={`text-base font-bold ${isNext ? 'text-[#0B2442] dark:text-[#E6C677]' : ''}`}>
                     {PRAYER_LABELS[key]}
                     {isNext && (
-                      <span className="text-xs font-normal mr-2 text-[#8A6721] dark:text-[#DFC389]">
+                      <span className="text-xs font-normal mr-2 text-[#8A6721] dark:text-[#E6C677]">
                         (القادمة · {next?.remainingText})
                       </span>
                     )}
@@ -248,13 +248,13 @@ export function PrayerTimesView({
                     {formatTimeArabic12h(prayerData.timings[key])}
                   </span>
                   {isObligatory && (
-                    <div className="inline-flex rounded-xl border border-[#064E3B]/15 dark:border-white/15 overflow-hidden text-xs font-bold">
+                    <div className="inline-flex rounded-xl border border-[#0B2442]/15 dark:border-white/15 overflow-hidden text-xs font-bold">
                       <button
                         type="button"
                         onClick={() => setPrayerEnabled(key, true)}
                         className={`px-3 py-1.5 flex items-center gap-1 cursor-pointer transition-colors ${
                           enabled
-                            ? 'bg-[#064E3B] text-[#F0D58B]'
+                            ? 'bg-[#0B2442] text-[#F3D992]'
                             : 'bg-transparent text-[#5B6F67] dark:text-[#9CB0A7]'
                         }`}
                       >
@@ -283,10 +283,10 @@ export function PrayerTimesView({
       )}
 
       {/* Real Human Muezzin Voice Picker with Live Audio Preview */}
-      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-4">
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 space-y-4">
         <div className="space-y-1">
           <p className="text-base font-display font-bold flex items-center gap-2">
-            <Volume2 className="w-4 h-4 text-[#064E3B] dark:text-[#F0D58B]" />
+            <Volume2 className="w-4 h-4 text-[#0B2442] dark:text-[#F3D992]" />
             <span>اختيار صوت المؤذن الفعلي</span>
           </p>
           <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
@@ -307,13 +307,13 @@ export function PrayerTimesView({
                 onKeyDown={(e) => e.key === 'Enter' && onUpdateSettings({ adhanVoice: voice.id })}
                 className={`p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 cursor-pointer transition-all ${
                   selected
-                    ? 'border-[#C5A059] bg-[#FBF6E8] dark:bg-[#172C23]'
-                    : 'border-[#064E3B]/12 dark:border-white/12 hover:border-[#C5A059]/60'
+                    ? 'border-[#E6C677] bg-[#FBF6E8] dark:bg-[#172C23]'
+                    : 'border-[#0B2442]/12 dark:border-white/12 hover:border-[#E6C677]/60'
                 }`}
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-sm font-bold truncate flex items-center gap-1.5">
-                    {selected && <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-[#F0D58B] shrink-0" />}
+                    {selected && <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-[#F3D992] shrink-0" />}
                     <span>{voice.name}</span>
                   </p>
                   <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] truncate">
@@ -329,7 +329,7 @@ export function PrayerTimesView({
                   className={`px-3 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors ${
                     isPlayingThis
                       ? 'bg-red-600 text-white'
-                      : 'bg-[#064E3B] text-[#F0D58B]'
+                      : 'bg-[#0B2442] text-[#F3D992]'
                   }`}
                 >
                   {isPlayingThis ? 'إيقاف' : 'استماع'}
@@ -341,7 +341,7 @@ export function PrayerTimesView({
       </div>
 
       {/* Sacred & Nature Background Photo Picker for Adhan Screen */}
-      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-4">
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 space-y-4">
         <div className="space-y-1">
           <p className="text-base font-display font-bold">
             اختيار صورة خلفية شاشة الأذان
@@ -361,8 +361,8 @@ export function PrayerTimesView({
                 onClick={() => onUpdateSettings({ adhanBackgroundId: bg.id })}
                 className={`group relative rounded-2xl overflow-hidden aspect-[3/4] border-3 text-right cursor-pointer transition-all ${
                   selected
-                    ? 'border-[#C5A059] ring-2 ring-[#C5A059]/45 scale-[1.02]'
-                    : 'border-transparent hover:border-[#C5A059]/50'
+                    ? 'border-[#E6C677] ring-2 ring-[#E6C677]/45 scale-[1.02]'
+                    : 'border-transparent hover:border-[#E6C677]/50'
                 }`}
               >
                 <img
@@ -375,7 +375,7 @@ export function PrayerTimesView({
                   <p className="text-[10px] text-white/80 leading-tight">{bg.subtitle}</p>
                 </div>
                 {selected && (
-                  <span className="absolute top-2 left-2 w-6 h-6 rounded-full bg-[#F0D58B] text-[#05231B] flex items-center justify-center shadow">
+                  <span className="absolute top-2 left-2 w-6 h-6 rounded-full bg-[#F3D992] text-[#061527] flex items-center justify-center shadow">
                     <CheckCircle2 className="w-4 h-4" />
                   </span>
                 )}
@@ -392,7 +392,7 @@ export function PrayerTimesView({
               setPreviewingVoiceId(null);
               onPreviewAdhan();
             }}
-            className="w-full min-h-[48px] px-5 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:brightness-110 transition-all shadow-sm"
+            className="w-full min-h-[48px] px-5 rounded-xl bg-gradient-to-l from-[#0B2442] to-[#10325A] border border-[#E6C677]/60 text-[#F3D992] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:brightness-110 transition-all shadow-sm"
           >
             <Bell className="w-4 h-4" />
             <span>معاينة شاشة الأذان الآن بالصوت والصورة</span>
@@ -401,7 +401,7 @@ export function PrayerTimesView({
       </div>
 
       {/* DST Toggle + Honest Android Note */}
-      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">تعديل التوقيت الصيفي (+ ساعة يدويًا عند الحاجة)</p>
@@ -414,15 +414,15 @@ export function PrayerTimesView({
             onClick={() => onUpdateSettings({ daylightSavingAdjust: !settings.daylightSavingAdjust })}
             className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer shrink-0 ${
               settings.daylightSavingAdjust
-                ? 'bg-[#064E3B] text-white'
-                : 'border border-[#064E3B]/20 dark:border-white/20'
+                ? 'bg-[#0B2442] text-white'
+                : 'border border-[#0B2442]/20 dark:border-white/20'
             }`}
           >
             {settings.daylightSavingAdjust ? 'مفعّل' : 'إيقاف'}
           </button>
         </div>
 
-        <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7] leading-5 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
+        <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7] leading-5 pt-2 border-t border-[#0B2442]/10 dark:border-white/10">
           يعمل الأذان بصوت المؤذن الفعلي تلقائيًا حتى لو كنت في تطبيق آخر أو كان التطبيق مغلقًا داخل نسخة أندرويد (APK) بعد منح إذن الإشعارات والمنبهات الدقيقة واستثناء التطبيق من توفير البطارية. في متصفحات الويب المغلقة بالكامل يمنع المتصفح إطلاق الصوت تلقائيًا.
         </p>
       </div>
@@ -563,15 +563,15 @@ export function QiblaView({
         </div>
       )}
 
-      <div className={`rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#0F231C] border-2 text-center space-y-5 transition-colors ${isAligned ? 'border-emerald-500 shadow-lg' : 'border-[#064E3B]/12 dark:border-white/12'}`}>
-        <div className="relative mx-auto w-64 h-64 rounded-full overflow-hidden border-2 border-[#C5A059]/60 shadow-sm">
+      <div className={`rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#071A31] border-2 text-center space-y-5 transition-colors ${isAligned ? 'border-emerald-500 shadow-lg' : 'border-[#0B2442]/12 dark:border-white/12'}`}>
+        <div className="relative mx-auto w-64 h-64 rounded-full overflow-hidden border-2 border-[#E6C677]/60 shadow-sm">
           <ResilientImage
             src={APP_ASSETS.qiblaCompass}
             alt="بوصلة القبلة"
             className="w-full h-full object-cover opacity-35"
           />
           <div className="absolute inset-0 flex items-center justify-center">
-            <div className="absolute top-3 text-xs font-bold text-[#064E3B] dark:text-[#DFC389]">ش</div>
+            <div className="absolute top-3 text-xs font-bold text-[#0B2442] dark:text-[#E6C677]">ش</div>
             <div className="absolute bottom-3 text-xs font-bold opacity-60">ج</div>
             <div className="absolute right-3 text-xs font-bold opacity-60">شرق</div>
             <div className="absolute left-3 text-xs font-bold opacity-60">غرب</div>
@@ -582,11 +582,11 @@ export function QiblaView({
               style={{ transform: `rotate(${needleDeg}deg)` }}
             >
               <div className="relative flex flex-col items-center -mt-20">
-                <div className={`w-0 h-0 border-l-[12px] border-r-[12px] border-b-[28px] border-l-transparent border-r-transparent ${isAligned ? 'border-b-emerald-500' : 'border-b-[#C5A059]'}`} />
-                <div className={`w-1.5 h-20 rounded-full ${isAligned ? 'bg-emerald-500' : 'bg-[#064E3B] dark:bg-[#DFC389]'}`} />
+                <div className={`w-0 h-0 border-l-[12px] border-r-[12px] border-b-[28px] border-l-transparent border-r-transparent ${isAligned ? 'border-b-emerald-500' : 'border-b-[#E6C677]'}`} />
+                <div className={`w-1.5 h-20 rounded-full ${isAligned ? 'bg-emerald-500' : 'bg-[#0B2442] dark:bg-[#E6C677]'}`} />
               </div>
             </div>
-            <div className={`absolute w-4 h-4 rounded-full border-2 border-white dark:border-[#0F231C] ${isAligned ? 'bg-emerald-500' : 'bg-[#C5A059]'}`} />
+            <div className={`absolute w-4 h-4 rounded-full border-2 border-white dark:border-[#071A31] ${isAligned ? 'bg-emerald-500' : 'bg-[#E6C677]'}`} />
           </div>
         </div>
 
@@ -596,14 +596,14 @@ export function QiblaView({
               أنت الآن باتجاه الكعبة المشرفة مباشرةً
             </p>
           )}
-          <p className="text-4xl font-bold tabular-nums text-[#064E3B] dark:text-[#DFC389]">
+          <p className="text-4xl font-bold tabular-nums text-[#0B2442] dark:text-[#E6C677]">
             {bearing}°
           </p>
           <p className="text-sm text-[#4A5E56] dark:text-[#A3B6AE] mt-1">
             اتجاه القبلة نحو {cardinalLabel} من الشمال الحقيقي
           </p>
           {heading !== null && (
-            <p className="text-xs text-[#8A6721] dark:text-[#DFC389] mt-1 tabular-nums">
+            <p className="text-xs text-[#8A6721] dark:text-[#E6C677] mt-1 tabular-nums">
               زاوية الهاتف: {heading}° · {usingAbsolute ? 'مستشعر مطلق دقيق' : 'تقديري'}
             </p>
           )}
@@ -614,8 +614,8 @@ export function QiblaView({
       </div>
 
       {/* Clear Qibla Accuracy & Phone Settings Checklist */}
-      <div className="rounded-2xl p-5 bg-[#F6F0E1] dark:bg-[#142720] border border-[#C5A059]/40 space-y-2.5 text-xs leading-6 text-[#2B4038] dark:text-[#CEDAD5]">
-        <h3 className="text-sm font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+      <div className="rounded-2xl p-5 bg-[#EDF1F7] dark:bg-[#0B2442] border border-[#E6C677]/40 space-y-2.5 text-xs leading-6 text-[#2B4038] dark:text-[#CEDAD5]">
+        <h3 className="text-sm font-display font-bold text-[#0B2442] dark:text-[#F3D992]">
           إعدادات وضبط القبلة بأعلى دقة ممكنة:
         </h3>
         <ul className="list-disc list-inside space-y-1.5">
@@ -651,28 +651,28 @@ export function LearnPrayerView({
           onBack={() => setSelected(null)}
         />
 
-        <div className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-5 text-sm leading-7">
+        <div className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/12 dark:border-white/12 space-y-5 text-sm leading-7">
           <div>
-            <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">ما هي؟</h3>
+            <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">ما هي؟</h3>
             <p>{selected.whatIsIt}</p>
           </div>
           <div>
-            <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">لماذا نؤديها؟</h3>
+            <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">لماذا نؤديها؟</h3>
             <p>{selected.why}</p>
           </div>
           <div>
-            <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">متى وقتها؟</h3>
+            <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">متى وقتها؟</h3>
             <p>{selected.when}</p>
           </div>
           <div>
-            <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389] mb-2">
+            <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677] mb-2">
               كيفية الأداء خطوة بخطوة (وماذا نقول)
             </h3>
             <div className="space-y-2.5">
               {selected.steps.map((st, idx) => (
                 <div
                   key={idx}
-                  className="p-3.5 rounded-xl bg-[#F7F6F2] dark:bg-[#0B1B15] border border-[#064E3B]/10 dark:border-white/10"
+                  className="p-3.5 rounded-xl bg-[#F4F6FA] dark:bg-[#0B1B15] border border-[#0B2442]/10 dark:border-white/10"
                 >
                   <p className="font-semibold">{st.step}</p>
                   <p className="text-xs sm:text-sm text-[#4A5E56] dark:text-[#BACBC4] mt-0.5">{st.say}</p>
@@ -681,7 +681,7 @@ export function LearnPrayerView({
             </div>
           </div>
           <div>
-            <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">الأذكار والأدعية</h3>
+            <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">الأذكار والأدعية</h3>
             <p>{selected.azkar}</p>
           </div>
           <div>
@@ -693,15 +693,15 @@ export function LearnPrayerView({
             </ul>
           </div>
           <div>
-            <h3 className="font-bold text-[#064E3B] dark:text-[#DFC389]">الأدلة من القرآن والسنة</h3>
+            <h3 className="font-bold text-[#0B2442] dark:text-[#E6C677]">الأدلة من القرآن والسنة</h3>
             <ul className="list-disc list-inside space-y-1">
               {selected.evidences.map((ev, i) => (
                 <li key={i}>{ev}</li>
               ))}
             </ul>
           </div>
-          <div className="p-4 rounded-xl bg-[#F6F0E1] dark:bg-[#172A22] border border-[#C5A059]/35">
-            <h3 className="font-bold text-[#8A6721] dark:text-[#DFC389] mb-1">
+          <div className="p-4 rounded-xl bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/35">
+            <h3 className="font-bold text-[#8A6721] dark:text-[#E6C677] mb-1">
               توضيح المسائل الخلافية المعتبرة
             </h3>
             <p className="text-xs sm:text-sm">{selected.differencesNote}</p>
@@ -729,7 +729,7 @@ export function LearnPrayerView({
         const items = WORSHIP_GUIDES.filter((g) => g.category === cat);
         return (
           <section key={cat} className="space-y-3">
-            <h2 className="text-lg font-display font-bold text-[#064E3B] dark:text-[#DFC389]">
+            <h2 className="text-lg font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
               {heading}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -738,11 +738,11 @@ export function LearnPrayerView({
                   key={g.id}
                   type="button"
                   onClick={() => setSelected(g)}
-                  className="p-4 rounded-xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-right hover:border-[#064E3B]/40 cursor-pointer space-y-1"
+                  className="p-4 rounded-xl bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-right hover:border-[#0B2442]/40 cursor-pointer space-y-1"
                 >
                   <p className="text-base font-bold">{g.title}</p>
                   {g.rakahs && (
-                    <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">{g.rakahs}</p>
+                    <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">{g.rakahs}</p>
                   )}
                   <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] line-clamp-2 leading-5">
                     {g.whatIsIt}
@@ -789,7 +789,7 @@ export function SeasonalOccasionsView({
       />
 
       {occasions.length === 0 ? (
-        <div className="rounded-2xl p-8 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 text-center space-y-2">
+        <div className="rounded-2xl p-8 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 text-center space-y-2">
           <p className="text-base font-semibold">لا توجد مناسبة إسلامية خلال الأيام العشرة القادمة.</p>
           <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
             يظهر هذا القسم تلقائيًا قبل رمضان وعيد الفطر والحج وعرفة وعيد الأضحى وعاشوراء بعشرة أيام ويختفي بعد انتهاء المناسبة.
@@ -799,10 +799,10 @@ export function SeasonalOccasionsView({
         occasions.map((occ) => (
           <div
             key={occ.id}
-            className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#0F231C] border border-[#C5A059]/40 space-y-4"
+            className="rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#071A31] border border-[#E6C677]/40 space-y-4"
           >
             <div>
-              <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">
+              <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">
                 {occ.isActiveNow ? 'المناسبة جارية الآن' : `متبقٍ ${occ.daysUntil} أيام`}
               </p>
               <h2 className="text-2xl font-display font-bold mt-1">{occ.title}</h2>
@@ -812,7 +812,7 @@ export function SeasonalOccasionsView({
             </div>
 
             {occ.id === 'ramadan' && prayerData && (
-              <div className="p-4 rounded-xl bg-[#F6F0E1] dark:bg-[#172A22] space-y-3">
+              <div className="p-4 rounded-xl bg-[#EDF1F7] dark:bg-[#172A22] space-y-3">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
                   <span>الإمساك / الفجر: <strong className="tabular-nums">{formatTimeArabic12h(prayerData.timings.Fajr)}</strong></span>
                   <span>الإفطار / المغرب: <strong className="tabular-nums">{formatTimeArabic12h(prayerData.timings.Maghrib)}</strong></span>
@@ -829,7 +829,7 @@ export function SeasonalOccasionsView({
                         className={`h-9 rounded-lg text-xs font-semibold tabular-nums flex items-center justify-center gap-0.5 cursor-pointer border ${
                           checked
                             ? 'bg-emerald-700 text-white border-emerald-700'
-                            : 'bg-white dark:bg-[#0F231C] border-[#064E3B]/20'
+                            : 'bg-white dark:bg-[#071A31] border-[#0B2442]/20'
                         }`}
                       >
                         {checked ? <CheckCircle2 className="w-3.5 h-3.5" /> : d}
@@ -840,7 +840,7 @@ export function SeasonalOccasionsView({
                 <button
                   type="button"
                   onClick={onOpenKhatma}
-                  className="text-xs font-medium text-[#064E3B] dark:text-[#DFC389] underline cursor-pointer"
+                  className="text-xs font-medium text-[#0B2442] dark:text-[#E6C677] underline cursor-pointer"
                 >
                   افتح متابعة ختمة رمضان
                 </button>
@@ -849,7 +849,7 @@ export function SeasonalOccasionsView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {occ.highlights.map((h, i) => (
-                <div key={i} className="p-3.5 rounded-xl bg-[#F7F6F2] dark:bg-[#0B1B15]">
+                <div key={i} className="p-3.5 rounded-xl bg-[#F4F6FA] dark:bg-[#0B1B15]">
                   <h3 className="text-sm font-bold">{h.title}</h3>
                   <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE] mt-1 leading-6">{h.detail}</p>
                 </div>
@@ -857,9 +857,9 @@ export function SeasonalOccasionsView({
             </div>
 
             {occ.duas.map((d, i) => (
-              <div key={i} className="p-4 rounded-xl border border-[#C5A059]/30 space-y-1">
+              <div key={i} className="p-4 rounded-xl border border-[#E6C677]/30 space-y-1">
                 <p className="font-display text-base leading-8">{d.text}</p>
-                <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">{d.source}</p>
+                <p className="text-xs text-[#8A6721] dark:text-[#E6C677]">{d.source}</p>
               </div>
             ))}
           </div>
