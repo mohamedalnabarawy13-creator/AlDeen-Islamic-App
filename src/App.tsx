@@ -3,11 +3,14 @@ import {
   Bell,
   BookOpen,
   Compass,
+  HardDrive,
   Home,
   Library,
+  RefreshCw,
   Search,
   Settings,
   User,
+  WifiOff,
 } from 'lucide-react';
 import { AzkarView } from './components/AzkarView';
 import { OfflineBanner, PWAInstallButton, ResilientImage } from './components/CommonUI';
@@ -19,6 +22,7 @@ import { InteractiveGuide } from './components/InteractiveGuide';
 import { KhatmaView } from './components/KhatmaView';
 import { MemorizeView, TajweedView } from './components/LearningViews';
 import { isNotificationsGateDone, NotificationsGate } from './components/NotificationsGate';
+import { OfflineHubView } from './components/OfflineHubView';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AdhanOverlay, DhikrReminderBanner } from './components/Overlays';
 import { QuranListenFlow } from './components/QuranListenFlow';
@@ -125,11 +129,32 @@ export default function App() {
   } | null>(null);
   const [tourOpen, setTourOpen] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
+  const [offlinePromptOpen, setOfflinePromptOpen] = useState<boolean>(
+    () => typeof navigator !== 'undefined' && !navigator.onLine
+  );
+  const [offlineRetryNote, setOfflineRetryNote] = useState('');
   const lastTajweedAlertDateRef = useRef<string>('');
   const lastAdhanKeyRef = useRef<string>('');
   const dhikrCycleIdxRef = useRef(0);
   const transitionLockRef = useRef(false);
   const fadeTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const onOffline = () => {
+      setOfflineRetryNote('');
+      setOfflinePromptOpen(true);
+    };
+    const onOnline = () => {
+      setOfflinePromptOpen(false);
+      setOfflineRetryNote('');
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
 
   // Sync Tailwind v4 `.dark` class with user theme preference
   useEffect(() => {
@@ -699,8 +724,19 @@ export default function App() {
         {screen === 'khatma' && (
           <KhatmaView
             khatma={khatma}
+            lastMushafPage={settings.lastMushafPage}
+            bookmarkPage={settings.mushafBookmarkPage}
             onSaveKhatma={handleSaveKhatma}
             onOpenMushafPage={openMushafPage}
+            onBack={() => navigate('home')}
+          />
+        )}
+
+        {screen === 'offline-hub' && (
+          <OfflineHubView
+            settings={settings}
+            onUpdateSettings={updateSettings}
+            onNavigate={navigate}
             onBack={() => navigate('home')}
           />
         )}
@@ -941,13 +977,92 @@ export default function App() {
         onDismiss={() => setAdhanAlert(null)}
       />
 
-      {/* Floating luxury Salawat & Dhikr periodic voice reminder */}
+      {/* Floating luxury Salawat & Dhikr periodic voice reminder (REAL human MP3) */}
       <DhikrReminderBanner
         open={Boolean(dhikrAlert) && !adhanAlert}
         phrase={dhikrAlert?.phrase || ''}
         repeats={dhikrAlert?.repeats || 1}
+        dhikrVoiceId={settings.dhikrVoiceId}
         onClose={() => setDhikrAlert(null)}
       />
+
+      {/* Smart Offline Entry Choice Modal */}
+      {offlinePromptOpen && screen !== 'offline-hub' && (() => {
+        const savedDownloads = storage.getDownloads();
+        const savedBytes = savedDownloads.reduce((s, d) => s + (d.sizeBytes || 0), 0);
+        const savedMbLabel =
+          savedBytes >= 1024 * 1024 * 1024
+            ? `${(savedBytes / (1024 * 1024 * 1024)).toFixed(2)} ج.ب`
+            : `${(savedBytes / (1024 * 1024)).toFixed(1)} م.ب`;
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            dir="rtl"
+            className="fixed inset-0 z-[115] bg-black/70 backdrop-blur-sm flex items-center justify-center p-5"
+          >
+            <div className="w-full max-w-sm rounded-3xl bg-[#05231B] border-2 border-[#C5A059]/70 text-white p-6 space-y-4 text-center shadow-2xl">
+              <div className="w-14 h-14 rounded-2xl bg-[#F0D58B]/15 text-[#F0D58B] border border-[#F0D58B]/40 flex items-center justify-center mx-auto">
+                <WifiOff className="w-7 h-7" />
+              </div>
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-display font-bold text-[#F5DE9E]">
+                  لا يوجد اتصال بالإنترنت
+                </h2>
+                <p className="text-xs text-white/85 leading-6">
+                  هل تحب ندخلك إلى صفحة «بدون نت» (التي تحتوي فقط على الأقسام والتلاوات المحفوظة)، أم تعيد المحاولة بعد فتح الإنترنت؟
+                </p>
+              </div>
+              {offlineRetryNote && (
+                <p className="text-[11px] text-amber-200 bg-amber-900/40 rounded-xl px-3 py-2 border border-amber-400/35">
+                  {offlineRetryNote}
+                </p>
+              )}
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOfflinePromptOpen(false);
+                    navigate('offline-hub');
+                  }}
+                  className="w-full min-h-[48px] rounded-2xl bg-gradient-to-l from-[#F5DE9E] to-[#C5A059] text-[#05231B] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <WifiOff className="w-4 h-4" />
+                  <span>الدخول إلى صفحة بدون نت</span>
+                </button>
+                {savedBytes > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOfflinePromptOpen(false);
+                      navigate('offline-hub');
+                    }}
+                    className="w-full min-h-[46px] rounded-2xl bg-[#0A4A38] border border-[#DFC389]/55 text-[#F5DE9E] font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <HardDrive className="w-4 h-4" />
+                    <span>استخدام البيانات المحفوظة ({savedMbLabel})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (navigator.onLine) {
+                      setOfflinePromptOpen(false);
+                      setOfflineRetryNote('');
+                    } else {
+                      setOfflineRetryNote('ما زال الإنترنت غير متصل — شغّل الواي فاي أو البيانات ثم أعد المحاولة.');
+                    }
+                  }}
+                  className="w-full min-h-[44px] rounded-2xl border border-white/25 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-white/10"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>إعادة المحاولة (فتح النت)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Smooth black fade transition overlay between sections */}
       <div

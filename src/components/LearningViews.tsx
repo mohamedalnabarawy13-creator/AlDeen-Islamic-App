@@ -18,7 +18,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { MEMORIZE_PASSAGES, TAJWEED_LESSONS, TajweedLesson } from '../data/contentData';
-import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
+import { apiUrl, safeParseJson } from '../services/api';
 import { speakInstant, splitArabicWords, stopSpeech } from '../services/fastSpeech';
 import { storage } from '../services/storage';
 import { UserSettings } from '../types/app';
@@ -702,6 +702,7 @@ export function MemorizeView({
   const [recordingSec, setRecordingSec] = useState(0);
   const [audioLevels, setAudioLevels] = useState<number[]>(() => Array(14).fill(12));
   const [transcribing, setTranscribing] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
   const [voiceError, setVoiceError] = useState('');
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -709,6 +710,22 @@ export function MemorizeView({
   const meterCtxRef = useRef<AudioContext | null>(null);
   const meterRafRef = useRef<number | null>(null);
   const recTimerRef = useRef<number | null>(null);
+  const speechRecRef = useRef<{ stop?: () => void; abort?: () => void } | null>(null);
+  const speechFinalRef = useRef<string>('');
+  const speechInterimRef = useRef<string>('');
+
+  const stopSpeechRec = useCallback(() => {
+    try {
+      speechRecRef.current?.stop?.();
+    } catch {
+      try {
+        speechRecRef.current?.abort?.();
+      } catch {
+        // ignore
+      }
+    }
+    speechRecRef.current = null;
+  }, []);
 
   const stopMeter = useCallback(() => {
     if (meterRafRef.current !== null) {
@@ -728,10 +745,11 @@ export function MemorizeView({
 
   useEffect(() => {
     return () => {
+      stopSpeechRec();
       stopMeter();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, [stopMeter]);
+  }, [stopMeter, stopSpeechRec]);
 
   const startMeter = (stream: MediaStream) => {
     stopMeter();
@@ -846,9 +864,9 @@ export function MemorizeView({
       const json = await safeParseJson<JudgingResult & { error?: string }>(res);
       if (!res.ok) throw new Error(json.error || 'تعذر تقييم التلاوة حاليًا.');
       setJudgeResult(json);
-    } catch (e) {
+    } catch {
       setJudgeResult(buildLocalJudgeResult(transcriptText));
-      setVoiceError(`${formatApiErrorMessage(e)} تم عرض تقييم فوري محلي بدلًا من ذلك.`);
+      setVoiceError('تم التقييم محليًا داخل التطبيق بدون الحاجة لخادم خارجي.');
     } finally {
       setJudging(false);
     }
@@ -863,9 +881,49 @@ export function MemorizeView({
   const formatRecTime = (sec: number) =>
     `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
+  const startOnDeviceSpeechRec = () => {
+    speechFinalRef.current = '';
+    speechInterimRef.current = '';
+    setLiveTranscript('');
+    try {
+      const win = window as unknown as {
+        SpeechRecognition?: new () => any;
+        webkitSpeechRecognition?: new () => any;
+      };
+      const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+      if (!SpeechRec) return false;
+      const rec = new SpeechRec();
+      rec.lang = 'ar-EG';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (event: any) => {
+        let finalStr = '';
+        let interimStr = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const item = event.results[i];
+          const text = item?.[0]?.transcript || '';
+          if (item.isFinal) finalStr += ` ${text}`;
+          else interimStr += ` ${text}`;
+        }
+        speechFinalRef.current = finalStr.trim();
+        speechInterimRef.current = interimStr.trim();
+        setLiveTranscript(`${finalStr} ${interimStr}`.replace(/\s+/g, ' ').trim());
+      };
+      rec.onerror = () => {
+        // Ignore silently — MediaRecorder/manual input still handles fallback
+      };
+      rec.start();
+      speechRecRef.current = rec;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const toggleRecording = async (forJudge: boolean) => {
     setVoiceError('');
     if (recording && recorderRef.current) {
+      stopSpeechRec();
       stopMeter();
       try {
         recorderRef.current.stop();
@@ -873,10 +931,6 @@ export function MemorizeView({
         // ignore
       }
       setRecording(false);
-      return;
-    }
-    if (!navigator.onLine) {
-      setVoiceError('التفريغ الصوتي يحتاج اتصالًا بالإنترنت؛ يمكنك كتابة الآيات يدويًا لتقييم حفظك فورًا دون إنترنت.');
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
@@ -893,14 +947,47 @@ export function MemorizeView({
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
       rec.onstop = () => {
+        stopSpeechRec();
         stopMeter();
         stream.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
+        const localTranscript = `${speechFinalRef.current} ${speechInterimRef.current}`
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const finalizeWithLocal = (note?: string) => {
+          if (localTranscript) {
+            setTyped(localTranscript);
+            setTranscribing(false);
+            checkText(localTranscript);
+            if (forJudge) {
+              setJudgeResult(buildLocalJudgeResult(localTranscript));
+              setVoiceError(
+                'تم التعرف على تلاوتك وتقييمها محليًا على الجهاز بدون الحاجة لخادم خارجي.'
+              );
+            } else {
+              setVoiceError(
+                note || 'تم تفريغ تلاوتك محليًا على الجهاز ومقارنتها بالنص القرآني فورًا.'
+              );
+            }
+          } else {
+            setTranscribing(false);
+            setVoiceError(
+              'لم نتمكن من التقاط نص واضح من الصوت على هذا الجهاز. يمكنك كتابة الآيات في المربع أعلاه للتقييم الفوري الدقيق.'
+            );
+          }
+        };
+
         const blob = new Blob(chunksRef.current, { type: rec.mimeType || mimeType || 'audio/webm' });
         if (blob.size < 400) {
-          setVoiceError('التسجيل قصير جدًا أو لم يُلتقط صوت. اضغط التسجيل واقرأ بصوت واضح.');
+          finalizeWithLocal();
           return;
         }
+        if (!navigator.onLine) {
+          finalizeWithLocal('أنت بدون إنترنت — تم تقييم ما التقطه الميكروفون محليًا على جهازك.');
+          return;
+        }
+
         setTranscribing(true);
         const reader = new FileReader();
         reader.onloadend = async () => {
@@ -912,8 +999,8 @@ export function MemorizeView({
               body: JSON.stringify({ audioBase64: base64, mimeType: blob.type }),
             });
             const json = await safeParseJson<{ transcript?: string; error?: string }>(res);
-            if (!res.ok) throw new Error(json.error || 'تعذر تفريغ التلاوة.');
-            const tr = (json.transcript || '').trim();
+            if (!res.ok) throw new Error(json.error || 'HTTP_FALLBACK');
+            const tr = (json.transcript || '').trim() || localTranscript;
             setTyped(tr);
             setTranscribing(false);
             if (tr) {
@@ -922,9 +1009,8 @@ export function MemorizeView({
             } else {
               setVoiceError('لم يُتعرف على كلام واضح، جرّب الاقتراب من الميكروفون وإعادة القراءة.');
             }
-          } catch (err) {
-            setVoiceError(formatApiErrorMessage(err, 'تعذر تفريغ التلاوة الصوتية حاليًا. يمكنك كتابتها يدويًا للتقييم الفوري.'));
-            setTranscribing(false);
+          } catch {
+            finalizeWithLocal();
           }
         };
         reader.readAsDataURL(blob);
@@ -933,7 +1019,9 @@ export function MemorizeView({
       rec.start(250);
       setRecording(true);
       startMeter(stream);
+      startOnDeviceSpeechRec();
     } catch {
+      stopSpeechRec();
       stopMeter();
       setVoiceError('يرجى السماح بصلاحية الميكروفون للتطبيق من إعدادات الهاتف، أو كتابة التلاوة للتحقق.');
     }
@@ -1083,6 +1171,11 @@ export function MemorizeView({
                 />
               ))}
             </div>
+            {liveTranscript && (
+              <p className="text-xs leading-6 bg-black/25 rounded-xl px-3 py-2 text-white/95 font-display">
+                {liveTranscript}
+              </p>
+            )}
           </div>
         )}
 

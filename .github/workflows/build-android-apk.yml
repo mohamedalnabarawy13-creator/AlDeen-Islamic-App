@@ -56,7 +56,7 @@ jobs:
 
       - name: Build web app (dist/)
         env:
-          VITE_API_BASE_URL: https://ais-pre-6eim2p4vcpm3qlo6l7hzff-954002634490.europe-west2.run.app
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL || secrets.API_BASE_URL || 'https://ais-pre-6eim2p4vcpm3qlo6l7hzff-954002634490.europe-west2.run.app' }}
         run: npx vite build
 
       - name: Install Capacitor 7 (Android + Local Notifications + Native TTS)
@@ -155,6 +155,31 @@ jobs:
                   "    </queries>\n\n"
               )
               content = content.replace("<application", tts_query + "    <application", 1)
+
+          # Scoped network_security_config allowing cleartext ONLY for radiojar.com (Cairo & Saudi official radio 302 redirects)
+          xml_dir = "android/app/src/main/res/xml"
+          os.makedirs(xml_dir, exist_ok=True)
+          nsc_path = os.path.join(xml_dir, "network_security_config.xml")
+          nsc_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<network-security-config>\n'
+              '    <base-config cleartextTrafficPermitted="false" />\n'
+              '    <domain-config cleartextTrafficPermitted="true">\n'
+              '        <domain includeSubdomains="true">radiojar.com</domain>\n'
+              '    </domain-config>\n'
+              '</network-security-config>\n'
+          )
+          with open(nsc_path, "w", encoding="utf-8") as f:
+              f.write(nsc_xml)
+          ET.parse(nsc_path)
+          print("network_security_config.xml written and validated OK")
+
+          if "android:networkSecurityConfig" not in content:
+              content = content.replace(
+                  "<application",
+                  '<application android:networkSecurityConfig="@xml/network_security_config"',
+                  1,
+              )
 
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(content)

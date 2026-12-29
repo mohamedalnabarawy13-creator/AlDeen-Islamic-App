@@ -9,6 +9,7 @@ import {
   Volume2,
   WifiOff,
 } from 'lucide-react';
+import { apiUrl } from '../services/api';
 import { DEFAULT_LIVE_RADIOS, fetchLiveRadios } from '../services/quranService';
 import { RadioStation } from '../types/app';
 import { PageHeader } from './CommonUI';
@@ -24,6 +25,8 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const fallbackQueueRef = useRef<string[]>([]);
+  const fallbackIdxRef = useRef<number>(0);
 
   useEffect(() => {
     fetchLiveRadios().then(setStations).catch(() => {});
@@ -108,45 +111,99 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
     setActive(station);
     setStatus('connecting');
     const safeUrl = station.url.replace(/^http:\/\//i, 'https://');
-    const isKnownCorsStream = safeUrl.includes('qurango.net');
+    const isRadiojar = safeUrl.includes('radiojar.com');
+    const proxyUrl =
+      station.id === 'cairo-quran-official' || safeUrl.includes('8s5u5tpdtwzuv')
+        ? apiUrl('/api/radio-stream/cairo')
+        : station.id === 'saudi-quran-official' || safeUrl.includes('0tpy1h0kxtzuv')
+        ? apiUrl('/api/radio-stream/saudi')
+        : null;
 
-    // Use Web Audio GainNode boost ONLY on verified CORS streams; if the user switches to a
-    // non-CORS stream or WebView refuses it, fall back cleanly to direct audio playback.
-    if (isKnownCorsStream && !sourceRef.current) {
-      try {
-        el.crossOrigin = 'anonymous';
-        ensureBoostNode(el);
-      } catch {
+    const isNativeApp = Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    );
+
+    // On standalone Android APK (with scoped radiojar.com network security config),
+    // try the direct stream first so playback starts instantly even without a backend server.
+    // On web browsers, prefer our HTTPS relay proxy first so mixed-content redirects stay HTTPS.
+    const candidates = proxyUrl
+      ? isNativeApp
+        ? [safeUrl, proxyUrl]
+        : [proxyUrl, safeUrl]
+      : [safeUrl];
+
+    fallbackQueueRef.current = candidates;
+    fallbackIdxRef.current = 0;
+
+    const isKnownCorsStream = (u: string) =>
+      u.includes('qurango.net') || u.includes('/api/radio-stream/');
+
+    const tryPlay = (idx: number) => {
+      if (idx >= candidates.length) {
+        setStatus('error');
+        return;
+      }
+      fallbackIdxRef.current = idx;
+      const target = candidates[idx];
+      if (!isRadiojar && isKnownCorsStream(target) && !sourceRef.current) {
+        try {
+          el.crossOrigin = 'anonymous';
+          ensureBoostNode(el);
+        } catch {
+          el.removeAttribute('crossorigin');
+        }
+      } else if (!sourceRef.current) {
         el.removeAttribute('crossorigin');
       }
-    } else if (!sourceRef.current) {
-      el.removeAttribute('crossorigin');
+
+      el.src = target;
+      applyVolume(volume);
+      el.load();
+
+      el.play()
+        .then(() => {
+          if (audioCtxRef.current?.state === 'suspended') {
+            audioCtxRef.current.resume().catch(() => {});
+          }
+          setStatus('playing');
+        })
+        .catch(() => {
+          if (el.hasAttribute('crossorigin') && idx === candidates.length - 1) {
+            el.removeAttribute('crossorigin');
+            el.src = target;
+            el.volume = 1;
+            el.load();
+            el.play()
+              .then(() => setStatus('playing'))
+              .catch(() => setStatus('error'));
+          } else {
+            tryPlay(idx + 1);
+          }
+        });
+    };
+
+    tryPlay(0);
+  };
+
+  const handleAudioError = () => {
+    const nextIdx = fallbackIdxRef.current + 1;
+    const queue = fallbackQueueRef.current;
+    const el = audioRef.current;
+    if (el && nextIdx < queue.length) {
+      fallbackIdxRef.current = nextIdx;
+      const target = queue[nextIdx];
+      if (!sourceRef.current && !target.includes('qurango.net') && !target.includes('/api/radio-stream/')) {
+        el.removeAttribute('crossorigin');
+      }
+      el.src = target;
+      applyVolume(volume);
+      el.load();
+      el.play()
+        .then(() => setStatus('playing'))
+        .catch(() => setStatus('error'));
+      return;
     }
-
-    el.src = safeUrl;
-    applyVolume(volume);
-    el.load();
-
-    el.play()
-      .then(() => {
-        if (audioCtxRef.current?.state === 'suspended') {
-          audioCtxRef.current.resume().catch(() => {});
-        }
-        setStatus('playing');
-      })
-      .catch(() => {
-        if (el.hasAttribute('crossorigin')) {
-          el.removeAttribute('crossorigin');
-          el.src = safeUrl;
-          el.volume = 1;
-          el.load();
-          el.play()
-            .then(() => setStatus('playing'))
-            .catch(() => setStatus('error'));
-        } else {
-          setStatus('error');
-        }
-      });
+    setStatus('error');
   };
 
   const filtered = query.trim()
@@ -157,7 +214,7 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
     <div className="space-y-5 pb-10">
       <PageHeader
         title="الإذاعة والبث المباشر"
-        subtitle="بث إذاعي مباشر حقيقي عبر HTTPS فقط — جميع المحطات متصلة مباشرة دون ملفات مسجلة"
+        subtitle="بث إذاعي مباشر حقيقي — إذاعة القاهرة والسعودية وكبار القراء"
         onBack={onBack}
       />
 
@@ -167,7 +224,7 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
         onPlaying={() => setStatus('playing')}
         onWaiting={() => setStatus('connecting')}
         onStalled={() => setStatus('connecting')}
-        onError={() => setStatus('error')}
+        onError={handleAudioError}
       />
 
       {/* Active Live Player */}

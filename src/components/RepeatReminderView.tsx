@@ -13,6 +13,7 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import { REAL_DHIKR_VOICES } from '../data/dhikrVoices';
 import {
   ensureNativeNotificationReady,
   isNativeNotificationsAvailable,
@@ -67,6 +68,17 @@ export function RepeatReminderView({
   const [draftCustom, setDraftCustom] = useState<string>(
     settings.dhikrReminderCustomPhrase || ''
   );
+  const [draftVoiceId, setDraftVoiceId] = useState<string>(
+    settings.dhikrVoiceId || 'auto'
+  );
+  const [previewingId, setPreviewingId] = useState<string | null>(null);
+  const previewAudioRef = React.useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      previewAudioRef.current?.pause();
+    };
+  }, []);
 
   const [activating, setActivating] = useState(false);
   const [statusNote, setStatusNote] = useState('');
@@ -154,6 +166,7 @@ export function RepeatReminderView({
         dhikrReminderRepeats: draftRepeats,
         dhikrReminderPhrases: finalPhrases,
         dhikrReminderCustomPhrase: finalCustom,
+        dhikrVoiceId: draftVoiceId,
       });
 
       if (isNative) {
@@ -197,9 +210,14 @@ export function RepeatReminderView({
 
   return (
     <div className="space-y-5 pb-10 max-w-2xl mx-auto">
+      <audio
+        ref={previewAudioRef}
+        onEnded={() => setPreviewingId(null)}
+        onPause={() => setPreviewingId(null)}
+      />
       <PageHeader
         title="التكرار"
-        subtitle="إعداد بسيط في 3 خطوات — يقرأ الذكر تلقائيًا مرة واحدة كل مدة دون الحاجة للضغط لإغلاقه"
+        subtitle="إعداد بسيط في 3 خطوات — بصوت أشخاص حقيقيين خاشع (بدون ذكاء اصطناعي ويعمل بدون نت)"
         onBack={onBack}
       />
 
@@ -391,6 +409,75 @@ export function RepeatReminderView({
                         {active && <Check className="w-3.5 h-3.5" />}
                       </span>
                     </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Real Human Reverent Dhikr Voice Picker (NO AI TTS) */}
+            <div className="space-y-2.5 pt-3 border-t border-[#064E3B]/10 dark:border-white/10">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#064E3B] dark:text-[#DFC389]">
+                  اختر صوت الذِّكر البشري الخاشع (بدون نت · بدون ذكاء اصطناعي):
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDraftVoiceId('auto')}
+                  className={`p-3 rounded-2xl border text-right text-xs flex items-center justify-between gap-2 cursor-pointer ${
+                    draftVoiceId === 'auto'
+                      ? 'border-[#C5A059] bg-[#064E3B] text-[#F5DE9E] font-bold'
+                      : 'border-[#064E3B]/12 dark:border-white/12'
+                  }`}
+                >
+                  <span>تلقائي — يختار الصوت البشري المطابق للذكر</span>
+                  {draftVoiceId === 'auto' && <Check className="w-4 h-4 shrink-0" />}
+                </button>
+                {REAL_DHIKR_VOICES.map((v) => {
+                  const active = draftVoiceId === v.id;
+                  const isPrev = previewingId === v.id;
+                  return (
+                    <div
+                      key={v.id}
+                      className={`p-3 rounded-2xl border flex items-center justify-between gap-2 transition-colors ${
+                        active
+                          ? 'border-[#C5A059] bg-[#F6F0E1]/90 dark:bg-[#172B23]'
+                          : 'border-[#064E3B]/12 dark:border-white/12'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDraftVoiceId(v.id)}
+                        className="flex-1 min-w-0 text-right cursor-pointer"
+                      >
+                        <p className="text-xs sm:text-sm font-bold truncate">{v.name}</p>
+                        <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
+                          {v.reciter} · {v.durationSec} ثانية · مدمج دون إنترنت
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = previewAudioRef.current;
+                          if (!el) return;
+                          if (isPrev) {
+                            el.pause();
+                            setPreviewingId(null);
+                            return;
+                          }
+                          el.src = v.url;
+                          el.currentTime = 0;
+                          el.play()
+                            .then(() => setPreviewingId(v.id))
+                            .catch(() => setPreviewingId(null));
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-[#064E3B] text-[#F5DE9E] text-xs font-bold shrink-0 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>{isPrev ? 'إيقاف' : 'استماع'}</span>
+                      </button>
+                    </div>
                   );
                 })}
               </div>

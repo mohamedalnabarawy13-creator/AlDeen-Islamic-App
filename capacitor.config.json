@@ -3,7 +3,7 @@
   "appName": "الدين الإسلامي",
   "webDir": "dist",
   "android": {
-    "allowMixedContent": false,
+    "allowMixedContent": true,
     "backgroundColor": "#064E3B",
     "buildOptions": {
       "releaseType": "APK"

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Bookmark, Copy, Loader2, Search, Share2 } from 'lucide-react';
-import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
+import { apiUrl, safeParseJson } from '../services/api';
 import { HADITH_CATEGORIES, HADITH_LIST } from '../data/hadithData';
 import { BookmarkItem } from '../types/app';
 import { PageHeader, TTSButton } from './CommonUI';
@@ -101,9 +101,9 @@ export function HadithView({
       }>(res);
       if (!res.ok) throw new Error(json.error || 'تعذر البحث الآن.');
       setAiResult(json);
-    } catch (err) {
+    } catch {
       setAiResult(findLocalHadith(query));
-      setAiError(`${formatApiErrorMessage(err)} تم عرض أحاديث موثّقة من مكتبة التطبيق بدلًا من ذلك.`);
+      setAiError('تم عرض أحاديث موثّقة من مكتبة التطبيق المدمجة.');
     } finally {
       setAiLoading(false);
     }

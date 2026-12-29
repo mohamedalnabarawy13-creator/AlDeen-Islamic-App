@@ -370,6 +370,22 @@ export function QuranMushafView({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
+            onClick={() => {
+              const isMarkedHere = settings.mushafBookmarkPage === page;
+              onUpdateSettings({ mushafBookmarkPage: isMarkedHere ? undefined : page });
+            }}
+            aria-label={settings.mushafBookmarkPage === page ? 'إزالة علامة الوقوف' : 'وضع علامة الوقوف هنا'}
+            title={settings.mushafBookmarkPage === page ? 'علامة الوقوف محفوظة هنا' : 'وضع علامة الوقوف على هذه الصفحة'}
+            className={`min-h-[40px] min-w-[40px] rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+              settings.mushafBookmarkPage === page
+                ? 'bg-[#C5A059] border-[#C5A059] text-[#05231B] shadow-sm'
+                : 'border-[#064E3B]/15 dark:border-white/15 text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/5'
+            }`}
+          >
+            <Bookmark className={`w-4 h-4 ${settings.mushafBookmarkPage === page ? 'fill-current' : ''}`} />
+          </button>
+          <button
+            type="button"
             onClick={() => onOpenListen(currentSurah.number)}
             aria-label="الاستماع للقرآن كاملًا"
             title="الاستماع بالمقامات"
@@ -402,6 +418,42 @@ export function QuranMushafView({
           )}
         </div>
       </div>
+
+      {/* Persistent Visible Bookmark Ribbon across ALL pages */}
+      {settings.mushafBookmarkPage && (
+        <div
+          className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold flex items-center justify-between gap-2 ${
+            settings.mushafBookmarkPage === page
+              ? 'bg-[#C5A059] text-[#05231B]'
+              : 'bg-[#F6F0E1] dark:bg-[#172B23] text-[#064E3B] dark:text-[#F5DE9E] border border-[#C5A059]/45'
+          }`}
+        >
+          <span className="flex items-center gap-1.5">
+            <Bookmark className="w-3.5 h-3.5 fill-current shrink-0" />
+            {settings.mushafBookmarkPage === page
+              ? `علامة الوقوف موضوعة هنا (صفحة ${page})`
+              : `علامة الوقوف محفوظة عند صفحة ${settings.mushafBookmarkPage}`}
+          </span>
+          {settings.mushafBookmarkPage !== page && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => turnToPage(settings.mushafBookmarkPage!)}
+                className="underline font-bold cursor-pointer"
+              >
+                انتقال إليها
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({ mushafBookmarkPage: page })}
+                className="px-2 py-0.5 rounded-lg bg-[#064E3B] text-[#F5DE9E] cursor-pointer"
+              >
+                نقلها هنا
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Khatma Start / End Marker */}
       {khatmaRange && page === khatmaRange.startPage && (

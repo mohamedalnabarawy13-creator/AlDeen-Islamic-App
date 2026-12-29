@@ -1,29 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  CheckCircle2,
-  MoonStar,
-  Sparkles,
-  Volume2,
-  VolumeX,
-  X,
-} from 'lucide-react';
+import { Sparkles, Volume2, X } from 'lucide-react';
 import {
   AdhanBackgroundId,
   AdhanVoiceId,
   getAdhanBackground,
   getAdhanVoice,
 } from '../data/adhanConfig';
-import {
-  SALAWAT_STYLE,
-  speakRepeatedNatural,
-  stopSpeech,
-} from '../services/fastSpeech';
+import { pickDhikrAudioForPhrase } from '../data/dhikrVoices';
 import { getOfflineAudioObjectUrl } from '../services/storage';
 
 /**
- * Full-screen mandatory Adhan alert overlay featuring a real human Muezzin recording
- * and the user's chosen sacred/nature background photo (Kaaba, Prophet's Mosque, lake, oasis).
- * Stays open until the user taps "صَلَّيْتُ" or "انتهيت".
+ * Full-screen Adhan overlay: crystal-clear, unblurred sacred/nature background photo,
+ * pure prayer call text ONLY, and a single clean "صَلَّيْتُ" button.
  */
 export function AdhanOverlay({
   open,
@@ -32,7 +20,6 @@ export function AdhanOverlay({
   cityName,
   adhanVoiceId,
   adhanBackgroundId,
-  isPreview,
   onDismiss,
 }: {
   open: boolean;
@@ -44,9 +31,7 @@ export function AdhanOverlay({
   isPreview?: boolean;
   onDismiss: (reason: 'finished' | 'prayed') => void;
 }) {
-  const [audioMuted, setAudioMuted] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [audioError, setAudioError] = useState('');
+  const [audioError, setAudioError] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const voice = getAdhanVoice(adhanVoiceId);
@@ -58,21 +43,13 @@ export function AdhanOverlay({
         audioRef.current.pause();
         audioRef.current.currentTime = 0;
       }
-      setPlaying(false);
-      setAudioError('');
-      setAudioMuted(false);
-      return;
-    }
-
-    if (audioMuted) {
-      audioRef.current?.pause();
-      setPlaying(false);
+      setAudioError(false);
       return;
     }
 
     let cancelled = false;
     let objectUrlToRevoke: string | null = null;
-    setAudioError('');
+    setAudioError(false);
 
     const startRealAdhan = async () => {
       const el = audioRef.current;
@@ -92,47 +69,33 @@ export function AdhanOverlay({
         el.currentTime = 0;
         el.volume = 1.0;
         await el.play();
-        if (!cancelled) setPlaying(true);
       } catch {
-        if (!cancelled) {
-          setPlaying(false);
-          setAudioError('اضغط زر «تشغيل الأذان» إذا أوقف المتصفح التشغيل التلقائي.');
-        }
+        if (!cancelled) setAudioError(true);
       }
     };
 
-    startRealAdhan();
+    void startRealAdhan();
     return () => {
       cancelled = true;
       audioRef.current?.pause();
       if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
     };
-  }, [open, audioMuted, voice.url]);
+  }, [open, voice.url]);
 
   if (!open) return null;
 
-  const handleToggleAudio = () => {
+  const handleTapOverlayToStartAudio = () => {
+    if (!audioError) return;
     const el = audioRef.current;
-    if (audioMuted) {
-      setAudioMuted(false);
-      return;
-    }
-    if (el && !playing) {
-      setAudioError('');
-      el.play()
-        .then(() => setPlaying(true))
-        .catch(() => setAudioError('تعذر تشغيل الصوت تلقائيًا.'));
-      return;
-    }
-    setAudioMuted(true);
-    el?.pause();
-    setPlaying(false);
+    if (!el) return;
+    el.play()
+      .then(() => setAudioError(false))
+      .catch(() => {});
   };
 
-  const handleAction = (reason: 'finished' | 'prayed') => {
+  const handlePrayed = () => {
     audioRef.current?.pause();
-    setPlaying(false);
-    onDismiss(reason);
+    onDismiss('prayed');
   };
 
   return (
@@ -140,167 +103,181 @@ export function AdhanOverlay({
       role="alertdialog"
       aria-modal="true"
       aria-label={`حان الآن وقت صلاة ${prayerName}`}
-      className="fixed inset-0 z-[120] flex flex-col items-center justify-center p-5 sm:p-8 text-white select-none overflow-hidden"
+      onClick={handleTapOverlayToStartAudio}
+      className="fixed inset-0 z-[120] flex flex-col items-center justify-between py-14 px-6 text-white select-none overflow-hidden"
     >
-      <audio
-        ref={audioRef}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-      />
+      <audio ref={audioRef} />
 
-      {/* Chosen Sacred or Nature Fullscreen Background Photo */}
+      {/* Crystal-clear, completely SHARP, unblurred full-screen background image */}
       <img
         src={background.url}
         alt={background.name}
-        className="absolute inset-0 w-full h-full object-cover"
+        className="absolute inset-0 w-full h-full object-cover object-center"
       />
+
+      {/* Minimal feather-light gradient solely at bottom edge for text contrast — ZERO blur */}
       <div
-        className="absolute inset-0"
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'linear-gradient(180deg, rgba(2,23,18,0.62) 0%, rgba(3,28,21,0.72) 52%, rgba(2,18,14,0.92) 100%)',
+            'linear-gradient(180deg, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0) 35%, rgba(0,0,0,0) 60%, rgba(0,0,0,0.45) 100%)',
         }}
       />
 
-      {/* Top subtle audio toggle & location */}
-      <div className="absolute top-safe pt-4 left-5 right-5 flex items-center justify-between max-w-xl mx-auto z-10">
-        <span className="text-xs font-semibold text-[#F5DE9E] drop-shadow">
-          {isPreview ? 'معاينة شاشة الأذان' : `توقيت ${cityName}`} · {voice.name}
-        </span>
-        <button
-          type="button"
-          onClick={handleToggleAudio}
-          className="min-h-[40px] px-3.5 rounded-full bg-black/45 backdrop-blur-sm hover:bg-black/60 border border-[#DFC389]/55 text-xs flex items-center gap-1.5 cursor-pointer"
-        >
-          {audioMuted ? (
-            <>
-              <VolumeX className="w-4 h-4 text-amber-200" />
-              <span>تشغيل الأذان</span>
-            </>
-          ) : (
-            <>
-              <Volume2 className={`w-4 h-4 text-[#F5DE9E] ${playing ? 'animate-pulse' : ''}`} />
-              <span>{playing ? 'إسكات الصوت' : 'تشغيل الأذان'}</span>
-            </>
-          )}
-        </button>
+      {/* Top Prayer Text ONLY — floating cleanly on the clear photo */}
+      <div
+        className="relative z-10 text-center space-y-2 pt-safe"
+        style={{ textShadow: '0 2px 12px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.95)' }}
+      >
+        <p className="text-sm sm:text-base font-medium text-[#F5DE9E]">
+          حان الآن موعد صلاة
+        </p>
+        <h1 className="text-5xl sm:text-6xl font-display font-bold text-white leading-tight">
+          {prayerName}
+        </h1>
+        <p className="text-lg sm:text-xl font-bold tabular-nums text-[#F5DE9E]">
+          {prayerTime} · {cityName}
+        </p>
       </div>
 
-      {/* Sanctuary Card */}
-      <div className="relative z-10 w-full max-w-md text-center space-y-5 mt-8">
-        <div className="relative mx-auto w-24 h-24 flex items-center justify-center">
-          <span className="absolute inset-0 rounded-full border-2 border-[#F0D58B]/50 animate-ping" />
-          <div className="w-18 h-18 rounded-full bg-gradient-to-b from-[#F5DE9E] to-[#C5A059] text-[#05231B] flex items-center justify-center shadow-[0_0_45px_rgba(240,213,139,0.5)]">
-            <MoonStar className="w-9 h-9" />
-          </div>
-        </div>
-
-        <div className="space-y-1.5 drop-shadow">
-          <p className="text-sm sm:text-base font-medium text-[#F5DE9E]">
-            حَانَ الآنَ مَوْعِدُ صَلَاةِ
-          </p>
-          <h1 className="text-4xl sm:text-5xl font-display font-bold text-white drop-shadow-lg">
-            {prayerName}
-          </h1>
-          <p className="text-lg sm:text-xl tabular-nums text-[#F5DE9E] font-bold">
-            {prayerTime}
-          </p>
-        </div>
-
-        {/* Ornate Allahu Akbar Calligraphy */}
-        <div className="rounded-3xl bg-black/45 backdrop-blur-md border border-[#DFC389]/50 px-6 py-4 space-y-2 shadow-xl">
-          <p className="font-quran text-3xl sm:text-4xl text-[#F5DE9E] leading-[2.2]">
+      {/* Bottom: Pure Adhan Calligraphy + Single "صَلَّيْتُ" Button ONLY */}
+      <div
+        className="relative z-10 w-full max-w-sm text-center space-y-6 pb-safe"
+        style={{ textShadow: '0 2px 14px rgba(0,0,0,0.9), 0 1px 4px rgba(0,0,0,0.95)' }}
+      >
+        <div className="space-y-1.5">
+          <p className="font-quran text-3xl sm:text-4xl text-[#F5DE9E] leading-[1.9]">
             اللهُ أَكْبَرُ، اللهُ أَكْبَرُ
           </p>
-          <p className="font-display text-sm sm:text-base text-white/95 leading-relaxed">
-            أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللهُ · أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللهِ
-          </p>
-          <p className="text-xs text-[#F0D58B]/90">
+          <p className="font-display text-sm sm:text-base text-white leading-relaxed">
             حَيَّ عَلَى الصَّلَاةِ · حَيَّ عَلَى الْفَلَاحِ
           </p>
+          {audioError && (
+            <p className="text-xs text-[#F5DE9E] pt-1">
+              اضغط في أي مكان لتشغيل صوت الأذان
+            </p>
+          )}
         </div>
 
-        {audioError && (
-          <p className="text-xs font-semibold text-[#F5DE9E] bg-black/45 rounded-xl px-3 py-2">
-            {audioError}
-          </p>
-        )}
-
-        {/* Mandatory Dismiss Buttons */}
-        <div className="grid grid-cols-2 gap-3 pt-1">
-          <button
-            type="button"
-            onClick={() => handleAction('prayed')}
-            className="min-h-[54px] rounded-2xl bg-gradient-to-l from-[#F5DE9E] to-[#C5A059] text-[#04231B] font-display font-bold text-lg flex items-center justify-center gap-2 shadow-xl cursor-pointer hover:brightness-105 active:scale-[0.98] transition-transform"
-          >
-            <CheckCircle2 className="w-5 h-5" />
-            <span>صَلَّيْتُ</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleAction('finished')}
-            className="min-h-[54px] rounded-2xl bg-black/45 backdrop-blur-sm hover:bg-black/60 border-2 border-[#DFC389]/75 text-[#F5DE9E] font-display font-bold text-lg flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-transform"
-          >
-            <span>انتهيت</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handlePrayed();
+          }}
+          className="w-full max-w-[220px] mx-auto min-h-[54px] rounded-full bg-gradient-to-l from-[#F5DE9E] to-[#C5A059] text-[#04231B] font-display font-bold text-xl flex items-center justify-center shadow-2xl cursor-pointer hover:brightness-105 active:scale-[0.97] transition-transform"
+          style={{ textShadow: 'none' }}
+        >
+          صَلَّيْتُ
+        </button>
       </div>
     </div>
   );
 }
 
 /**
- * Floating luxury Salawat & Dhikr Reminder card with natural cached Gemini voice.
+ * Floating Salawat & Dhikr Reminder card using REAL reverent human MP3 recordings
+ * bundled offline inside /audio/dhikr-*.mp3 (NO synthetic AI TTS).
  */
 export function DhikrReminderBanner({
   open,
   phrase,
   repeats,
+  dhikrVoiceId,
   onClose,
 }: {
   open: boolean;
   phrase: string;
   repeats: number;
+  dhikrVoiceId?: string;
   onClose: () => void;
 }) {
   const [cycle, setCycle] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const onCloseRef = React.useRef(onClose);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  const voice = pickDhikrAudioForPhrase(phrase, dhikrVoiceId);
 
   useEffect(() => {
     if (!open || !phrase.trim()) {
       setCycle(0);
       setPlaying(false);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      }
       return;
     }
 
+    const totalCycles = Math.max(1, Math.min(10, Number(repeats) || 1));
+    let cancelled = false;
+    let currentCycle = 0;
+    let gapTimer: number | null = null;
     let closeTimer: number | null = null;
-    const safetyTimer = window.setTimeout(() => {
-      stopSpeech();
-      onCloseRef.current();
-    }, Math.max(12000, Math.min(45000, repeats * 8000 + 6000)));
 
-    setPlaying(true);
-    const cancel = speakRepeatedNatural(phrase, repeats, {
-      voice: 'Charon',
-      style: SALAWAT_STYLE,
-      gapMs: 650,
-      onCycle: (c) => setCycle(c),
-      onDone: () => {
-        setPlaying(false);
-        closeTimer = window.setTimeout(() => {
-          onCloseRef.current();
-        }, 1600);
-      },
-    });
-    return () => {
-      window.clearTimeout(safetyTimer);
-      if (closeTimer !== null) window.clearTimeout(closeTimer);
-      cancel();
+    const safetyTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        audioRef.current?.pause();
+        onCloseRef.current();
+      }
+    }, Math.max(15000, totalCycles * (voice.durationSec * 1000 + 2000) + 5000));
+
+    const el = audioRef.current;
+    const finishAll = () => {
+      if (cancelled) return;
+      setPlaying(false);
+      closeTimer = window.setTimeout(() => {
+        if (!cancelled) onCloseRef.current();
+      }, 1400);
     };
-  }, [open, phrase, repeats]);
+
+    const playNext = async () => {
+      if (cancelled || !el) return;
+      if (currentCycle >= totalCycles) {
+        finishAll();
+        return;
+      }
+      currentCycle += 1;
+      setCycle(currentCycle);
+      setPlaying(true);
+      try {
+        el.src = voice.url;
+        el.currentTime = 0;
+        el.volume = 1;
+        await el.play();
+      } catch {
+        // Autoplay restricted — wait briefly and finish cleanly so banner still displays
+        setPlaying(false);
+        gapTimer = window.setTimeout(() => finishAll(), 5000);
+      }
+    };
+
+    const handleEnded = () => {
+      if (cancelled) return;
+      if (currentCycle >= totalCycles) {
+        finishAll();
+      } else {
+        gapTimer = window.setTimeout(() => {
+          void playNext();
+        }, 700);
+      }
+    };
+
+    el?.addEventListener('ended', handleEnded);
+    void playNext();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(safetyTimer);
+      if (gapTimer !== null) window.clearTimeout(gapTimer);
+      if (closeTimer !== null) window.clearTimeout(closeTimer);
+      el?.removeEventListener('ended', handleEnded);
+      el?.pause();
+    };
+  }, [open, phrase, repeats, voice.url, voice.durationSec]);
 
   if (!open) return null;
 
@@ -310,15 +287,17 @@ export function DhikrReminderBanner({
       aria-live="polite"
       className="fixed top-4 left-1/2 -translate-x-1/2 z-[110] w-[calc(100%-1.5rem)] max-w-md ornate-emerald-card rounded-3xl p-4 sm:p-5 text-white shadow-2xl"
     >
+      <audio ref={audioRef} preload="auto" />
+
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#F0D58B]">
           <Sparkles className="w-4 h-4 shrink-0" />
-          <span>تذكير بالذِّكر والصلاة على النبي ﷺ</span>
+          <span>تذكير بالذِّكر · {voice.reciter}</span>
         </div>
         <button
           type="button"
           onClick={() => {
-            stopSpeech();
+            audioRef.current?.pause();
             onClose();
           }}
           aria-label="إغلاق التذكير"
@@ -336,10 +315,10 @@ export function DhikrReminderBanner({
         <span className="text-[11px] text-white/80 flex items-center gap-1.5 tabular-nums">
           <Volume2 className={`w-3.5 h-3.5 text-[#F0D58B] ${playing ? 'animate-pulse' : ''}`} />
           {playing
-            ? `التكرار ${cycle} من ${repeats}`
+            ? `صوت بشري خاشع · التكرار ${cycle} من ${repeats}`
             : `تم التذكير (${repeats} مرات) — سيختفي تلقائيًا`}
         </span>
-        <span className="text-[11px] text-[#DFC389]/80">مرة واحدة كل مدة</span>
+        <span className="text-[11px] text-[#DFC389]/80">يعمل بدون نت</span>
       </div>
     </div>
   );

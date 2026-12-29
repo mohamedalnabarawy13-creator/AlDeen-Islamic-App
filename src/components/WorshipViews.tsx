@@ -430,7 +430,28 @@ export function PrayerTimesView({
   );
 }
 
-// Qibla Compass View
+// Qibla Compass View with tilt-compensated heading, upright-tilt lock & calibration guide
+function computeTiltCompensatedHeading(alpha: number, beta: number, gamma: number): number {
+  const degToRad = Math.PI / 180;
+  const _x = beta * degToRad;
+  const _y = gamma * degToRad;
+  const _z = alpha * degToRad;
+
+  const cX = Math.cos(_x);
+  const cY = Math.cos(_y);
+  const cZ = Math.cos(_z);
+  const sX = Math.sin(_x);
+  const sY = Math.sin(_y);
+  const sZ = Math.sin(_z);
+
+  // Project device Y-axis (top edge) onto horizontal Earth plane (W3C standard)
+  const Vx = -cZ * sY - sZ * sX * cY;
+  const Vy = -sZ * sY + cZ * sX * cY;
+  let heading = Math.atan2(Vx, Vy) * (180 / Math.PI);
+  heading = (heading + 360) % 360;
+  return heading;
+}
+
 export function QiblaView({
   settings,
   onBack,
@@ -445,24 +466,79 @@ export function QiblaView({
   const distanceKm = getDistanceToKaabaKm(lat, lng);
 
   const [heading, setHeading] = useState<number | null>(null);
-  const [sensorHint, setSensorHint] = useState('يمكنك استخدام الزاوية مباشرة أو تفعيل بوصلة الجهاز للمعايرة الحية.');
+  const [isTilted, setIsTilted] = useState(false);
+  const [usingAbsolute, setUsingAbsolute] = useState(false);
+  const [sensorHint, setSensorHint] = useState('ضع الهاتف أفقيًا تمامًا لقراءة دقيقة للقبلة.');
+  const smoothVecRef = React.useRef<{ x: number; y: number } | null>(null);
+  const gotAbsoluteRef = React.useRef(false);
 
   useEffect(() => {
+    const processReading = (rawHeading: number, beta: number | null, gamma: number | null, isAbs: boolean) => {
+      if (isAbs) gotAbsoluteRef.current = true;
+      // Lock reading when phone is tilted upright so raising/lowering phone NEVER jumps Qibla
+      const tilted =
+        (typeof beta === 'number' && (Math.abs(beta) > 55)) ||
+        (typeof gamma === 'number' && (Math.abs(gamma) > 40));
+      setIsTilted(tilted);
+      if (tilted) {
+        setSensorHint('الهاتف مائل حاليًا — تم تثبيت المؤشر مؤقتًا. ضعه أفقيًا على راحة يدك.');
+        return;
+      }
+
+      const rad = (rawHeading * Math.PI) / 180;
+      const nx = Math.cos(rad);
+      const ny = Math.sin(rad);
+      const alphaSmooth = 0.16; // gentle low-pass filter to eliminate jitter
+      if (!smoothVecRef.current) {
+        smoothVecRef.current = { x: nx, y: ny };
+      } else {
+        smoothVecRef.current = {
+          x: smoothVecRef.current.x * (1 - alphaSmooth) + nx * alphaSmooth,
+          y: smoothVecRef.current.y * (1 - alphaSmooth) + ny * alphaSmooth,
+        };
+      }
+      const smoothed = (Math.atan2(smoothVecRef.current.y, smoothVecRef.current.x) * 180) / Math.PI;
+      setHeading(Math.round((smoothed + 360) % 360));
+      setUsingAbsolute(isAbs || gotAbsoluteRef.current);
+      setSensorHint(
+        isAbs
+          ? 'البوصلة المغناطيسية المطلقة نشطة ومستقرة.'
+          : 'البوصلة نشطة — ثبّت الهاتف أفقيًا وحرّكه على شكل 8 للمعايرة.'
+      );
+    };
+
+    const onAbsoluteOrientation = (e: DeviceOrientationEvent) => {
+      if (typeof e.alpha !== 'number') return;
+      const beta = typeof e.beta === 'number' ? e.beta : 0;
+      const gamma = typeof e.gamma === 'number' ? e.gamma : 0;
+      const computed = computeTiltCompensatedHeading(e.alpha, beta, gamma);
+      processReading(computed, beta, gamma, true);
+    };
+
     const onOrientation = (e: DeviceOrientationEvent) => {
+      if (gotAbsoluteRef.current) return; // prefer absolute compass sensor over relative!
       const ev = e as DeviceOrientationEvent & { webkitCompassHeading?: number };
+      const beta = typeof e.beta === 'number' ? e.beta : 0;
+      const gamma = typeof e.gamma === 'number' ? e.gamma : 0;
       if (typeof ev.webkitCompassHeading === 'number') {
-        setHeading(Math.round(ev.webkitCompassHeading));
-        setSensorHint('البوصلة نشطة وتستجيب لحركة الجهاز.');
+        processReading(ev.webkitCompassHeading, beta, gamma, true);
       } else if (typeof e.alpha === 'number') {
-        setHeading(Math.round((360 - e.alpha) % 360));
-        setSensorHint('البوصلة نشطة — حرّك الهاتف على شكل رقم 8 عند الحاجة للمعايرة.');
+        const computed = computeTiltCompensatedHeading(e.alpha, beta, gamma);
+        processReading(computed, beta, gamma, Boolean(e.absolute));
       }
     };
+
+    window.addEventListener('deviceorientationabsolute' as any, onAbsoluteOrientation);
     window.addEventListener('deviceorientation', onOrientation);
-    return () => window.removeEventListener('deviceorientation', onOrientation);
+    return () => {
+      window.removeEventListener('deviceorientationabsolute' as any, onAbsoluteOrientation);
+      window.removeEventListener('deviceorientation', onOrientation);
+    };
   }, []);
 
   const needleDeg = heading !== null ? (bearing - heading + 360) % 360 : bearing;
+  const alignedDelta = heading !== null ? Math.min(needleDeg, 360 - needleDeg) : 180;
+  const isAligned = heading !== null && !isTilted && alignedDelta <= 10;
 
   const cardinalLabel =
     bearing >= 45 && bearing < 135
@@ -474,14 +550,20 @@ export function QiblaView({
       : 'الشمال';
 
   return (
-    <div className="space-y-6 pb-10 max-w-xl mx-auto">
+    <div className="space-y-5 pb-10 max-w-xl mx-auto">
       <PageHeader
         title="اتجاه القبلة"
         subtitle={`${settings.useGps ? 'موقعك الحالي (GPS)' : `${city.city}، ${city.country}`} · ${distanceKm} كم إلى الكعبة المشرفة`}
         onBack={onBack}
       />
 
-      <div className="rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 text-center space-y-6">
+      {isTilted && (
+        <div className="rounded-2xl p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-400/60 text-amber-900 dark:text-amber-200 text-xs font-bold text-center leading-6">
+          ضع الهاتف مسطّحًا (أفقيًا) بدون رفعه لأعلى أو لأسفل — تم تثبيت السهم مؤقتًا لمنع تغيّر الاتجاه بالخطأ.
+        </div>
+      )}
+
+      <div className={`rounded-2xl p-6 sm:p-8 bg-white dark:bg-[#0F231C] border-2 text-center space-y-5 transition-colors ${isAligned ? 'border-emerald-500 shadow-lg' : 'border-[#064E3B]/12 dark:border-white/12'}`}>
         <div className="relative mx-auto w-64 h-64 rounded-full overflow-hidden border-2 border-[#C5A059]/60 shadow-sm">
           <ResilientImage
             src={APP_ASSETS.qiblaCompass}
@@ -496,37 +578,52 @@ export function QiblaView({
 
             {/* Rotating Qibla Pointer */}
             <div
-              className="w-full h-full flex items-center justify-center transition-transform duration-300"
+              className="w-full h-full flex items-center justify-center transition-transform duration-200 ease-out"
               style={{ transform: `rotate(${needleDeg}deg)` }}
             >
               <div className="relative flex flex-col items-center -mt-20">
-                <div className="w-0 h-0 border-l-[12px] border-r-[12px] border-b-[28px] border-l-transparent border-r-transparent border-b-[#C5A059]" />
-                <div className="w-1.5 h-20 bg-[#064E3B] dark:bg-[#DFC389] rounded-full" />
+                <div className={`w-0 h-0 border-l-[12px] border-r-[12px] border-b-[28px] border-l-transparent border-r-transparent ${isAligned ? 'border-b-emerald-500' : 'border-b-[#C5A059]'}`} />
+                <div className={`w-1.5 h-20 rounded-full ${isAligned ? 'bg-emerald-500' : 'bg-[#064E3B] dark:bg-[#DFC389]'}`} />
               </div>
             </div>
-            <div className="absolute w-4 h-4 rounded-full bg-[#C5A059] border-2 border-white dark:border-[#0F231C]" />
+            <div className={`absolute w-4 h-4 rounded-full border-2 border-white dark:border-[#0F231C] ${isAligned ? 'bg-emerald-500' : 'bg-[#C5A059]'}`} />
           </div>
         </div>
 
         <div>
+          {isAligned && (
+            <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mb-1">
+              أنت الآن باتجاه الكعبة المشرفة مباشرةً
+            </p>
+          )}
           <p className="text-4xl font-bold tabular-nums text-[#064E3B] dark:text-[#DFC389]">
             {bearing}°
           </p>
           <p className="text-sm text-[#4A5E56] dark:text-[#A3B6AE] mt-1">
-            اتجاه القبلة باتجاه {cardinalLabel} من الشمال الحقيقي
+            اتجاه القبلة نحو {cardinalLabel} من الشمال الحقيقي
           </p>
           {heading !== null && (
             <p className="text-xs text-[#8A6721] dark:text-[#DFC389] mt-1 tabular-nums">
-              زاوية الجهاز الحالية: {heading}°
+              زاوية الهاتف: {heading}° · {usingAbsolute ? 'مستشعر مطلق دقيق' : 'تقديري'}
             </p>
           )}
+          <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] mt-2 leading-6">
+            {sensorHint}
+          </p>
         </div>
+      </div>
 
-        <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] leading-6">
-          {sensorHint}
-          <br />
-          إذا كانت دقة المستشعر ضعيفة، ابتعد عن الأجهزة المعدنية وحرّك الهاتف على شكل رقم 8 في الهواء.
-        </p>
+      {/* Clear Qibla Accuracy & Phone Settings Checklist */}
+      <div className="rounded-2xl p-5 bg-[#F6F0E1] dark:bg-[#142720] border border-[#C5A059]/40 space-y-2.5 text-xs leading-6 text-[#2B4038] dark:text-[#CEDAD5]">
+        <h3 className="text-sm font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+          إعدادات وضبط القبلة بأعلى دقة ممكنة:
+        </h3>
+        <ul className="list-disc list-inside space-y-1.5">
+          <li><strong>ضع الهاتف مسطّحًا:</strong> على سطح مستوٍ أو راحة يدك ولا تميله لأعلى/لأسفل أثناء القياس.</li>
+          <li><strong>تفعيل دقة الموقع العالية:</strong> من إعدادات الهاتف ← الموقع الجغرافي ← فعّل «دقة الموقع العالية (GPS)» ثم حدّث مدينتك.</li>
+          <li><strong>معايرة البوصلة:</strong> حرّك الهاتف في الهواء على شكل رقم <strong>8</strong> مرتين لإعادة ضبط الحساس المغناطيسي.</li>
+          <li><strong>الابتعاد عن المعادن والمغناطيس:</strong> انزع أي جراب مغناطيسي وابتعد عن أجهزة التلفاز والحديد والراوتر.</li>
+        </ul>
       </div>
     </div>
   );

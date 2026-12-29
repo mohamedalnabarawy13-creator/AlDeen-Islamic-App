@@ -150,14 +150,28 @@ export async function searchQuranVerses(query: string): Promise<
   return uniqueResults;
 }
 
-// Verified live radio stations (all tested returning HTTP 200 audio/mpeg with CORS *)
+// Verified live radio stations — Cairo & Saudi main stations placed at the very top!
 export const DEFAULT_LIVE_RADIOS: RadioStation[] = [
   {
+    id: 'cairo-quran-official',
+    name: 'إذاعة القرآن الكريم من القاهرة (بث مباشر)',
+    url: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
+    category: 'الإذاعات الرئيسية',
+    country: 'مصر',
+  },
+  {
+    id: 'saudi-quran-official',
+    name: 'إذاعة القرآن الكريم من السعودية (بث مباشر)',
+    url: 'https://stream.radiojar.com/0tpy1h0kxtzuv',
+    category: 'الإذاعات الرئيسية',
+    country: 'السعودية',
+  },
+  {
     id: 'mix-quran',
-    name: 'إذاعة القرآن الكريم العامة (بث مباشر)',
+    name: 'إذاعة القرآن الكريم العامة (تلاوات متنوعة)',
     url: 'https://backup.qurango.net/radio/mix',
     category: 'بث مباشر رئيسي',
-    country: 'تلاوات متنوعة',
+    country: 'العالم العربي',
   },
   {
     id: 'makkah-quran',

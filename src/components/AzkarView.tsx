@@ -9,7 +9,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { DUA_CATEGORIES, DUAS_LIST, TASBEEH_PHRASES } from '../data/duasData';
-import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
+import { apiUrl, safeParseJson } from '../services/api';
 import { storage } from '../services/storage';
 import { BookmarkItem } from '../types/app';
 import { PageHeader, TTSButton } from './CommonUI';
@@ -125,9 +125,9 @@ export function AzkarView({
       }>(res);
       if (!res.ok) throw new Error(json.error || 'تعذر البحث الآن.');
       setAiResult(json);
-    } catch (err) {
+    } catch {
       setAiResult(findLocalDuas(query));
-      setAiError(`${formatApiErrorMessage(err)} تم عرض أدعية موثّقة من مكتبة التطبيق بدلًا من ذلك.`);
+      setAiError('تم عرض أدعية موثّقة من مكتبة التطبيق المدمجة.');
     } finally {
       setAiLoading(false);
     }

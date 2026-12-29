@@ -13,8 +13,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
+import { apiUrl, safeParseJson } from '../services/api';
 import { speakInstant, stopSpeech } from '../services/fastSpeech';
+import { answerQuestionLocally } from '../services/offlineIslamicQa';
 import { storage } from '../services/storage';
 import { ChatMessage, ChatSession, UserSettings } from '../types/app';
 
@@ -394,10 +395,6 @@ export function SheikhChatView({
 
     stopReading();
     setError('');
-    if (!navigator.onLine) {
-      setError('قسم «اسأل الشيخ» يحتاج اتصالًا بالإنترنت لطرح أسئلة جديدة.');
-      return;
-    }
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -452,7 +449,31 @@ export function SheikhChatView({
 
     let accumulated = '';
 
+    const deliverLocalAnswer = async () => {
+      const localText = await answerQuestionLocally(content, {
+        name: settings.name,
+        gender: settings.gender,
+      });
+      const localSession: ChatSession = {
+        ...targetSession,
+        messages: [
+          ...targetSession.messages,
+          { ...placeholderBotMsg, content: localText },
+        ],
+        updatedAt: new Date().toISOString(),
+      };
+      persistSessions([localSession, ...otherSessions]);
+      if (autoRead && localText.trim()) {
+        readReplyAloud(botMsgId, localText);
+      }
+    };
+
     try {
+      if (!navigator.onLine) {
+        await deliverLocalAnswer();
+        return;
+      }
+
       const res = await fetch(apiUrl('/api/sheikh/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -470,10 +491,7 @@ export function SheikhChatView({
       });
 
       if (!res.ok) {
-        const errData = await safeParseJson<{ error?: string }>(res).catch(() => ({
-          error: 'تعذر الحصول على رد الآن. تأكد من اتصالك بالإنترنت.',
-        }));
-        throw new Error(errData.error || 'تعذر الحصول على رد الآن.');
+        throw new Error(`HTTP_${res.status}`);
       }
 
       const contentType = res.headers.get('content-type') || '';
@@ -521,7 +539,12 @@ export function SheikhChatView({
         accumulated = data.reply || '';
       }
 
-      const finalText = accumulated.trim() || 'عذرًا، لم تصل إجابة واضحة. جرّب إعادة السؤال.';
+      if (!accumulated.trim()) {
+        await deliverLocalAnswer();
+        return;
+      }
+
+      const finalText = accumulated.trim();
       const finalSession: ChatSession = {
         ...targetSession,
         messages: [
@@ -531,7 +554,7 @@ export function SheikhChatView({
         updatedAt: new Date().toISOString(),
       };
       persistSessions([finalSession, ...otherSessions]);
-      if (autoRead && accumulated.trim()) {
+      if (autoRead) {
         readReplyAloud(botMsgId, finalText);
       }
     } catch (e) {
@@ -550,8 +573,7 @@ export function SheikhChatView({
           persistSessions([targetSession, ...otherSessions]);
         }
       } else {
-        setError(formatApiErrorMessage(e, 'حدث خطأ أثناء الاتصال بالخادم.'));
-        persistSessions([targetSession, ...otherSessions]);
+        await deliverLocalAnswer();
       }
     } finally {
       abortRef.current = null;

@@ -23,7 +23,8 @@ export type AppScreen =
   | 'search'
   | 'settings'
   | 'account'
-  | 'android-download';
+  | 'android-download'
+  | 'offline-hub';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type MushafTheme = 'paper' | 'light' | 'night';
@@ -80,6 +81,9 @@ export interface UserSettings {
   dhikrReminderRepeats: number;
   dhikrReminderPhrases: string[];
   dhikrReminderCustomPhrase: string;
+  dhikrVoiceId?: string;
+  offlineDataQuotaMb?: number;
+  mushafBookmarkPage?: number;
 }
 
 export interface PrayerTimesData {

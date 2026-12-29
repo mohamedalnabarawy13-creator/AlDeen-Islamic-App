@@ -25,6 +25,7 @@ import {
   Settings,
   Sparkles,
   Target,
+  WifiOff,
 } from 'lucide-react';
 import { APP_ASSETS } from '../data/assets';
 import { DAILY_CONTENT } from '../data/contentData';
@@ -91,6 +92,7 @@ export function HomeView({
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: 'quran', label: 'القرآن الكريم', icon: BookOpen },
+    { id: 'offline-hub', label: 'بدون نت', icon: WifiOff },
     { id: 'tasbeeh', label: 'السبحة', icon: Sparkles },
     { id: 'repeat', label: 'التكرار', icon: Repeat },
     { id: 'azkar', label: 'الأذكار والأدعية', icon: HeartHandshake },

@@ -118,6 +118,72 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
 });
 
+// HTTPS relay proxy for Cairo & Saudi Quran Radio (Radiojar 302 redirects to http:// which
+// Android APK WebView blocks under cleartext:false). This endpoint resolves the redirect,
+// upgrades the stream node URL to https://, and pipes live audio/mpeg with CORS *.
+const RADIO_RELAY_MAP: Record<string, string> = {
+  cairo: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
+  saudi: 'https://stream.radiojar.com/0tpy1h0kxtzuv',
+};
+
+app.get('/api/radio-stream/:station', async (req: Request, res: Response) => {
+  const stationKey = String(req.params.station || '').toLowerCase();
+  const baseUrl = RADIO_RELAY_MAP[stationKey];
+  if (!baseUrl) {
+    res.status(404).json({ error: 'الإذاعة المطلوبة غير متاحة عبر الوسيط.' });
+    return;
+  }
+  const abortController = new AbortController();
+  req.on('close', () => {
+    abortController.abort();
+  });
+  try {
+    let targetUrl = baseUrl;
+    const probe = await fetch(baseUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      signal: abortController.signal,
+    });
+    const loc = probe.headers.get('location');
+    if (loc) {
+      targetUrl = loc.replace(/^http:\/\//i, 'https://');
+      try {
+        await probe.body?.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    const upstream = await fetch(targetUrl, {
+      method: 'GET',
+      headers: { 'User-Agent': 'AlDeenAlIslami/1.0' },
+      signal: abortController.signal,
+    });
+    if (!upstream.ok || !upstream.body) {
+      res.status(502).json({ error: 'تعذر الاتصال ببث الإذاعة المباشر.' });
+      return;
+    }
+    res.status(200);
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+
+    const reader = upstream.body.getReader();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (res.writableEnded) break;
+      res.write(Buffer.from(value));
+    }
+    if (!res.writableEnded) res.end();
+  } catch {
+    if (!res.headersSent) {
+      res.status(502).json({ error: 'انقطع الاتصال ببث الإذاعة المباشر.' });
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  }
+});
+
 // 1. Ask the Sheikh (FAST SSE Streaming with Gemini Helium minimal thinking)
 app.post('/api/sheikh/chat', async (req: Request, res: Response) => {
   if (!requireApiKey(res)) return;

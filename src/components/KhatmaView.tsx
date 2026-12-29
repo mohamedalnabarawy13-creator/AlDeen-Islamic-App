@@ -6,6 +6,8 @@ import { PageHeader } from './CommonUI';
 
 interface KhatmaViewProps {
   khatma: KhatmaPlan | null;
+  lastMushafPage?: number;
+  bookmarkPage?: number;
   onSaveKhatma: (plan: KhatmaPlan | null) => void;
   onOpenMushafPage: (page: number) => void;
   onBack?: () => void;
@@ -15,10 +17,13 @@ const PRESET_DAYS = [7, 10, 15, 20, 30];
 
 export function KhatmaView({
   khatma,
+  lastMushafPage = 1,
+  bookmarkPage,
   onSaveKhatma,
   onOpenMushafPage,
   onBack,
 }: KhatmaViewProps) {
+  const resumePage = bookmarkPage || lastMushafPage || 1;
   const [setupStep, setSetupStep] = useState<'days' | 'reminder'>('days');
   const [chosenDays, setChosenDays] = useState(30);
   const [customDays, setCustomDays] = useState('');
@@ -48,6 +53,20 @@ export function KhatmaView({
           subtitle="قسّم المصحف تلقائيًا إلى ورد يومي ميسّر"
           onBack={onBack}
         />
+
+        {/* Direct one-tap resume reading from saved/bookmarked page */}
+        <button
+          type="button"
+          onClick={() => onOpenMushafPage(resumePage)}
+          className="w-full min-h-[54px] px-5 rounded-2xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] font-display font-bold text-base flex items-center justify-center gap-2 shadow-md cursor-pointer hover:brightness-110"
+        >
+          <BookOpen className="w-5 h-5" />
+          <span>
+            {bookmarkPage
+              ? `متابعة القراءة من علامة الوقوف (صفحة ${bookmarkPage})`
+              : `ابدأ القراءة من آخر صفحة (صفحة ${resumePage})`}
+          </span>
+        </button>
 
         {setupStep === 'days' ? (
           <div className="rounded-2xl p-6 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-5">
@@ -231,11 +250,22 @@ export function KhatmaView({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => onOpenMushafPage(currentRange.startPage)}
-            className="px-4 py-2.5 rounded-xl bg-[#064E3B] text-white text-sm font-medium flex items-center gap-2 cursor-pointer"
+            onClick={() => onOpenMushafPage(resumePage)}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] text-sm font-bold flex items-center gap-2 cursor-pointer"
           >
             <BookOpen className="w-4 h-4" />
-            <span>ابدأ قراءة الورد (ص {currentRange.startPage})</span>
+            <span>
+              {bookmarkPage
+                ? `متابعة من علامة الوقوف (ص ${bookmarkPage})`
+                : `اقرأ من موضعك الحالي (ص ${resumePage})`}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenMushafPage(currentRange.startPage)}
+            className="px-4 py-2.5 rounded-xl bg-[#064E3B]/10 dark:bg-white/10 text-[#064E3B] dark:text-[#DFC389] text-sm font-medium flex items-center gap-2 cursor-pointer"
+          >
+            <span>بداية ورد اليوم (ص {currentRange.startPage})</span>
           </button>
           <button
             type="button"
