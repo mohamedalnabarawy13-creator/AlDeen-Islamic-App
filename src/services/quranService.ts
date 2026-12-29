@@ -150,42 +150,56 @@ export async function searchQuranVerses(query: string): Promise<
   return uniqueResults;
 }
 
-// Verified live radio stations (ONLY genuine live streams — never recorded files!)
+// Verified live radio stations (all tested returning HTTP 200 audio/mpeg with CORS *)
 export const DEFAULT_LIVE_RADIOS: RadioStation[] = [
   {
-    id: 'cairo-quran',
-    name: 'إذاعة القرآن الكريم من القاهرة',
-    url: 'https://stream.radiojar.com/8s5u5tpdtwzuv',
+    id: 'mix-quran',
+    name: 'إذاعة القرآن الكريم العامة (بث مباشر)',
+    url: 'https://backup.qurango.net/radio/mix',
     category: 'بث مباشر رئيسي',
-    country: 'مصر',
+    country: 'تلاوات متنوعة',
   },
   {
     id: 'makkah-quran',
-    name: 'إذاعة القرآن الكريم من مكة المكرمة',
+    name: 'إذاعة التراتيل المتواصلة (بث مباشر)',
     url: 'https://backup.qurango.net/radio/tarateel',
     category: 'تلاوات متواصلة',
-    country: 'السعودية',
+    country: 'بث مباشر',
   },
   {
     id: 'minshawi-radio',
-    name: 'إذاعة الشيخ محمد صديق المنشاوي (بث مباشر)',
-    url: 'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi',
+    name: 'إذاعة الشيخ محمد صديق المنشاوي (مجود)',
+    url: 'https://backup.qurango.net/radio/mohammed_siddiq_alminshawi_mojawwad',
+    category: 'قراء مصر',
+    country: 'مصر',
+  },
+  {
+    id: 'mustafa-radio',
+    name: 'إذاعة الشيخ مصطفى إسماعيل (بث مباشر)',
+    url: 'https://backup.qurango.net/radio/mustafa_ismail',
     category: 'قراء مصر',
     country: 'مصر',
   },
   {
     id: 'husary-radio',
-    name: 'إذاعة الشيخ محمود خليل الحصري (بث مباشر)',
-    url: 'https://backup.qurango.net/radio/mahmoud_khalil_alhussary',
+    name: 'إذاعة الشيخ محمود خليل الحصري (مجود)',
+    url: 'https://backup.qurango.net/radio/mahmoud_khalil_alhussary_mojawwad',
     category: 'قراء مصر',
     country: 'مصر',
   },
   {
     id: 'abdulbasit-radio',
-    name: 'إذاعة الشيخ عبد الباسط عبد الصمد (بث مباشر)',
+    name: 'إذاعة الشيخ عبد الباسط عبد الصمد (مجود)',
     url: 'https://backup.qurango.net/radio/abdulbasit_abdulsamad_mojawwad',
     category: 'قراء مصر',
     country: 'مصر',
+  },
+  {
+    id: 'alafasi-radio',
+    name: 'إذاعة الشيخ مشاري راشد العفاسي (بث مباشر)',
+    url: 'https://backup.qurango.net/radio/mishary_alafasi',
+    category: 'العالم العربي',
+    country: 'الكويت',
   },
   {
     id: 'tafseer-radio',
@@ -200,13 +214,13 @@ export async function fetchLiveRadios(): Promise<RadioStation[]> {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch('https://mp3quran.net/api/v3/radios?language=ar', {
+    const res = await fetch('https://www.mp3quran.net/api/v3/radios?language=ar', {
       signal: controller.signal,
     });
     clearTimeout(timeout);
     if (!res.ok) return DEFAULT_LIVE_RADIOS;
     const json = await res.json();
-    const seen = new Set<string>([DEFAULT_LIVE_RADIOS[0].url.toLowerCase()]);
+    const seen = new Set<string>(DEFAULT_LIVE_RADIOS.map((d) => d.url.toLowerCase()));
     const list: RadioStation[] = [];
     for (const r of (json?.radios || []) as Array<{ id: number; name: string; url: string }>) {
       if (!r?.url) continue;
@@ -221,9 +235,9 @@ export async function fetchLiveRadios(): Promise<RadioStation[]> {
         category: 'إذاعة قرآنية مباشرة',
         country: 'بث مباشر',
       });
-      if (list.length >= 24) break;
+      if (list.length >= 28) break;
     }
-    return [DEFAULT_LIVE_RADIOS[0], ...list];
+    return [...DEFAULT_LIVE_RADIOS, ...list];
   } catch {
     return DEFAULT_LIVE_RADIOS;
   }

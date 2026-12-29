@@ -9,10 +9,71 @@ import {
   Share2,
 } from 'lucide-react';
 import { DUA_CATEGORIES, DUAS_LIST, TASBEEH_PHRASES } from '../data/duasData';
-import { apiUrl, safeParseJson } from '../services/api';
+import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
 import { storage } from '../services/storage';
 import { BookmarkItem } from '../types/app';
 import { PageHeader, TTSButton } from './CommonUI';
+
+function normAr(s: string): string {
+  return s
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[إأآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\u0600-\u06FF\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const DUA_SYNONYMS: Array<{ keys: string[]; terms: string[] }> = [
+  { keys: ['امتحان', 'اختبار', 'مذاكر', 'دراس', 'نجاح', 'توفيق', 'صعب'], terms: ['علم', 'فهم', 'يسر', 'سهل', 'صعب', 'اشرح', 'صدري', 'مذاكر', 'امتحان', 'علما نافعا'] },
+  { keys: ['حزن', 'زعلان', 'مضايق', 'ضيق', 'مخنوق', 'هم', 'غم', 'كرب', 'اكتئاب'], terms: ['هم', 'حزن', 'كرب', 'فرج', 'عجز', 'اشرح', 'يسر', 'استغيث'] },
+  { keys: ['رزق', 'فلوس', 'مال', 'شغل', 'عمل', 'فقر', 'دين', 'ديون'], terms: ['رزق', 'مال', 'دين', 'غني', 'فقر', 'طيب', 'برك', 'حلال'] },
+  { keys: ['شفا', 'مريض', 'مرض', 'تعب', 'وجع', 'الم'], terms: ['شفا', 'عافي', 'بدن', 'سقم', 'مريض', 'برئ'] },
+  { keys: ['توب', 'ذنب', 'استغفر', 'معصي', 'غفران', 'مغفر'], terms: ['اغفر', 'توب', 'ذنب', 'عفو', 'رحم', 'استغفار'] },
+  { keys: ['والد', 'امي', 'ابي', 'بابا', 'ماما', 'ابوي'], terms: ['والد', 'ارحمهما', 'اغفر لي ولوالدي', 'صغيرا'] },
+  { keys: ['خوف', 'قلق', 'توتر', 'خايف'], terms: ['امن', 'روع', 'خوف', 'سكين', 'توكل', 'حسبنا', 'يعصم'] },
+  { keys: ['سفر', 'طريق', 'مسافر'], terms: ['سفر', 'طريق', 'رفيق', 'اهل'] },
+  { keys: ['نوم', 'نام', 'ارق'], terms: ['نوم', 'باسمك', 'اضطجع', 'ليل'] },
+];
+
+function findLocalDuas(rawQuery: string) {
+  const nq = normAr(rawQuery);
+  const queryWords = nq.split(' ').filter((w) => w.length >= 2);
+  const expanded = new Set<string>(queryWords);
+  for (const group of DUA_SYNONYMS) {
+    if (group.keys.some((k) => nq.includes(normAr(k)))) {
+      group.terms.forEach((t) => expanded.add(normAr(t)));
+    }
+  }
+  const scored = DUAS_LIST.map((d) => {
+    const hay = normAr(`${d.text} ${d.meaning} ${d.source} ${d.category}`);
+    let score = 0;
+    for (const term of expanded) {
+      if (hay.includes(term)) score += queryWords.includes(term) ? 3 : 2;
+    }
+    if (d.category === 'situations' && score > 0) score += 2;
+    return { dua: d, score };
+  })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4);
+
+  const chosen = scored.length > 0 ? scored.map((s) => s.dua) : DUAS_LIST.filter((d) => d.category === 'situations').slice(0, 3);
+  return {
+    intro:
+      scored.length > 0
+        ? `نتائج موثّقة من مكتبة الأذكار داخل التطبيق لحالتك «${rawQuery.trim()}»:`
+        : `أدعية جامعة موثّقة من مكتبة التطبيق تناسب كل حال وتفريج هم:`,
+    items: chosen.map((d) => ({
+      title: DUA_CATEGORIES.find((c) => c.id === d.category)?.title || 'دعاء موثّق',
+      text: d.text,
+      source: d.source,
+      authenticity: d.authenticity,
+      reason: d.meaning,
+    })),
+  };
+}
 
 export function AzkarView({
   onSaveBookmark,
@@ -46,7 +107,8 @@ export function AzkarView({
     setAiError('');
     setAiResult(null);
     if (!navigator.onLine) {
-      setAiError('البحث الذكي بالمشكلة يتطلب اتصالًا بالإنترنت؛ يمكنك تصفح الأذكار والأدعية أدناه دون إنترنت.');
+      setAiResult(findLocalDuas(query));
+      setAiError('أنت غير متصل بالإنترنت — عرضنا لك أدعية موثّقة من مكتبة التطبيق.');
       return;
     }
     setAiLoading(true);
@@ -64,7 +126,8 @@ export function AzkarView({
       if (!res.ok) throw new Error(json.error || 'تعذر البحث الآن.');
       setAiResult(json);
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'حدث خطأ.');
+      setAiResult(findLocalDuas(query));
+      setAiError(`${formatApiErrorMessage(err)} تم عرض أدعية موثّقة من مكتبة التطبيق بدلًا من ذلك.`);
     } finally {
       setAiLoading(false);
     }

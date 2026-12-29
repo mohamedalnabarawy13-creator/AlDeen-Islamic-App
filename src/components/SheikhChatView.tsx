@@ -13,7 +13,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { apiUrl, safeParseJson } from '../services/api';
+import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
 import { speakInstant, stopSpeech } from '../services/fastSpeech';
 import { storage } from '../services/storage';
 import { ChatMessage, ChatSession, UserSettings } from '../types/app';
@@ -550,7 +550,7 @@ export function SheikhChatView({
           persistSessions([targetSession, ...otherSessions]);
         }
       } else {
-        setError(e instanceof Error ? e.message : 'حدث خطأ أثناء الاتصال بالخادم.');
+        setError(formatApiErrorMessage(e, 'حدث خطأ أثناء الاتصال بالخادم.'));
         persistSessions([targetSession, ...otherSessions]);
       }
     } finally {

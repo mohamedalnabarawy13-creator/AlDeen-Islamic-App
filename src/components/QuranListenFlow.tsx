@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   Repeat,
+  Shuffle,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -82,6 +83,7 @@ export function QuranListenFlow({
   const [selectedMaqamId, setSelectedMaqamId] = useState<string>(
     settings.defaultMaqamId || 'nahawand'
   );
+  const [autoPickedMaqamName, setAutoPickedMaqamName] = useState<string>('');
 
   const [surahQuery, setSurahQuery] = useState('');
   const [reciterQuery, setReciterQuery] = useState('');
@@ -120,6 +122,18 @@ export function QuranListenFlow({
 
   const activeMaqam =
     sheikhMaqamat.find((m) => m.id === selectedMaqamId) || sheikhMaqamat[0] || MAQAMAT[0];
+
+  const handlePickBestMaqam = (openPlayer = false) => {
+    if (!sheikhMaqamat.length) return;
+    const pool = sheikhMaqamat.length > 1
+      ? sheikhMaqamat.filter((m) => m.id !== activeMaqam?.id)
+      : sheikhMaqamat;
+    const chosen = pool[Math.floor(Math.random() * pool.length)] || sheikhMaqamat[0];
+    setSelectedMaqamId(chosen.id);
+    onUpdateSettings({ defaultMaqamId: chosen.id });
+    setAutoPickedMaqamName(chosen.name);
+    if (openPlayer) setStep('player');
+  };
 
   // Use the exact attached video audio for Surah Al-Fatihah · Tajweed · Minshawi · Nahawand!
   const isSpecialLocalFatihah =
@@ -536,6 +550,7 @@ export function QuranListenFlow({
                     type="button"
                     onClick={() => {
                       setSelectedReciterId(r.id);
+                      setAutoPickedMaqamName('');
                       if (recMode === 'tarteel') {
                         onUpdateSettings({ defaultReciterId: r.id });
                         setStep('player');
@@ -593,6 +608,50 @@ export function QuranListenFlow({
             <p className="text-xs text-white/80">{reciter.verifiedMaqamNotes}</p>
           </div>
 
+          {/* Smart Auto/Best Maqam Picker for users unfamiliar with Maqamat */}
+          <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-l from-[#FBF6E8] to-[#F4E9CC] dark:from-[#162C22] dark:to-[#10211A] border-2 border-[#C5A059]/70 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm sm:text-base font-display font-bold text-[#064E3B] dark:text-[#F5DE9E] flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#B68D37] dark:text-[#F0D58B]" />
+                  <span>محتار بين المقامات؟ اختر لي أفضل مقام تلقائيًا</span>
+                </p>
+                <p className="text-xs text-[#4A5E56] dark:text-[#BACBC4]">
+                  نختار لك مقامًا جميلًا من مقامات {reciter.name} الموثّقة فقط، ويمكنك تغييره في أي وقت.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handlePickBestMaqam(false)}
+                className="min-h-[44px] px-4 rounded-xl bg-[#064E3B] text-[#F5DE9E] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow hover:brightness-110 transition-all"
+              >
+                <Shuffle className="w-4 h-4" />
+                <span>{autoPickedMaqamName ? 'غيّر لمقام آخر' : 'اختيار أفضل مقام'}</span>
+              </button>
+            </div>
+
+            {autoPickedMaqamName && activeMaqam && (
+              <div className="pt-3 border-t border-[#C5A059]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+                    تم اختيار لك مقام {autoPickedMaqamName}
+                  </p>
+                  <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE]">
+                    {activeMaqam.mood} — {activeMaqam.description}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep('player')}
+                  className="min-h-[42px] px-4 rounded-xl bg-[#C5A059] text-[#05231B] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer hover:brightness-105"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>تشغيل بهذا المقام</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {sheikhMaqamat.map((m) => {
               const isSelected = m.id === activeMaqam?.id;
@@ -606,6 +665,7 @@ export function QuranListenFlow({
                   type="button"
                   onClick={() => {
                     setSelectedMaqamId(m.id);
+                    setAutoPickedMaqamName('');
                     onUpdateSettings({ defaultMaqamId: m.id });
                     setStep('player');
                   }}
@@ -732,6 +792,12 @@ export function QuranListenFlow({
                 </button>
               </div>
 
+              {autoPickedMaqamName && recMode === 'tajweed' && activeMaqam && (
+                <div className="rounded-xl px-4 py-2.5 bg-[#F6F0E1] dark:bg-[#162C22] border border-[#C5A059]/60 text-xs sm:text-sm text-[#064E3B] dark:text-[#F5DE9E] font-bold text-center">
+                  تم اختيار لك مقام {autoPickedMaqamName} ({activeMaqam.mood})
+                </div>
+              )}
+
               {audioError && (
                 <p className="text-xs text-center text-amber-700 dark:text-amber-400">{audioError}</p>
               )}
@@ -816,13 +882,25 @@ export function QuranListenFlow({
                     تغيير الشيخ
                   </button>
                   {recMode === 'tajweed' && (
-                    <button
-                      type="button"
-                      onClick={() => setStep('maqam')}
-                      className="px-3 py-1.5 rounded-lg border border-[#C5A059] text-[#8A6721] dark:text-[#DFC389] text-xs cursor-pointer"
-                    >
-                      تغيير المقام
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setStep('maqam')}
+                        className="px-3 py-1.5 rounded-lg border border-[#C5A059] text-[#8A6721] dark:text-[#DFC389] text-xs cursor-pointer"
+                      >
+                        تغيير المقام
+                      </button>
+                      {sheikhMaqamat.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handlePickBestMaqam(false)}
+                          className="px-3 py-1.5 rounded-lg bg-[#064E3B]/10 dark:bg-[#C5A059]/15 border border-[#C5A059]/60 text-[#064E3B] dark:text-[#F5DE9E] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Shuffle className="w-3.5 h-3.5" />
+                          <span>مقام عشوائي</span>
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
 

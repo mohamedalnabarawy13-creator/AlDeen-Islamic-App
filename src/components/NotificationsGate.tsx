@@ -1,15 +1,28 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  BatteryCharging,
   Bell,
   BookOpen,
   CheckCircle2,
+  Clock,
   GraduationCap,
+  RefreshCw,
   Repeat,
+  Settings,
   ShieldCheck,
 } from 'lucide-react';
 import { APP_ASSETS } from '../data/assets';
-import { ensureNativeNotificationReady, isNativeNotificationsAvailable } from '../services/nativeNotifications';
+import {
+  AndroidPermissionHealth,
+  ensureNativeNotificationReady,
+  getAndroidPermissionHealth,
+  isNativeNotificationsAvailable,
+  openAndroidAppSettings,
+  openAndroidBatterySettings,
+  openAndroidExactAlarmSettings,
+  openAndroidNotificationSettings,
+} from '../services/nativeNotifications';
 import { UserSettings } from '../types/app';
 
 const NOTIFICATIONS_GATE_KEY = 'aldeen_notifications_gate_v1';
@@ -36,6 +49,7 @@ export function NotificationsGate({
   const [tajweedOn, setTajweedOn] = useState(true);
   const [khatmaOn, setKhatmaOn] = useState(true);
   const [requesting, setRequesting] = useState(false);
+  const [health, setHealth] = useState<AndroidPermissionHealth | null>(null);
   const [status, setStatus] = useState<'idle' | 'granted' | 'denied'>(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
       if (Notification.permission === 'granted') return 'granted';
@@ -43,27 +57,67 @@ export function NotificationsGate({
     }
     return 'idle';
   });
+  const [settingsOpenedHint, setSettingsOpenedHint] = useState('');
 
-  const finishGate = (notifGranted: boolean) => {
-    onUpdateSettings({
-      notificationsEnabled: notifGranted,
-      prayerModes: adhanOn
-        ? { Fajr: 'full', Dhuhr: 'full', Asr: 'full', Maghrib: 'full', Isha: 'full' }
-        : settings.prayerModes,
-      dhikrReminderEnabled: dhikrOn,
-      tajweedReminderEnabled: tajweedOn,
-      khatmaReminderEnabled: khatmaOn,
-    });
-    try {
-      localStorage.setItem(NOTIFICATIONS_GATE_KEY, 'true');
-    } catch {
-      // ignore
+  const finishGate = useCallback(
+    (notifGranted: boolean) => {
+      onUpdateSettings({
+        notificationsEnabled: notifGranted,
+        prayerModes: adhanOn
+          ? { Fajr: 'full', Dhuhr: 'full', Asr: 'full', Maghrib: 'full', Isha: 'full' }
+          : settings.prayerModes,
+        dhikrReminderEnabled: dhikrOn,
+        tajweedReminderEnabled: tajweedOn,
+        khatmaReminderEnabled: khatmaOn,
+      });
+      try {
+        localStorage.setItem(NOTIFICATIONS_GATE_KEY, 'true');
+      } catch {
+        // ignore
+      }
+      onComplete();
+    },
+    [adhanOn, dhikrOn, khatmaOn, onComplete, onUpdateSettings, settings.prayerModes, tajweedOn]
+  );
+
+  const recheckHealth = useCallback(async (autoAdvanceIfReady = false) => {
+    const h = await getAndroidPermissionHealth();
+    setHealth(h);
+    if (h.notificationsEnabled) {
+      setStatus('granted');
+      setSettingsOpenedHint('');
+      if (
+        autoAdvanceIfReady &&
+        (!h.isAndroidBridge || (h.canScheduleExactAlarms && h.ignoringBattery))
+      ) {
+        window.setTimeout(() => finishGate(true), 500);
+      }
     }
-    onComplete();
-  };
+    return h;
+  }, [finishGate]);
+
+  // Check real OS permission status on mount and whenever returning from Android Settings
+  useEffect(() => {
+    void recheckHealth(false);
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') {
+        void recheckHealth(true);
+      }
+    };
+    const onFocus = () => {
+      void recheckHealth(true);
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [recheckHealth]);
 
   const handleEnableAll = async () => {
     setRequesting(true);
+    setSettingsOpenedHint('');
     let granted = false;
 
     try {
@@ -80,17 +134,54 @@ export function NotificationsGate({
       }
     } catch {
       // ignore browser restriction
-    } finally {
-      setRequesting(false);
     }
 
-    if (granted) {
+    const latestHealth = await recheckHealth(false);
+    setRequesting(false);
+
+    if (granted || latestHealth.notificationsEnabled) {
       setStatus('granted');
-      window.setTimeout(() => finishGate(true), 650);
+      const needsAndroidFollowUp =
+        latestHealth.isAndroidBridge &&
+        (!latestHealth.canScheduleExactAlarms || !latestHealth.ignoringBattery);
+      if (!needsAndroidFollowUp) {
+        window.setTimeout(() => finishGate(true), 600);
+      }
     } else {
       setStatus('denied');
+      // On APK with bridge, if user tapped enable while blocked at OS level, offer direct jump
+      if (latestHealth.isAndroidBridge) {
+        const opened = openAndroidNotificationSettings();
+        if (opened) {
+          setSettingsOpenedHint('تم فتح إعدادات إشعارات التطبيق في هاتفك — فعّل الإذن ثم عد للتطبيق.');
+        }
+      }
     }
   };
+
+  const handleOpenNotifSettings = () => {
+    if (openAndroidNotificationSettings() || openAndroidAppSettings()) {
+      setSettingsOpenedHint('تم توجيهك إلى إعدادات إشعارات التطبيق. فعّل السماح بالإشعارات ثم ارجع هنا.');
+    } else {
+      setSettingsOpenedHint('اضغط أيقونة القفل بجوار عنوان الموقع في المتصفح ← الإشعارات ← سماح، ثم اضغط إعادة الفحص.');
+    }
+  };
+
+  const handleOpenExactAlarmSettings = () => {
+    if (openAndroidExactAlarmSettings() || openAndroidAppSettings()) {
+      setSettingsOpenedHint('فعّل خيار «التنبيهات والتذكيرات / المنبهات الدقيقة» ليعمل الأذان في الثانية المحددة.');
+    }
+  };
+
+  const handleOpenBatterySettings = () => {
+    if (openAndroidBatterySettings() || openAndroidAppSettings()) {
+      setSettingsOpenedHint('اختر تطبيق «الدين الإسلامي» واضبطه على «غير مقيّد / بدون تحسين للبطارية» لضمان عمل الأذان والتطبيق مغلق.');
+    }
+  };
+
+  const needsExactAlarmFix = Boolean(health?.isAndroidBridge && !health.canScheduleExactAlarms);
+  const needsBatteryFix = Boolean(health?.isAndroidBridge && !health.ignoringBattery);
+  const allReady = status === 'granted' && !needsExactAlarmFix && !needsBatteryFix;
 
   const items = [
     {
@@ -132,7 +223,7 @@ export function NotificationsGate({
       dir="rtl"
       className="fixed inset-0 z-[105] min-h-[100dvh] w-full bg-gradient-to-b from-[#04281E] via-[#064333] to-[#031B14] text-white flex flex-col items-center justify-center p-5 islamic-geo-bg overflow-y-auto"
     >
-      <div className="w-full max-w-md rounded-3xl bg-[#05231B]/92 border-2 border-[#C5A059]/60 shadow-2xl p-6 space-y-5 my-auto">
+      <div className="w-full max-w-md rounded-3xl bg-[#05231B]/92 border-2 border-[#C5A059]/60 shadow-2xl p-6 space-y-4 my-auto">
         <div className="text-center space-y-2.5">
           <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-[#DFC389] mx-auto shadow-lg">
             <img src={APP_ASSETS.appIcon} alt="الدين الإسلامي" className="w-full h-full object-cover" />
@@ -145,7 +236,7 @@ export function NotificationsGate({
           </p>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {items.map((it) => {
             const Icon = it.icon;
             return (
@@ -153,7 +244,7 @@ export function NotificationsGate({
                 key={it.id}
                 type="button"
                 onClick={it.toggle}
-                className={`w-full p-3.5 rounded-2xl border text-right flex items-center gap-3 cursor-pointer transition-all ${
+                className={`w-full p-3 rounded-2xl border text-right flex items-center gap-3 cursor-pointer transition-all ${
                   it.checked
                     ? 'bg-[#0A4A38]/80 border-[#DFC389]/65'
                     : 'bg-black/25 border-white/15 opacity-75'
@@ -180,30 +271,106 @@ export function NotificationsGate({
 
         {status === 'granted' && (
           <div className="rounded-xl bg-emerald-900/60 border border-emerald-400/50 p-3 text-xs text-emerald-200 flex items-center gap-2 justify-center font-bold">
-            <ShieldCheck className="w-4 h-4" />
-            <span>تم تفعيل الإشعارات بنجاح! جارٍ الانتقال لتنزيل البيانات...</span>
-          </div>
-        )}
-
-        {status === 'denied' && (
-          <div className="rounded-xl bg-amber-950/65 border border-amber-400/45 p-3 text-xs text-amber-100 flex items-start gap-2 leading-6">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+            <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>
-              المتصفح الحالي حظر طلب الإشعارات أو لم تمنح الإذن بعد. يمكنك السماح بها من إعدادات الهاتف/المتصفح (أو استخدام نسخة APK حيث تعمل المنبهات الدقيقة بالكامل).
+              {allReady
+                ? 'تم تفعيل الإشعارات بنجاح! جارٍ المتابعة...'
+                : 'تم تفعيل الإشعارات الأساسية بنجاح — اضبط الإعدادات الإضافية بالأسفل لأذان أدق:'}
             </span>
           </div>
         )}
 
-        <div className="space-y-2.5 pt-1">
-          <button
-            type="button"
-            disabled={requesting || status === 'granted'}
-            onClick={handleEnableAll}
-            className="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-base font-bold flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105 disabled:opacity-70"
-          >
-            <Bell className="w-5 h-5" />
-            <span>{requesting ? 'جارٍ طلب الإذن...' : 'تفعيل جميع الإشعارات والمتابعة'}</span>
-          </button>
+        {status === 'denied' && (
+          <div className="rounded-2xl bg-amber-950/75 border border-amber-400/55 p-3.5 text-xs text-amber-100 space-y-2.5 leading-6">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+              <span>
+                إذن الإشعارات موقوف أو محظور حاليًا. اضغط الزر بالأسفل للانتقال مباشرةً إلى إعدادات الإشعارات وتفعيلها ثم عد للتطبيق.
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleOpenNotifSettings}
+                className="min-h-[42px] px-3 rounded-xl bg-amber-400 text-[#1F1602] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+                <span>فتح إعدادات الإشعارات</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void recheckHealth(true)}
+                className="min-h-[42px] px-3 rounded-xl border border-amber-300/50 text-amber-100 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer hover:bg-amber-400/10"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>أعد الفحص الآن</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Android 12+ exact alarm & battery guidance */}
+        {(needsExactAlarmFix || needsBatteryFix) && (
+          <div className="rounded-2xl bg-black/35 border border-[#DFC389]/45 p-3.5 space-y-2 text-xs">
+            <p className="font-bold text-[#F5DE9E]">
+              خطوات سريعة لضمان عمل الأذان والتطبيق مغلق:
+            </p>
+            {needsExactAlarmFix && (
+              <button
+                type="button"
+                onClick={handleOpenExactAlarmSettings}
+                className="w-full min-h-[42px] px-3 rounded-xl bg-[#DFC389]/15 border border-[#DFC389]/45 text-white flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-2 font-semibold">
+                  <Clock className="w-4 h-4 text-[#F0D58B]" />
+                  <span>تفعيل المنبهات الدقيقة</span>
+                </span>
+                <span className="text-[11px] text-[#F0D58B] font-bold">فتح الإعدادات ←</span>
+              </button>
+            )}
+            {needsBatteryFix && (
+              <button
+                type="button"
+                onClick={handleOpenBatterySettings}
+                className="w-full min-h-[42px] px-3 rounded-xl bg-[#DFC389]/15 border border-[#DFC389]/45 text-white flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-2 font-semibold">
+                  <BatteryCharging className="w-4 h-4 text-[#F0D58B]" />
+                  <span>استثناء من توفير البطارية</span>
+                </span>
+                <span className="text-[11px] text-[#F0D58B] font-bold">فتح الإعدادات ←</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {settingsOpenedHint && (
+          <p className="text-[11px] text-[#F5DE9E] text-center leading-5 bg-white/5 rounded-xl px-3 py-2 border border-white/15">
+            {settingsOpenedHint}
+          </p>
+        )}
+
+        <div className="space-y-2 pt-1">
+          {status === 'granted' ? (
+            <button
+              type="button"
+              onClick={() => finishGate(true)}
+              className="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-base font-bold flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105"
+            >
+              <CheckCircle2 className="w-5 h-5" />
+              <span>دخول التطبيق الآن</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={requesting}
+              onClick={handleEnableAll}
+              className="w-full min-h-[52px] rounded-2xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-base font-bold flex items-center justify-center gap-2 shadow-lg cursor-pointer hover:brightness-105 disabled:opacity-70"
+            >
+              <Bell className="w-5 h-5" />
+              <span>{requesting ? 'جارٍ طلب الإذن...' : 'تفعيل جميع الإشعارات والمتابعة'}</span>
+            </button>
+          )}
 
           {status === 'denied' && (
             <button

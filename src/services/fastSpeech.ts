@@ -148,21 +148,29 @@ function speakArabicImmediate(
     callbacks.onLoading?.(false);
     callbacks.onStart?.();
     startTimerWordSync();
-    nativeTts
-      .speak({ text, lang: 'ar-EG', rate: safeRate, pitch: 1.0 })
-      .then(() => {
-        if (sessionId !== activeSessionId) return;
-        if (activeTimer !== null) {
-          window.clearInterval(activeTimer);
-          activeTimer = null;
-        }
-        callbacks.onWordIndex?.(Math.max(0, words.length - 1), words.length);
-        callbacks.onEnd?.();
-      })
-      .catch(() => {
-        if (sessionId !== activeSessionId) return;
-        fallbackSilent();
-      });
+    const tryNative = (langs: string[], idx = 0) => {
+      if (sessionId !== activeSessionId) return;
+      nativeTts
+        .speak!({ text, lang: langs[idx], rate: safeRate, pitch: 1.0 })
+        .then(() => {
+          if (sessionId !== activeSessionId) return;
+          if (activeTimer !== null) {
+            window.clearInterval(activeTimer);
+            activeTimer = null;
+          }
+          callbacks.onWordIndex?.(Math.max(0, words.length - 1), words.length);
+          callbacks.onEnd?.();
+        })
+        .catch(() => {
+          if (sessionId !== activeSessionId) return;
+          if (idx + 1 < langs.length) {
+            tryNative(langs, idx + 1);
+          } else {
+            fallbackSilent();
+          }
+        });
+    };
+    tryNative(['ar-EG', 'ar-SA', 'ar']);
     return;
   }
 
@@ -358,11 +366,15 @@ export async function fetchTtsBlobUrl(
         body: JSON.stringify({ text: cleaned, voice, style }),
         signal: ctrl.signal,
       });
+    } catch (fetchErr) {
+      // Short cooldown on unreachable/CORS error so fallback voice fires immediately next time
+      ttsCooldownUntil = Math.max(ttsCooldownUntil, Date.now() + 25_000);
+      throw fetchErr;
     } finally {
       window.clearTimeout(timer);
     }
     if (!res.ok) {
-      if (res.status === 429 || res.status >= 500) {
+      if (res.status === 429 || res.status === 404 || res.status >= 500) {
         const headerSec = Number(res.headers.get('Retry-After') || 0);
         let bodySec = 0;
         try {
@@ -374,7 +386,7 @@ export async function fetchTtsBlobUrl(
         const waitSec =
           res.status === 429
             ? Math.max(60, Math.min(3600, bodySec || headerSec || 300))
-            : 45;
+            : 30;
         ttsCooldownUntil = Date.now() + waitSec * 1000;
       }
       throw new Error(`tts_http_${res.status}`);

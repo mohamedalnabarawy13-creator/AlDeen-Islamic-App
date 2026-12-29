@@ -108,33 +108,32 @@ export function RadioView({ onBack }: { onBack?: () => void }) {
     setActive(station);
     setStatus('connecting');
     const safeUrl = station.url.replace(/^http:\/\//i, 'https://');
+    const isKnownCorsStream = safeUrl.includes('qurango.net');
 
-    // Only attach Web Audio GainNode boost if the station actually allows CORS,
-    // otherwise MediaElementAudioSourceNode would mute cross-origin audio in Chromium.
-    if (!sourceRef.current) {
-      let corsOk = false;
+    // Use Web Audio GainNode boost ONLY on verified CORS streams; if the user switches to a
+    // non-CORS stream or WebView refuses it, fall back cleanly to direct audio playback.
+    if (isKnownCorsStream && !sourceRef.current) {
       try {
-        const ctrl = new AbortController();
-        const t = window.setTimeout(() => ctrl.abort(), 1600);
-        const probe = await fetch(safeUrl, { method: 'HEAD', mode: 'cors', signal: ctrl.signal });
-        window.clearTimeout(t);
-        corsOk = probe.ok || probe.type === 'cors';
-      } catch {
-        corsOk = false;
-      }
-      if (corsOk) {
         el.crossOrigin = 'anonymous';
         ensureBoostNode(el);
-      } else {
+      } catch {
         el.removeAttribute('crossorigin');
       }
+    } else if (!sourceRef.current) {
+      el.removeAttribute('crossorigin');
     }
 
     el.src = safeUrl;
     applyVolume(volume);
     el.load();
+
     el.play()
-      .then(() => setStatus('playing'))
+      .then(() => {
+        if (audioCtxRef.current?.state === 'suspended') {
+          audioCtxRef.current.resume().catch(() => {});
+        }
+        setStatus('playing');
+      })
       .catch(() => {
         if (el.hasAttribute('crossorigin')) {
           el.removeAttribute('crossorigin');

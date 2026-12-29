@@ -1,19 +1,27 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertCircle,
+  BatteryCharging,
   Bell,
   Bookmark,
+  CheckCircle2,
   ChevronLeft,
+  Clock,
   Download,
   ExternalLink,
+  Mic,
   Moon,
   MousePointerClick,
+  RefreshCw,
   RotateCcw,
   Search,
   Settings,
+  ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
   Volume2,
+  Wifi,
 } from 'lucide-react';
 import { CITIES, getCityById } from '../data/cities';
 import { ENCYCLOPEDIA_TOPICS, STORIES_DATA, TAJWEED_LESSONS } from '../data/contentData';
@@ -21,6 +29,19 @@ import { DUAS_LIST } from '../data/duasData';
 import { HADITH_LIST } from '../data/hadithData';
 import { RECITERS, SURAHS } from '../data/quranMeta';
 import { WORSHIP_GUIDES } from '../data/worshipData';
+import {
+  AiServerHealth,
+  AndroidPermissionHealth,
+  checkAiServerHealth,
+  ensureNativeNotificationReady,
+  getAndroidPermissionHealth,
+  isNativeNotificationsAvailable,
+  openAndroidAppSettings,
+  openAndroidBatterySettings,
+  openAndroidExactAlarmSettings,
+  openAndroidNotificationSettings,
+  requestMicrophonePermissionSafe,
+} from '../services/nativeNotifications';
 import { formatBytes, removeDownloadedAudio, storage } from '../services/storage';
 import {
   AppScreen,
@@ -394,6 +415,10 @@ export function SettingsView({
     <div className="space-y-5 pb-10 max-w-3xl mx-auto">
       <PageHeader title="الإعدادات" subtitle="تخصيص كامل لتطبيق الدين الإسلامي" onBack={onBack} />
 
+      <PermissionsHealthCard
+        onNotificationsVerified={(ok) => onUpdateSettings({ notificationsEnabled: ok })}
+      />
+
       <div className="rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 divide-y divide-[#064E3B]/10 dark:divide-white/10">
         {/* Profile: Name, Age & Gender */}
         <div className="p-5 space-y-4">
@@ -727,6 +752,258 @@ export function SettingsView({
           <p><strong>المساعدة والمصادر:</strong> النص القرآني والتفسير عبر AlQuran Cloud، التلاوات والإذاعات المباشرة عبر MP3Quran، مواقيت الصلاة عبر Aladhan (الهيئة المصرية العامة للمساحة) مع حساب فلكي محلي دون إنترنت.</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+function PermissionsHealthCard({
+  onNotificationsVerified,
+}: {
+  onNotificationsVerified: (ok: boolean) => void;
+}) {
+  const [perm, setPerm] = useState<AndroidPermissionHealth | null>(null);
+  const [ai, setAi] = useState<AiServerHealth | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [hint, setHint] = useState('');
+  const notifyRef = React.useRef(onNotificationsVerified);
+  notifyRef.current = onNotificationsVerified;
+  const lastNotifRef = React.useRef<boolean | null>(null);
+
+  const runCheck = useCallback(async () => {
+    setChecking(true);
+    try {
+      const [p, s] = await Promise.all([
+        getAndroidPermissionHealth(),
+        checkAiServerHealth(),
+      ]);
+      setPerm(p);
+      setAi(s);
+      if (lastNotifRef.current !== p.notificationsEnabled) {
+        lastNotifRef.current = p.notificationsEnabled;
+        notifyRef.current(p.notificationsEnabled);
+      }
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void runCheck();
+    const onReturn = () => {
+      if (document.visibilityState === 'visible') {
+        void runCheck();
+      }
+    };
+    const onFocus = () => {
+      void runCheck();
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [runCheck]);
+
+  const fixNotifications = async () => {
+    setHint('');
+    let ok = false;
+    if (isNativeNotificationsAvailable()) {
+      ok = await ensureNativeNotificationReady();
+    } else if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        const res = await Notification.requestPermission();
+        ok = res === 'granted';
+      } catch {
+        ok = false;
+      }
+    }
+    if (!ok) {
+      if (openAndroidNotificationSettings() || openAndroidAppSettings()) {
+        setHint('تم فتح إعدادات إشعارات التطبيق — فعّل السماح بالإشعارات ثم ارجع للتطبيق.');
+      } else {
+        setHint('افتح أيقونة القفل في المتصفح ← الإشعارات ← سماح، ثم اضغط إعادة الفحص.');
+      }
+    }
+    await runCheck();
+  };
+
+  const fixMic = async () => {
+    setHint('');
+    const result = await requestMicrophonePermissionSafe();
+    if (result !== 'granted') {
+      if (openAndroidAppSettings()) {
+        setHint('تم فتح إعدادات التطبيق — ادخل على «الأذونات» ← «الميكروفون» واختر السماح.');
+      } else {
+        setHint('اسمح باستخدام الميكروفون من إعدادات المتصفح لتفعيل التسميع وتقييم الحفظ.');
+      }
+    }
+    await runCheck();
+  };
+
+  const fixExactAlarms = () => {
+    setHint('');
+    if (openAndroidExactAlarmSettings() || openAndroidAppSettings()) {
+      setHint('فعّل «التنبيهات والتذكيرات / المنبهات الدقيقة» ليصدر الأذان في الثانية المحددة.');
+    }
+  };
+
+  const fixBattery = () => {
+    setHint('');
+    if (openAndroidBatterySettings() || openAndroidAppSettings()) {
+      setHint('اختر «الدين الإسلامي» واضبطه على «غير مقيّد» لضمان عمل الأذان والتطبيق مغلق.');
+    }
+  };
+
+  const rows: Array<{
+    id: string;
+    label: string;
+    ok: boolean;
+    detail: string;
+    icon: React.ComponentType<{ className?: string }>;
+    actionLabel?: string;
+    onAction?: () => void;
+    show: boolean;
+  }> = [
+    {
+      id: 'notif',
+      label: 'الإشعارات والأذان',
+      ok: Boolean(perm?.notificationsEnabled),
+      detail: perm?.notificationsEnabled
+        ? 'مفعّلة وتعمل في وقتها.'
+        : 'موقوفة — اضغط لتفعيلها أو فتح إعدادات الإشعارات.',
+      icon: Bell,
+      actionLabel: 'فتح الإعدادات',
+      onAction: () => void fixNotifications(),
+      show: true,
+    },
+    {
+      id: 'exact',
+      label: 'المنبهات الدقيقة (للأذان)',
+      ok: perm ? perm.canScheduleExactAlarms : true,
+      detail: perm?.canScheduleExactAlarms
+        ? 'مفعّلة — يصدر الأذان في لحظته.'
+        : 'مقيّدة — قد يتأخر الأذان إذا لم تُفعّل.',
+      icon: Clock,
+      actionLabel: 'تفعيل الآن',
+      onAction: fixExactAlarms,
+      show: Boolean(perm?.isAndroidBridge),
+    },
+    {
+      id: 'battery',
+      label: 'العمل في الخلفية (البطارية)',
+      ok: perm ? perm.ignoringBattery : true,
+      detail: perm?.ignoringBattery
+        ? 'مستثنى من توفير البطارية.'
+        : 'مقيّد بالبطارية — قد يوقف النظام الأذان والتطبيق مغلق.',
+      icon: BatteryCharging,
+      actionLabel: 'فتح الإعدادات',
+      onAction: fixBattery,
+      show: Boolean(perm?.isAndroidBridge),
+    },
+    {
+      id: 'mic',
+      label: 'الميكروفون (التسميع والحفظ)',
+      ok: Boolean(perm?.micGranted),
+      detail: perm?.micGranted
+        ? 'مسموح — جاهز للتسميع وتقييم الحفظ.'
+        : 'غير مفعّل بعد — اضغط لمنح الإذن عند التسميع.',
+      icon: Mic,
+      actionLabel: 'تفعيل / إعدادات',
+      onAction: () => void fixMic(),
+      show: true,
+    },
+    {
+      id: 'ai',
+      label: 'خادم الذكاء الاصطناعي والصوت',
+      ok: Boolean(ai?.ok && ai?.hasKey),
+      detail: ai ? ai.message : 'جارٍ فحص الاتصال...',
+      icon: Wifi,
+      actionLabel: ai && !(ai.ok && ai.hasKey) ? 'إعادة المحاولة' : undefined,
+      onAction: ai && !(ai.ok && ai.hasKey) ? () => void runCheck() : undefined,
+      show: true,
+    },
+  ];
+
+  const hasAnyIssue = rows.some((r) => r.show && !r.ok);
+
+  return (
+    <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/15 dark:border-white/10 space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {hasAnyIssue ? (
+            <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+          ) : (
+            <ShieldCheck className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+          )}
+          <div>
+            <h2 className="text-sm font-display font-bold">فحص الصلاحيات واتصال التطبيق</h2>
+            <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
+              {hasAnyIssue
+                ? 'اضغط على أي عنصر يحتاج إصلاح ليفتح لك الإعداد الصحيح مباشرة.'
+                : 'كل الصلاحيات واتصال الذكاء الاصطناعي تعمل بشكل ممتاز.'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void runCheck()}
+          disabled={checking}
+          className="px-3 py-1.5 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
+          <span>إعادة الفحص</span>
+        </button>
+      </div>
+
+      <div className="divide-y divide-[#064E3B]/8 dark:divide-white/8">
+        {rows.filter((r) => r.show).map((row) => {
+          const Icon = row.icon;
+          return (
+            <div key={row.id} className="py-2.5 flex items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                    row.ok
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold flex items-center gap-1.5">
+                    <span>{row.label}</span>
+                    {row.ok ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    )}
+                  </p>
+                  <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7] leading-5">
+                    {row.detail}
+                  </p>
+                </div>
+              </div>
+              {!row.ok && row.onAction && row.actionLabel && (
+                <button
+                  type="button"
+                  onClick={row.onAction}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  {row.actionLabel}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {hint && (
+        <p className="text-[11px] text-[#8A6721] dark:text-[#F5DE9E] bg-[#FBF8EF] dark:bg-white/5 border border-[#C5A059]/35 rounded-xl px-3 py-2 leading-5">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

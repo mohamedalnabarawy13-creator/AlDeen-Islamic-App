@@ -18,7 +18,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { MEMORIZE_PASSAGES, TAJWEED_LESSONS, TajweedLesson } from '../data/contentData';
-import { apiUrl, safeParseJson } from '../services/api';
+import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
 import { speakInstant, splitArabicWords, stopSpeech } from '../services/fastSpeech';
 import { storage } from '../services/storage';
 import { UserSettings } from '../types/app';
@@ -699,12 +699,110 @@ export function MemorizeView({
 
   // Voice recording for real transcription via Gemini 3.5 Transcribe
   const [recording, setRecording] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+  const [audioLevels, setAudioLevels] = useState<number[]>(() => Array(14).fill(12));
   const [transcribing, setTranscribing] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+  const meterCtxRef = useRef<AudioContext | null>(null);
+  const meterRafRef = useRef<number | null>(null);
+  const recTimerRef = useRef<number | null>(null);
+
+  const stopMeter = useCallback(() => {
+    if (meterRafRef.current !== null) {
+      cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    if (recTimerRef.current !== null) {
+      window.clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
+    }
+    if (meterCtxRef.current) {
+      meterCtxRef.current.close().catch(() => {});
+      meterCtxRef.current = null;
+    }
+    setAudioLevels(Array(14).fill(12));
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopMeter();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, [stopMeter]);
+
+  const startMeter = (stream: MediaStream) => {
+    stopMeter();
+    setRecordingSec(0);
+    recTimerRef.current = window.setInterval(() => setRecordingSec((s) => s + 1), 1000);
+    try {
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      meterCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        analyser.getByteFrequencyData(data);
+        const bars = Array.from({ length: 14 }, (_, i) => {
+          const val = data[i % data.length] || 0;
+          return Math.max(12, Math.min(100, Math.round((val / 255) * 100)));
+        });
+        setAudioLevels(bars);
+        meterRafRef.current = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {
+      // ignore if AudioContext unavailable
+    }
+  };
 
   const passage = MEMORIZE_PASSAGES.find((p) => p.id === selectedId) || MEMORIZE_PASSAGES[0];
+
+  const buildLocalJudgeResult = (transcriptText: string): JudgingResult => {
+    const expectedNorm = normalizeArabic(passage.text).split(' ').filter(Boolean);
+    const userNorm = normalizeArabic(transcriptText).split(' ').filter(Boolean);
+    let matches = 0;
+    const missed: string[] = [];
+    const expectedOrig = passage.text.split(' ');
+    expectedNorm.forEach((w, idx) => {
+      if (userNorm[idx] === w || userNorm.includes(w)) {
+        matches += 1;
+      } else if (missed.length < 3 && expectedOrig[idx]) {
+        missed.push(expectedOrig[idx]);
+      }
+    });
+    const ratio = expectedNorm.length ? Math.round((matches / expectedNorm.length) * 100) : 0;
+    const memScore = Math.max(0, Math.min(100, ratio));
+    const tarteelEst = Math.max(0, Math.min(100, Math.round(memScore * 0.92)));
+    const tajweedEst = Math.max(0, Math.min(100, Math.round(memScore * 0.85)));
+    return {
+      memorizationScore: memScore,
+      tarteelScore: tarteelEst,
+      tajweedScore: tajweedEst,
+      finalScore: Math.round((memScore + tarteelEst + tajweedEst) / 3),
+      strengths: [
+        memScore >= 80 ? 'حفظ متقن وتطابق قوي مع نص الآيات.' : 'بداية طيبة ومحاولتك للمراجعة مأجورة بإذن الله.',
+        'تم حفظ ومقارنة كلماتك داخل التطبيق بدقة.',
+      ],
+      improvements: missed.length
+        ? [`راجع هذه الكلمات بدقة: ${missed.join(' ، ')}`, 'أعد التلاوة بهدوء وتأكد من مخارج الحروف والمدود.']
+        : ['حافظ على المراجعة اليومية واستمع لقارئ متقن لتثبيت التجويد.'],
+      summaryNote:
+        memScore >= 85
+          ? 'ما شاء الله! تقييم ممتاز جدًا لحفظك، واصل المراجعة.'
+          : 'أحسنت المحاولة! ركّز على الكلمات المحددة وأعد التسميع مرة أخرى.',
+      honestyDisclaimer:
+        'تم الحساب محليًا لأن خادم الذكاء الاصطناعي غير متاح حاليًا؛ التقييم تقريبي ولا يغني عن العرض على شيخ مجاز.',
+    };
+  };
 
   const checkText = (inputText: string) => {
     const expectedWords = passage.text.split(' ');
@@ -749,37 +847,64 @@ export function MemorizeView({
       if (!res.ok) throw new Error(json.error || 'تعذر تقييم التلاوة حاليًا.');
       setJudgeResult(json);
     } catch (e) {
-      setVoiceError(e instanceof Error ? e.message : 'حدث خطأ أثناء التحكيم.');
+      setJudgeResult(buildLocalJudgeResult(transcriptText));
+      setVoiceError(`${formatApiErrorMessage(e)} تم عرض تقييم فوري محلي بدلًا من ذلك.`);
     } finally {
       setJudging(false);
     }
   };
 
+  const pickSupportedMimeType = (): string | undefined => {
+    if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return undefined;
+    const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+    return candidates.find((m) => MediaRecorder.isTypeSupported(m));
+  };
+
+  const formatRecTime = (sec: number) =>
+    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
   const toggleRecording = async (forJudge: boolean) => {
     setVoiceError('');
     if (recording && recorderRef.current) {
-      recorderRef.current.stop();
+      stopMeter();
+      try {
+        recorderRef.current.stop();
+      } catch {
+        // ignore
+      }
       setRecording(false);
       return;
     }
     if (!navigator.onLine) {
-      setVoiceError('التسجيل والتقييم الصوتي يحتاج اتصالًا بالإنترنت.');
+      setVoiceError('التفريغ الصوتي يحتاج اتصالًا بالإنترنت؛ يمكنك كتابة الآيات يدويًا لتقييم حفظك فورًا دون إنترنت.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError('الميكروفون غير مدعوم في هذا المتصفح، يمكنك كتابة التلاوة يدويًا للتحقق.');
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
+      streamRef.current = stream;
+      const mimeType = pickSupportedMimeType();
+      const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       chunksRef.current = [];
       rec.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
       };
-      rec.onstop = async () => {
+      rec.onstop = () => {
+        stopMeter();
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: rec.mimeType || 'audio/webm' });
+        streamRef.current = null;
+        const blob = new Blob(chunksRef.current, { type: rec.mimeType || mimeType || 'audio/webm' });
+        if (blob.size < 400) {
+          setVoiceError('التسجيل قصير جدًا أو لم يُلتقط صوت. اضغط التسجيل واقرأ بصوت واضح.');
+          return;
+        }
         setTranscribing(true);
-        try {
-          const reader = new FileReader();
-          reader.onloadend = async () => {
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          try {
             const base64 = String(reader.result || '').split(',')[1];
             const res = await fetch(apiUrl('/api/audio/transcribe-memorization'), {
               method: 'POST',
@@ -788,25 +913,29 @@ export function MemorizeView({
             });
             const json = await safeParseJson<{ transcript?: string; error?: string }>(res);
             if (!res.ok) throw new Error(json.error || 'تعذر تفريغ التلاوة.');
-            const tr = json.transcript || '';
+            const tr = (json.transcript || '').trim();
             setTyped(tr);
             setTranscribing(false);
             if (tr) {
               checkText(tr);
               if (forJudge) await runJudge(tr);
+            } else {
+              setVoiceError('لم يُتعرف على كلام واضح، جرّب الاقتراب من الميكروفون وإعادة القراءة.');
             }
-          };
-          reader.readAsDataURL(blob);
-        } catch (err) {
-          setVoiceError(err instanceof Error ? err.message : 'حدث خطأ.');
-          setTranscribing(false);
-        }
+          } catch (err) {
+            setVoiceError(formatApiErrorMessage(err, 'تعذر تفريغ التلاوة الصوتية حاليًا. يمكنك كتابتها يدويًا للتقييم الفوري.'));
+            setTranscribing(false);
+          }
+        };
+        reader.readAsDataURL(blob);
       };
       recorderRef.current = rec;
-      rec.start();
+      rec.start(250);
       setRecording(true);
+      startMeter(stream);
     } catch {
-      setVoiceError('يرجى السماح بصلاحية الميكروفون أو كتابة التلاوة للتحقق.');
+      stopMeter();
+      setVoiceError('يرجى السماح بصلاحية الميكروفون للتطبيق من إعدادات الهاتف، أو كتابة التلاوة للتحقق.');
     }
   };
 
@@ -921,14 +1050,50 @@ export function MemorizeView({
           className="w-full rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-transparent p-4 text-base font-display leading-9 focus:outline-none focus:ring-2 focus:ring-[#064E3B]/35"
         />
 
+        {/* Unmistakable Live Recording Indicator with Real Mic Level Bars & Elapsed Timer */}
+        {recording && (
+          <div className="rounded-2xl p-4 bg-red-600 text-white border-2 border-red-300 shadow-lg space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="relative flex h-4 w-4 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80" />
+                  <span className="relative inline-flex rounded-full h-4 w-4 bg-white" />
+                </span>
+                <div>
+                  <p className="text-sm sm:text-base font-display font-bold">
+                    جارٍ التسجيل الآن... اقرأ بصوت واضح
+                  </p>
+                  <p className="text-[11px] text-white/90">
+                    الميكروفون يعمل ويلتقط صوتك مباشرةً
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-xl bg-black/25 text-base font-bold tabular-nums shrink-0" dir="ltr">
+                {formatRecTime(recordingSec)}
+              </span>
+            </div>
+
+            {/* Live Microphone Audio Waveform */}
+            <div className="h-12 rounded-xl bg-black/20 px-3 flex items-center justify-center gap-1.5" aria-hidden="true">
+              {audioLevels.map((lvl, idx) => (
+                <span
+                  key={idx}
+                  className="w-1.5 rounded-full bg-white transition-all duration-75"
+                  style={{ height: `${Math.max(18, lvl)}%` }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => toggleRecording(tab === 'judge')}
             disabled={transcribing || judging}
-            className={`min-h-[46px] px-5 rounded-xl font-bold text-sm flex items-center gap-2 cursor-pointer ${
+            className={`min-h-[48px] px-5 rounded-xl font-bold text-sm flex items-center gap-2 cursor-pointer transition-all shadow-sm ${
               recording
-                ? 'bg-red-600 text-white'
+                ? 'bg-red-600 text-white ring-4 ring-red-500/30 animate-pulse'
                 : 'bg-[#064E3B] text-[#F0D58B]'
             }`}
           >
@@ -945,10 +1110,10 @@ export function MemorizeView({
                 : judging
                 ? 'جارٍ التحكيم وحساب النسب...'
                 : recording
-                ? 'إيقاف التسجيل والتقييم'
+                ? `إيقاف التسجيل وإنهاء (${formatRecTime(recordingSec)})`
                 : tab === 'judge'
                 ? 'سجّل تلاوتك للتحكيم'
-                : 'اقرأ صوتيًا'}
+                : 'اقرأ صوتيًا (بدء التسجيل)'}
             </span>
           </button>
 

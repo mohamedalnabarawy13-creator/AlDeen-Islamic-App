@@ -1,5 +1,6 @@
 import { ADHAN_VOICES, AdhanVoiceId, getAdhanVoice } from '../data/adhanConfig';
 import { AdhanMode, PrayerKey, PrayerTimesData } from '../types/app';
+import { apiUrl, isNativeCapacitorApp } from './api';
 import { OBLIGATORY_PRAYERS, PRAYER_LABELS } from './prayerService';
 
 interface CapLocalNotification {
@@ -296,3 +297,234 @@ export async function scheduleNativeKhatmaNotification(
     return false;
   }
 }
+
+interface AldeenAndroidBridge {
+  openNotificationSettings?: () => void;
+  openExactAlarmSettings?: () => void;
+  openBatterySettings?: () => void;
+  openAppSettings?: () => void;
+  checkSystemHealth?: () => string;
+}
+
+export interface AndroidPermissionHealth {
+  isAndroidBridge: boolean;
+  notificationsEnabled: boolean;
+  canScheduleExactAlarms: boolean;
+  micGranted: boolean;
+  ignoringBattery: boolean;
+  browserNotifState: 'granted' | 'denied' | 'default' | 'unsupported';
+  browserMicState: 'granted' | 'denied' | 'prompt' | 'unknown';
+}
+
+export interface AiServerHealth {
+  ok: boolean;
+  hasKey: boolean;
+  status: number;
+  message: string;
+}
+
+function getAndroidBridge(): AldeenAndroidBridge | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as unknown as { AldeenAndroid?: AldeenAndroidBridge }).AldeenAndroid;
+  return bridge && typeof bridge === 'object' ? bridge : null;
+}
+
+export function hasAndroidSettingsBridge(): boolean {
+  return Boolean(getAndroidBridge());
+}
+
+export function openAndroidNotificationSettings(): boolean {
+  const b = getAndroidBridge();
+  if (b?.openNotificationSettings) {
+    try {
+      b.openNotificationSettings();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function openAndroidExactAlarmSettings(): boolean {
+  const b = getAndroidBridge();
+  if (b?.openExactAlarmSettings) {
+    try {
+      b.openExactAlarmSettings();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function openAndroidBatterySettings(): boolean {
+  const b = getAndroidBridge();
+  if (b?.openBatterySettings) {
+    try {
+      b.openBatterySettings();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function openAndroidAppSettings(): boolean {
+  const b = getAndroidBridge();
+  if (b?.openAppSettings) {
+    try {
+      b.openAppSettings();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export async function getAndroidPermissionHealth(): Promise<AndroidPermissionHealth> {
+  const browserNotifState: AndroidPermissionHealth['browserNotifState'] =
+    typeof window !== 'undefined' && 'Notification' in window
+      ? Notification.permission
+      : 'unsupported';
+
+  let browserMicState: AndroidPermissionHealth['browserMicState'] = 'unknown';
+  try {
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      const p = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+      if (p.state === 'granted' || p.state === 'denied' || p.state === 'prompt') {
+        browserMicState = p.state;
+      }
+    }
+  } catch {
+    browserMicState = 'unknown';
+  }
+
+  const bridge = getAndroidBridge();
+  if (bridge?.checkSystemHealth) {
+    try {
+      const parsed = JSON.parse(bridge.checkSystemHealth()) as {
+        notificationsEnabled?: boolean;
+        canScheduleExactAlarms?: boolean;
+        micGranted?: boolean;
+        ignoringBattery?: boolean;
+      };
+      return {
+        isAndroidBridge: true,
+        notificationsEnabled: Boolean(parsed.notificationsEnabled),
+        canScheduleExactAlarms: parsed.canScheduleExactAlarms !== false,
+        micGranted: Boolean(parsed.micGranted),
+        ignoringBattery: parsed.ignoringBattery !== false,
+        browserNotifState,
+        browserMicState,
+      };
+    } catch {
+      // fall through to plugin/browser check
+    }
+  }
+
+  // Fallback for native Capacitor builds without the custom bridge yet, or Web/PWA
+  let notifOk = browserNotifState === 'granted';
+  const plugin = getPlugin();
+  if (plugin?.checkPermissions) {
+    try {
+      const res = await plugin.checkPermissions();
+      notifOk = res?.display === 'granted';
+    } catch {
+      // keep browser state
+    }
+  }
+
+  return {
+    isAndroidBridge: false,
+    notificationsEnabled: notifOk,
+    canScheduleExactAlarms: true,
+    micGranted: browserMicState === 'granted',
+    ignoringBattery: true,
+    browserNotifState,
+    browserMicState,
+  };
+}
+
+export async function requestMicrophonePermissionSafe(): Promise<'granted' | 'denied'> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    return 'denied';
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((t) => t.stop());
+    return 'granted';
+  } catch {
+    return 'denied';
+  }
+}
+
+export async function checkAiServerHealth(timeoutMs = 5500): Promise<AiServerHealth> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(apiUrl('/api/health'), {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      if (res.status === 404 && isNativeCapacitorApp()) {
+        return {
+          ok: false,
+          hasKey: false,
+          status: 404,
+          message:
+            'خادم الذكاء الاصطناعي غير منشور بعد (404). اضغط نشر (Publish) داخل المنصة لتفعيل اسأل الشيخ والصوت والتسميع داخل ملف APK.',
+        };
+      }
+      return {
+        ok: false,
+        hasKey: false,
+        status: res.status,
+        message: `تعذر الوصول لخادم الذكاء الاصطناعي (رمز ${res.status}).`,
+      };
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return {
+        ok: false,
+        hasKey: false,
+        status: res.status,
+        message: 'استجابة الخادم غير صالحة. تأكد من نشر التطبيق بشكل صحيح.',
+      };
+    }
+    const data = (await res.json()) as { ok?: boolean; hasKey?: boolean };
+    if (data.ok && data.hasKey) {
+      return {
+        ok: true,
+        hasKey: true,
+        status: 200,
+        message: 'متصل وجاهز للرد والصوت الفوري.',
+      };
+    }
+    return {
+      ok: Boolean(data.ok),
+      hasKey: Boolean(data.hasKey),
+      status: res.status,
+      message: data.hasKey
+        ? 'الخادم متصل لكن توجد مشكلة مؤقتة.'
+        : 'الخادم متصل لكن مفتاح الذكاء الاصطناعي غير مفعّل.',
+    };
+  } catch {
+    return {
+      ok: false,
+      hasKey: false,
+      status: 0,
+      message: isNativeCapacitorApp()
+        ? 'لا يوجد اتصال بخادم الذكاء الاصطناعي. تأكد من الإنترنت ومن نشر التطبيق (Publish).'
+        : 'تعذر الاتصال بخادم الذكاء الاصطناعي حاليًا. تحقق من الإنترنت.',
+    };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+

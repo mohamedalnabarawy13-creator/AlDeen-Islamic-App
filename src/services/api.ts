@@ -52,3 +52,30 @@ export async function safeParseJson<T = Record<string, any>>(res: Response): Pro
   }
   return (await res.json()) as T;
 }
+
+/**
+ * Convert raw fetch/WebView network errors (such as "Failed to fetch" inside an APK)
+ * into a clear, helpful Arabic message for the user.
+ */
+export function formatApiErrorMessage(
+  err: unknown,
+  fallback = 'تعذر الاتصال بخادم الذكاء الاصطناعي حاليًا، يرجى المحاولة بعد قليل.'
+): string {
+  const raw = err instanceof Error ? err.message : String(err || '');
+  const lower = raw.toLowerCase();
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('load failed') ||
+    lower.includes('fetch failed') ||
+    lower.includes('network request failed') ||
+    lower.includes('aborterror')
+  ) {
+    if (isNativeCapacitorApp()) {
+      return 'تعذر الوصول إلى خادم الذكاء الاصطناعي من التطبيق حاليًا. تأكد من اتصالك بالإنترنت، أو تأكد من نشر التطبيق (Publish) ليصبح الخادم متصلًا دائمًا.';
+    }
+    return 'تعذر الاتصال بالخادم حاليًا. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.';
+  }
+  return raw.trim() || fallback;
+}
+

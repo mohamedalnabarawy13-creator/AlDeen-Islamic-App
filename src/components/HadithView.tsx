@@ -1,9 +1,64 @@
 import React, { useState } from 'react';
 import { Bookmark, Copy, Loader2, Search, Share2 } from 'lucide-react';
-import { apiUrl, safeParseJson } from '../services/api';
+import { apiUrl, formatApiErrorMessage, safeParseJson } from '../services/api';
 import { HADITH_CATEGORIES, HADITH_LIST } from '../data/hadithData';
 import { BookmarkItem } from '../types/app';
 import { PageHeader, TTSButton } from './CommonUI';
+
+function normArH(s: string): string {
+  return s
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/[إأآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\u0600-\u06FF\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function findLocalHadith(rawQuery: string) {
+  const nq = normArH(rawQuery);
+  const words = nq.split(' ').filter((w) => w.length >= 2);
+  const synMap: Array<{ keys: string[]; cat: string }> = [
+    { keys: ['امتحان', 'مذاكر', 'علم', 'دراس', 'نجاح'], cat: 'knowledge' },
+    { keys: ['حزن', 'هم', 'صبر', 'ضيق', 'مضايق', 'تعب', 'بلاء'], cat: 'patience' },
+    { keys: ['رزق', 'فلوس', 'مال', 'عمل', 'شغل'], cat: 'rizq' },
+    { keys: ['والد', 'امي', 'ابي', 'بر'], cat: 'parents' },
+    { keys: ['غضب', 'خلق', 'صدق', 'عصبي'], cat: 'akhlaq' },
+    { keys: ['توب', 'ذنب', 'استغفر'], cat: 'repentance' },
+    { keys: ['دعا', 'ذكر'], cat: 'dua' },
+    { keys: ['صلا', 'مسجد', 'فجر'], cat: 'prayer' },
+    { keys: ['صوم', 'رمضان', 'صيام'], cat: 'fasting' },
+    { keys: ['صدق', 'انفاق', 'تصدق'], cat: 'charity' },
+  ];
+  const matchedCats = new Set<string>();
+  for (const m of synMap) {
+    if (m.keys.some((k) => nq.includes(normArH(k)))) matchedCats.add(m.cat);
+  }
+  const scored = HADITH_LIST.map((h) => {
+    const hay = normArH(`${h.text} ${h.explanation} ${h.benefits} ${h.source} ${h.narrator}`);
+    let score = matchedCats.has(h.category) ? 4 : 0;
+    for (const w of words) {
+      if (hay.includes(w)) score += 2;
+    }
+    return { h, score };
+  })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4);
+
+  const chosen = scored.length > 0 ? scored.map((s) => s.h) : HADITH_LIST.slice(0, 3);
+  return {
+    intro: `أحاديث نبوية موثّقة من مكتبة التطبيق مرتبطة بـ «${rawQuery.trim()}»:`,
+    items: chosen.map((h) => ({
+      title: HADITH_CATEGORIES.find((c) => c.id === h.category)?.title || 'حديث شريف',
+      text: h.text,
+      source: `${h.source} · الراوي: ${h.narrator}`,
+      authenticity: h.grade,
+      reason: h.explanation,
+    })),
+  };
+}
 
 export function HadithView({
   onSaveBookmark,
@@ -28,7 +83,8 @@ export function HadithView({
     setAiError('');
     setAiResult(null);
     if (!navigator.onLine) {
-      setAiError('البحث الدلالي الذكي يحتاج اتصالًا بالإنترنت؛ النتائج المحلية معروضة أدناه.');
+      setAiResult(findLocalHadith(query));
+      setAiError('أنت غير متصل بالإنترنت — عرضنا لك أحاديث موثّقة من مكتبة التطبيق.');
       return;
     }
     setAiLoading(true);
@@ -46,7 +102,8 @@ export function HadithView({
       if (!res.ok) throw new Error(json.error || 'تعذر البحث الآن.');
       setAiResult(json);
     } catch (err) {
-      setAiError(err instanceof Error ? err.message : 'تعذر الاتصال.');
+      setAiResult(findLocalHadith(query));
+      setAiError(`${formatApiErrorMessage(err)} تم عرض أحاديث موثّقة من مكتبة التطبيق بدلًا من ذلك.`);
     } finally {
       setAiLoading(false);
     }

@@ -183,57 +183,179 @@ jobs:
               ET.parse(styles_path)
               print("styles.xml updated and validated OK")
 
-          # Enable Android Immersive Sticky Fullscreen Mode in MainActivity.java
-          # so bottom back/home/recents buttons auto-hide when entering the app
+          # Enable Android Immersive Sticky Fullscreen Mode + AldeenAndroid Settings deep-link bridge
+          # so bottom nav bars auto-hide AND the app can check real OS permissions & open exact Android Settings screens
           import glob
           for ma_path in glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True):
               with open(ma_path, "r", encoding="utf-8") as f:
                   ma = f.read()
-              if "hideSystemBars" not in ma and "extends BridgeActivity" in ma:
-                  imports_block = (
-                      "import android.os.Bundle;\n"
-                      "import android.view.View;\n"
-                      "import androidx.core.view.WindowCompat;\n"
-                      "import androidx.core.view.WindowInsetsCompat;\n"
-                      "import androidx.core.view.WindowInsetsControllerCompat;\n"
-                  )
-                  ma = ma.replace(
-                      "import com.getcapacitor.BridgeActivity;",
-                      "import com.getcapacitor.BridgeActivity;\n" + imports_block,
-                      1,
-                  )
-                  immersive_code = (
-                      "    @Override\n"
-                      "    protected void onCreate(Bundle savedInstanceState) {\n"
-                      "        super.onCreate(savedInstanceState);\n"
-                      "        hideSystemBars();\n"
-                      "    }\n\n"
-                      "    @Override\n"
-                      "    public void onWindowFocusChanged(boolean hasFocus) {\n"
-                      "        super.onWindowFocusChanged(hasFocus);\n"
-                      "        if (hasFocus) hideSystemBars();\n"
-                      "    }\n\n"
-                      "    private void hideSystemBars() {\n"
-                      "        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);\n"
-                      "        WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());\n"
-                      "        if (ctrl != null) {\n"
-                      "            ctrl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);\n"
-                      "            ctrl.hide(WindowInsetsCompat.Type.systemBars());\n"
-                      "        } else {\n"
-                      "            getWindow().getDecorView().setSystemUiVisibility(\n"
-                      "                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY\n"
-                      "                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION\n"
-                      "                | View.SYSTEM_UI_FLAG_FULLSCREEN\n"
-                      "            );\n"
-                      "        }\n"
-                      "    }\n"
-                  )
-                  last_brace = ma.rfind("}")
-                  if last_brace != -1:
-                      ma = ma[:last_brace] + immersive_code + "}\n"
-                      with open(ma_path, "w", encoding="utf-8") as f:
-                          f.write(ma)
-                      print(f"Immersive fullscreen patched in {ma_path}")
+              if "extends BridgeActivity" not in ma:
+                  continue
+              if "AldeenBridge" in ma and "hideSystemBars" in ma:
+                  print(f"MainActivity already patched: {ma_path}")
+                  continue
+              # Rebuild clean MainActivity preserving the original package declaration
+              pkg_line = ""
+              for line in ma.splitlines():
+                  if line.strip().startswith("package "):
+                      pkg_line = line.strip()
+                      break
+              if not pkg_line:
+                  continue
+              new_ma = (
+                  f"{pkg_line}\n\n"
+                  "import android.Manifest;\n"
+                  "import android.app.AlarmManager;\n"
+                  "import android.content.Context;\n"
+                  "import android.content.Intent;\n"
+                  "import android.content.pm.PackageManager;\n"
+                  "import android.net.Uri;\n"
+                  "import android.os.Build;\n"
+                  "import android.os.Bundle;\n"
+                  "import android.os.PowerManager;\n"
+                  "import android.provider.Settings;\n"
+                  "import android.view.View;\n"
+                  "import android.webkit.JavascriptInterface;\n"
+                  "import android.webkit.WebView;\n"
+                  "import androidx.core.app.NotificationManagerCompat;\n"
+                  "import androidx.core.content.ContextCompat;\n"
+                  "import androidx.core.view.WindowCompat;\n"
+                  "import androidx.core.view.WindowInsetsCompat;\n"
+                  "import androidx.core.view.WindowInsetsControllerCompat;\n"
+                  "import com.getcapacitor.BridgeActivity;\n\n"
+                  "public class MainActivity extends BridgeActivity {\n"
+                  "    private boolean aldeenBridgeAttached = false;\n\n"
+                  "    @Override\n"
+                  "    public void onCreate(Bundle savedInstanceState) {\n"
+                  "        super.onCreate(savedInstanceState);\n"
+                  "        attachAldeenBridge();\n"
+                  "        hideSystemBars();\n"
+                  "    }\n\n"
+                  "    @Override\n"
+                  "    public void onStart() {\n"
+                  "        super.onStart();\n"
+                  "        attachAldeenBridge();\n"
+                  "    }\n\n"
+                  "    @Override\n"
+                  "    public void onWindowFocusChanged(boolean hasFocus) {\n"
+                  "        super.onWindowFocusChanged(hasFocus);\n"
+                  "        if (hasFocus) hideSystemBars();\n"
+                  "    }\n\n"
+                  "    private void attachAldeenBridge() {\n"
+                  "        if (aldeenBridgeAttached) return;\n"
+                  "        try {\n"
+                  "            if (this.bridge != null) {\n"
+                  "                WebView wv = this.bridge.getWebView();\n"
+                  "                if (wv != null) {\n"
+                  "                    wv.addJavascriptInterface(new AldeenBridge(), \"AldeenAndroid\");\n"
+                  "                    aldeenBridgeAttached = true;\n"
+                  "                }\n"
+                  "            }\n"
+                  "        } catch (Throwable ignored) {}\n"
+                  "    }\n\n"
+                  "    private void hideSystemBars() {\n"
+                  "        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);\n"
+                  "        WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());\n"
+                  "        if (ctrl != null) {\n"
+                  "            ctrl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);\n"
+                  "            ctrl.hide(WindowInsetsCompat.Type.systemBars());\n"
+                  "        } else {\n"
+                  "            getWindow().getDecorView().setSystemUiVisibility(\n"
+                  "                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY\n"
+                  "                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION\n"
+                  "                | View.SYSTEM_UI_FLAG_FULLSCREEN\n"
+                  "            );\n"
+                  "        }\n"
+                  "    }\n\n"
+                  "    private void safeLaunchIntent(Intent intent) {\n"
+                  "        runOnUiThread(() -> {\n"
+                  "            try {\n"
+                  "                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n"
+                  "                startActivity(intent);\n"
+                  "            } catch (Throwable ignored) {\n"
+                  "                try {\n"
+                  "                    Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);\n"
+                  "                    fallback.setData(Uri.parse(\"package:\" + getPackageName()));\n"
+                  "                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n"
+                  "                    startActivity(fallback);\n"
+                  "                } catch (Throwable ignored2) {}\n"
+                  "            }\n"
+                  "        });\n"
+                  "    }\n\n"
+                  "    private class AldeenBridge {\n"
+                  "        @JavascriptInterface\n"
+                  "        public void openNotificationSettings() {\n"
+                  "            Intent intent;\n"
+                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {\n"
+                  "                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);\n"
+                  "                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());\n"
+                  "            } else {\n"
+                  "                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);\n"
+                  "                intent.setData(Uri.parse(\"package:\" + getPackageName()));\n"
+                  "            }\n"
+                  "            safeLaunchIntent(intent);\n"
+                  "        }\n\n"
+                  "        @JavascriptInterface\n"
+                  "        public void openExactAlarmSettings() {\n"
+                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {\n"
+                  "                Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);\n"
+                  "                intent.setData(Uri.parse(\"package:\" + getPackageName()));\n"
+                  "                safeLaunchIntent(intent);\n"
+                  "            } else {\n"
+                  "                openAppSettings();\n"
+                  "            }\n"
+                  "        }\n\n"
+                  "        @JavascriptInterface\n"
+                  "        public void openBatterySettings() {\n"
+                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {\n"
+                  "                Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);\n"
+                  "                safeLaunchIntent(intent);\n"
+                  "            } else {\n"
+                  "                openAppSettings();\n"
+                  "            }\n"
+                  "        }\n\n"
+                  "        @JavascriptInterface\n"
+                  "        public void openAppSettings() {\n"
+                  "            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);\n"
+                  "            intent.setData(Uri.parse(\"package:\" + getPackageName()));\n"
+                  "            safeLaunchIntent(intent);\n"
+                  "        }\n\n"
+                  "        @JavascriptInterface\n"
+                  "        public String checkSystemHealth() {\n"
+                  "            boolean notifEnabled = false;\n"
+                  "            boolean exactAlarms = true;\n"
+                  "            boolean micGranted = false;\n"
+                  "            boolean ignoringBattery = true;\n"
+                  "            try {\n"
+                  "                notifEnabled = NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled();\n"
+                  "            } catch (Throwable ignored) {}\n"
+                  "            try {\n"
+                  "                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {\n"
+                  "                    AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);\n"
+                  "                    if (am != null) exactAlarms = am.canScheduleExactAlarms();\n"
+                  "                }\n"
+                  "            } catch (Throwable ignored) {}\n"
+                  "            try {\n"
+                  "                micGranted = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;\n"
+                  "            } catch (Throwable ignored) {}\n"
+                  "            try {\n"
+                  "                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {\n"
+                  "                    PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);\n"
+                  "                    if (pm != null) ignoringBattery = pm.isIgnoringBatteryOptimizations(getPackageName());\n"
+                  "                }\n"
+                  "            } catch (Throwable ignored) {}\n"
+                  "            return \"{\\\"notificationsEnabled\\\":\" + notifEnabled\n"
+                  "                + \",\\\"canScheduleExactAlarms\\\":\" + exactAlarms\n"
+                  "                + \",\\\"micGranted\\\":\" + micGranted\n"
+                  "                + \",\\\"ignoringBattery\\\":\" + ignoringBattery\n"
+                  "                + \"}\";\n"
+                  "        }\n"
+                  "    }\n"
+                  "}\n"
+              )
+              with open(ma_path, "w", encoding="utf-8") as f:
+                  f.write(new_ma)
+              print(f"Immersive fullscreen + AldeenAndroid bridge patched in {ma_path}")
           PY
 
           # Bundle real Adhan audio files into Android res/raw so OS notification channels play them even when closed
@@ -245,30 +367,82 @@ jobs:
           done
           ls -lh android/app/src/main/res/raw/ || true
 
-          # Resize ornate Quran app icon safely into all Android mipmap folders
-          IM_CMD=""
-          if command -v magick >/dev/null 2>&1; then
-            IM_CMD="magick"
-          elif command -v convert >/dev/null 2>&1; then
-            IM_CMD="convert"
-          fi
+          # Generate all Android launcher icons strictly using Python Pillow (no silent failures)
+          # AND rewrite adaptive icon XMLs so MIUI / Android 8-15 show the mosque icon (not Capacitor X!)
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from PIL import Image
 
-          if [ -f "public/pwa-512x512.png" ] && [ -n "${IM_CMD}" ]; then
-            FG_SRC="public/pwa-maskable-512x512.png"
-            if [ ! -f "$FG_SRC" ]; then FG_SRC="public/pwa-512x512.png"; fi
-            for entry in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
-              density="${entry%%:*}"
-              rest="${entry#*:}"
-              size="${rest%%:*}"
-              fg_size="${rest##*:}"
-              dir="android/app/src/main/res/mipmap-${density}"
-              if [ -d "$dir" ]; then
-                "${IM_CMD}" public/pwa-512x512.png -resize "${size}x${size}" "PNG32:${dir}/ic_launcher.png" || true
-                "${IM_CMD}" public/pwa-512x512.png -resize "${size}x${size}" "PNG32:${dir}/ic_launcher_round.png" || true
-                "${IM_CMD}" "${FG_SRC}" -resize "${fg_size}x${fg_size}" "PNG32:${dir}/ic_launcher_foreground.png" || true
-              fi
-            done
-          fi
+          base_src = "public/pwa-512x512.png"
+          fg_src = "public/pwa-maskable-512x512.png" if os.path.exists("public/pwa-maskable-512x512.png") else base_src
+          if not os.path.exists(base_src):
+              raise SystemExit(f"Missing required icon source: {base_src}")
+
+          base_img = Image.open(base_src).convert("RGBA")
+          fg_img = Image.open(fg_src).convert("RGBA")
+          bg_color = (5, 61, 46, 255)  # #053D2E deep emerald
+
+          res_dir = "android/app/src/main/res"
+          densities = [
+              ("mdpi", 48, 108),
+              ("hdpi", 72, 162),
+              ("xhdpi", 96, 216),
+              ("xxhdpi", 144, 324),
+              ("xxxhdpi", 192, 432),
+          ]
+
+          for density, size, fg_size in densities:
+              d = os.path.join(res_dir, f"mipmap-{density}")
+              os.makedirs(d, exist_ok=True)
+              icon = base_img.resize((size, size), Image.Resampling.LANCZOS)
+              icon.save(os.path.join(d, "ic_launcher.png"), "PNG")
+              icon.save(os.path.join(d, "ic_launcher_round.png"), "PNG")
+
+              fg = fg_img.resize((fg_size, fg_size), Image.Resampling.LANCZOS)
+              fg.save(os.path.join(d, "ic_launcher_foreground.png"), "PNG")
+
+              bg = Image.new("RGBA", (fg_size, fg_size), bg_color)
+              bg.save(os.path.join(d, "ic_launcher_background.png"), "PNG")
+
+          # Remove Capacitor default vector foreground drawables that override our mosque PNG on MIUI/Android 8+
+          for stale in [
+              os.path.join(res_dir, "drawable", "ic_launcher_foreground.xml"),
+              os.path.join(res_dir, "drawable-v24", "ic_launcher_foreground.xml"),
+              os.path.join(res_dir, "drawable", "ic_launcher_background.xml"),
+          ]:
+              if os.path.exists(stale):
+                  os.remove(stale)
+                  print(f"Removed default Capacitor drawable: {stale}")
+
+          # Force emerald background color resource
+          values_dir = os.path.join(res_dir, "values")
+          os.makedirs(values_dir, exist_ok=True)
+          bg_xml = os.path.join(values_dir, "ic_launcher_background.xml")
+          with open(bg_xml, "w", encoding="utf-8") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#053D2E</color>\n</resources>\n')
+          ET.parse(bg_xml)
+
+          # Rewrite adaptive icon XMLs to point strictly to our mosque mipmap foreground + emerald background
+          anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
+          os.makedirs(anydpi_dir, exist_ok=True)
+          adaptive_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/ic_launcher_background"/>\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+              '</adaptive-icon>\n'
+          )
+          for xml_name in ["ic_launcher.xml", "ic_launcher_round.xml"]:
+              xml_path = os.path.join(anydpi_dir, xml_name)
+              with open(xml_path, "w", encoding="utf-8") as f:
+                  f.write(adaptive_xml)
+              ET.parse(xml_path)
+
+          print("All Android mosque launcher icons and adaptive XMLs generated and validated OK")
+          PY
+
 
       - name: Build Android APK
         working-directory: android
