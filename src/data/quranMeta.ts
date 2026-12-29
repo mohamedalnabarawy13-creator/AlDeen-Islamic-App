@@ -195,14 +195,14 @@ export const RECITERS: ReciterInfo[] = [
   },
   {
     id: 'rifai',
-    name: 'الشيخ مصطفى إسماعيل',
+    name: 'الشيخ مصطفى إسماعيل (مجود)',
     region: 'egypt',
     regionLabel: 'مصر',
-    style: 'مجود',
+    style: 'مجود (مقامات)',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server8.mp3quran.net/mustafa/',
-    verifiedMaqamNotes: 'رائد المقامات في التلاوة المصرية: النهاوند والبيات والرست والحجاز والسيكا.',
-    maqamTags: ['nahawand', 'bayat', 'rast', 'hijaz', 'sikah'],
+    verifiedMaqamNotes: 'رائد المقامات في التلاوة المصرية: النهاوند والبيات والحجاز والرست والسيكا.',
+    maqamTags: ['nahawand', 'bayat', 'hijaz', 'rast', 'sikah'],
   },
   {
     id: 'sudais',
@@ -301,8 +301,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مجود (مقامات)',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/',
-    verifiedMaqamNotes: 'المصحف المجود الأصيل — ينتقل ببراعة بين النهاوند والبيات والرست والصبا والحجاز.',
-    maqamTags: ['nahawand', 'bayat', 'rast', 'saba', 'hijaz'],
+    verifiedMaqamNotes: 'المصحف المجود الأصيل — يشتهر بخشوع النهاوند والصبا والبيات.',
+    maqamTags: ['nahawand', 'saba', 'bayat'],
   },
   {
     id: 'abdulbasit-mojawad',
@@ -312,8 +312,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مجود (مقامات)',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/',
-    verifiedMaqamNotes: 'تلاوة مجودة خالدة مشهورة بمقامات الرست والنهاوند والحجاز والبيات.',
-    maqamTags: ['rast', 'nahawand', 'hijaz', 'bayat'],
+    verifiedMaqamNotes: 'تلاوة مجودة خالدة مشهورة بمقامات الرست والنهاوند والحجاز.',
+    maqamTags: ['rast', 'nahawand', 'hijaz'],
   },
   {
     id: 'husary-mojawad',
@@ -323,8 +323,8 @@ export const RECITERS: ReciterInfo[] = [
     style: 'مجود (مقامات)',
     riwayah: 'حفص عن عاصم',
     baseUrl: 'https://server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad/',
-    verifiedMaqamNotes: 'مصحف مجود متقن يجمع بين جمال المقامات وانضباط التجويد.',
-    maqamTags: ['bayat', 'rast', 'sikah', 'nahawand'],
+    verifiedMaqamNotes: 'مصحف مجود متقن يبرز وقار البيات والرست والسيكا.',
+    maqamTags: ['bayat', 'rast', 'sikah'],
   },
   // Verified Riwayat beyond Hafs: Warsh an Nafi
   {

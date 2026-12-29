@@ -32,6 +32,13 @@ import {
   SeasonalOccasion,
   UserSettings,
 } from '../types/app';
+import {
+  ADHAN_BACKGROUNDS,
+  ADHAN_VOICES,
+  AdhanBackgroundId,
+  AdhanVoiceId,
+} from '../data/adhanConfig';
+import { getOfflineAudioObjectUrl } from '../services/storage';
 import { PageHeader, ResilientImage } from './CommonUI';
 
 // Hub for the Worship Bottom Tab
@@ -40,11 +47,13 @@ export function WorshipHubView({
   now,
   occasions,
   onNavigate,
+  onExit,
 }: {
   prayerData: PrayerTimesData | null;
   now: Date;
   occasions: SeasonalOccasion[];
   onNavigate: (s: AppScreen) => void;
+  onExit?: () => void;
 }) {
   const next = prayerData ? getNextPrayerInfo(prayerData.timings, now) : null;
 
@@ -58,7 +67,7 @@ export function WorshipHubView({
 
   return (
     <div className="space-y-5 pb-8">
-      <PageHeader title="العبادة" subtitle="الصلاة، القبلة، الأذكار، وتعلم العبادات" />
+      <PageHeader title="العبادة" subtitle="الصلاة، القبلة، الأذكار، وتعلم العبادات" onExit={onExit} />
 
       <div
         role="button"
@@ -146,28 +155,55 @@ export function PrayerTimesView({
   const next = prayerData ? getNextPrayerInfo(prayerData.timings, now) : null;
   const allKeys: PrayerKey[] = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
-  const cycleMode = (p: Exclude<PrayerKey, 'Sunrise'>) => {
-    const order: AdhanMode[] = ['full', 'short', 'silent'];
-    const current = settings.prayerModes[p];
-    const nextMode = order[(order.indexOf(current) + 1) % order.length];
+  const [previewingVoiceId, setPreviewingVoiceId] = useState<AdhanVoiceId | null>(null);
+  const previewAudioRef = React.useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      previewAudioRef.current?.pause();
+    };
+  }, []);
+
+  const setPrayerEnabled = (p: Exclude<PrayerKey, 'Sunrise'>, enabled: boolean) => {
     onUpdateSettings({
-      prayerModes: { ...settings.prayerModes, [p]: nextMode },
+      prayerModes: { ...settings.prayerModes, [p]: enabled ? 'full' : 'silent' },
     });
   };
 
-  const modeLabel: Record<AdhanMode, string> = {
-    full: 'أذان كامل',
-    short: 'تنبيه قصير',
-    silent: 'صامت',
+  const togglePreviewVoice = async (voiceId: AdhanVoiceId, url: string) => {
+    const el = previewAudioRef.current;
+    if (!el) return;
+    if (previewingVoiceId === voiceId) {
+      el.pause();
+      setPreviewingVoiceId(null);
+      return;
+    }
+    try {
+      const cached = await getOfflineAudioObjectUrl(url);
+      el.src = cached || url;
+      el.currentTime = 0;
+      await el.play();
+      setPreviewingVoiceId(voiceId);
+    } catch {
+      setPreviewingVoiceId(null);
+    }
   };
+
+  const activeBgId: AdhanBackgroundId = settings.adhanBackgroundId || 'kaaba';
 
   return (
     <div className="space-y-5 pb-10">
+      <audio
+        ref={previewAudioRef}
+        onEnded={() => setPreviewingVoiceId(null)}
+        onPause={() => setPreviewingVoiceId(null)}
+      />
+
       <PageHeader
-        title="مواقيت الصلاة"
+        title="مواقيت الصلاة والأذان"
         subtitle={
           prayerData
-            ? `${prayerData.cityName} · ${prayerData.hijriLabel} · ${prayerData.source === 'api' ? 'مصدر رسمي (الهيئة المصرية للمساحة)' : 'حساب فلكي محلي دون إنترنت'}`
+            ? `${prayerData.cityName} · ${prayerData.hijriLabel} · ${prayerData.source === 'api' ? 'مصدر رسمي' : 'حساب محلي دون إنترنت'}`
             : 'جارٍ حساب المواقيت...'
         }
         onBack={onBack}
@@ -178,21 +214,22 @@ export function PrayerTimesView({
             className="px-3 py-2 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-xs flex items-center gap-1.5 cursor-pointer"
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span>تغيير المدينة</span>
+            <span>المدينة</span>
           </button>
         }
       />
 
+      {/* Per-prayer Clear On/Off Adhan Control */}
       {prayerData && (
-        <div className="rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 divide-y divide-[#064E3B]/8 dark:divide-white/8">
+        <div className="rounded-2xl bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 divide-y divide-[#064E3B]/8 dark:divide-white/8 overflow-hidden">
           {allKeys.map((key) => {
             const isNext = next?.key === key;
             const isObligatory = key !== 'Sunrise';
-            const mode = isObligatory ? settings.prayerModes[key] : null;
+            const enabled = isObligatory ? settings.prayerModes[key] !== 'silent' : false;
             return (
               <div
                 key={key}
-                className={`px-5 py-4 flex items-center justify-between gap-3 ${
+                className={`px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5 ${
                   isNext ? 'bg-[#064E3B]/8 dark:bg-[#C5A059]/12' : ''
                 }`}
               >
@@ -201,24 +238,42 @@ export function PrayerTimesView({
                     {PRAYER_LABELS[key]}
                     {isNext && (
                       <span className="text-xs font-normal mr-2 text-[#8A6721] dark:text-[#DFC389]">
-                        (الصلاة القادمة · {next?.remainingText})
+                        (القادمة · {next?.remainingText})
                       </span>
                     )}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <span className="text-base font-semibold tabular-nums">
                     {formatTimeArabic12h(prayerData.timings[key])}
                   </span>
-                  {isObligatory && mode && (
-                    <button
-                      type="button"
-                      onClick={() => cycleMode(key)}
-                      className="min-w-[88px] px-2.5 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs flex items-center justify-center gap-1 cursor-pointer hover:bg-black/5"
-                    >
-                      {mode === 'silent' ? <BellOff className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-                      <span>{modeLabel[mode]}</span>
-                    </button>
+                  {isObligatory && (
+                    <div className="inline-flex rounded-xl border border-[#064E3B]/15 dark:border-white/15 overflow-hidden text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setPrayerEnabled(key, true)}
+                        className={`px-3 py-1.5 flex items-center gap-1 cursor-pointer transition-colors ${
+                          enabled
+                            ? 'bg-[#064E3B] text-[#F0D58B]'
+                            : 'bg-transparent text-[#5B6F67] dark:text-[#9CB0A7]'
+                        }`}
+                      >
+                        <Bell className="w-3.5 h-3.5" />
+                        <span>يؤذّن</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPrayerEnabled(key, false)}
+                        className={`px-3 py-1.5 flex items-center gap-1 cursor-pointer transition-colors ${
+                          !enabled
+                            ? 'bg-red-600 text-white'
+                            : 'bg-transparent text-[#5B6F67] dark:text-[#9CB0A7]'
+                        }`}
+                      >
+                        <BellOff className="w-3.5 h-3.5" />
+                        <span>لا يؤذّن</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -227,8 +282,126 @@ export function PrayerTimesView({
         </div>
       )}
 
-      {/* DST & Adhan Voice Settings */}
-      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-4">
+      {/* Real Human Muezzin Voice Picker with Live Audio Preview */}
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-4">
+        <div className="space-y-1">
+          <p className="text-base font-display font-bold flex items-center gap-2">
+            <Volume2 className="w-4 h-4 text-[#064E3B] dark:text-[#F0D58B]" />
+            <span>اختيار صوت المؤذن الفعلي</span>
+          </p>
+          <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+            تسجيلات حقيقية خاشعة محفوظة داخل التطبيق وتعمل فورًا دون إنترنت. اضغط «استماع» لتجربة الصوت.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {ADHAN_VOICES.map((voice) => {
+            const selected = settings.adhanVoice === voice.id;
+            const isPlayingThis = previewingVoiceId === voice.id;
+            return (
+              <div
+                key={voice.id}
+                onClick={() => onUpdateSettings({ adhanVoice: voice.id })}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === 'Enter' && onUpdateSettings({ adhanVoice: voice.id })}
+                className={`p-3.5 rounded-2xl border-2 flex items-center justify-between gap-3 cursor-pointer transition-all ${
+                  selected
+                    ? 'border-[#C5A059] bg-[#FBF6E8] dark:bg-[#172C23]'
+                    : 'border-[#064E3B]/12 dark:border-white/12 hover:border-[#C5A059]/60'
+                }`}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-bold truncate flex items-center gap-1.5">
+                    {selected && <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-[#F0D58B] shrink-0" />}
+                    <span>{voice.name}</span>
+                  </p>
+                  <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] truncate">
+                    {voice.subtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    togglePreviewVoice(voice.id, voice.url);
+                  }}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors ${
+                    isPlayingThis
+                      ? 'bg-red-600 text-white'
+                      : 'bg-[#064E3B] text-[#F0D58B]'
+                  }`}
+                >
+                  {isPlayingThis ? 'إيقاف' : 'استماع'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Sacred & Nature Background Photo Picker for Adhan Screen */}
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/12 dark:border-white/12 space-y-4">
+        <div className="space-y-1">
+          <p className="text-base font-display font-bold">
+            اختيار صورة خلفية شاشة الأذان
+          </p>
+          <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+            تظهر هذه الصورة كاملةً مع صوت المؤذن عند حلول وقت الصلاة.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {ADHAN_BACKGROUNDS.map((bg) => {
+            const selected = activeBgId === bg.id;
+            return (
+              <button
+                key={bg.id}
+                type="button"
+                onClick={() => onUpdateSettings({ adhanBackgroundId: bg.id })}
+                className={`group relative rounded-2xl overflow-hidden aspect-[3/4] border-3 text-right cursor-pointer transition-all ${
+                  selected
+                    ? 'border-[#C5A059] ring-2 ring-[#C5A059]/45 scale-[1.02]'
+                    : 'border-transparent hover:border-[#C5A059]/50'
+                }`}
+              >
+                <img
+                  src={bg.url}
+                  alt={bg.name}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent flex flex-col justify-end p-2.5 text-white">
+                  <p className="text-xs font-bold leading-snug">{bg.name}</p>
+                  <p className="text-[10px] text-white/80 leading-tight">{bg.subtitle}</p>
+                </div>
+                {selected && (
+                  <span className="absolute top-2 left-2 w-6 h-6 rounded-full bg-[#F0D58B] text-[#05231B] flex items-center justify-center shadow">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {onPreviewAdhan && (
+          <button
+            type="button"
+            onClick={() => {
+              previewAudioRef.current?.pause();
+              setPreviewingVoiceId(null);
+              onPreviewAdhan();
+            }}
+            className="w-full min-h-[48px] px-5 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:brightness-110 transition-all shadow-sm"
+          >
+            <Bell className="w-4 h-4" />
+            <span>معاينة شاشة الأذان الآن بالصوت والصورة</span>
+          </button>
+        )}
+      </div>
+
+      {/* DST Toggle + Honest Android Note */}
+      <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold">تعديل التوقيت الصيفي (+ ساعة يدويًا عند الحاجة)</p>
@@ -239,7 +412,7 @@ export function PrayerTimesView({
           <button
             type="button"
             onClick={() => onUpdateSettings({ daylightSavingAdjust: !settings.daylightSavingAdjust })}
-            className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-medium cursor-pointer shrink-0 ${
               settings.daylightSavingAdjust
                 ? 'bg-[#064E3B] text-white'
                 : 'border border-[#064E3B]/20 dark:border-white/20'
@@ -249,47 +422,9 @@ export function PrayerTimesView({
           </button>
         </div>
 
-        <div className="pt-3 border-t border-[#064E3B]/10 dark:border-white/10 space-y-2">
-          <p className="text-sm font-semibold flex items-center gap-2">
-            <Volume2 className="w-4 h-4 text-[#064E3B] dark:text-[#C5A059]" />
-            <span>اختيار طابع صوت الأذان</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['egypt', 'أذان القاهرة (مصري)'],
-                ['makkah', 'أذان مكة المكرمة'],
-                ['madinah', 'أذان المدينة المنورة'],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => onUpdateSettings({ adhanVoice: k })}
-                className={`px-3.5 py-2 rounded-xl text-xs border cursor-pointer ${
-                  settings.adhanVoice === k
-                    ? 'bg-[#064E3B] text-white border-[#064E3B]'
-                    : 'border-[#064E3B]/20 dark:border-white/20'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {onPreviewAdhan && (
-            <button
-              type="button"
-              onClick={onPreviewAdhan}
-              className="mt-2 w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-gradient-to-l from-[#064E3B] to-[#0A5A44] border border-[#C5A059]/60 text-[#F5DE9E] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer hover:brightness-110 transition-all shadow-sm"
-            >
-              <Bell className="w-4 h-4" />
-              <span>معاينة شاشة الأذان الكاملة الآن (الله أكبر)</span>
-            </button>
-          )}
-          <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7] leading-5">
-            ملاحظة أمانة تقنية: قد تمنع بعض أنظمة الهواتف أو أوضاع توفير الطاقة تشغيل شاشة الأذان الكاملة في الخلفية؛ يُنصح بالسماح بالإشعارات واستثناء التطبيق من توفير البطارية في نسخة أندرويد.
-          </p>
-        </div>
+        <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7] leading-5 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
+          يعمل الأذان بصوت المؤذن الفعلي تلقائيًا حتى لو كنت في تطبيق آخر أو كان التطبيق مغلقًا داخل نسخة أندرويد (APK) بعد منح إذن الإشعارات والمنبهات الدقيقة واستثناء التطبيق من توفير البطارية. في متصفحات الويب المغلقة بالكامل يمنع المتصفح إطلاق الصوت تلقائيًا.
+        </p>
       </div>
     </div>
   );

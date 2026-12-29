@@ -73,6 +73,10 @@ export function TajweedView({
   const [activeWordIdx, setActiveWordIdx] = useState(-1);
   const [showAllWords, setShowAllWords] = useState(false);
   const [showSimpleMode, setShowSimpleMode] = useState(false);
+  const [explainLevel, setExplainLevel] = useState(0);
+  const [deepText, setDeepText] = useState('');
+  const [loadingDeep, setLoadingDeep] = useState(false);
+  const [advanceNotice, setAdvanceNotice] = useState('');
   const [showCheck, setShowCheck] = useState(false);
   const [reminderStatus, setReminderStatus] = useState('');
 
@@ -190,6 +194,9 @@ export function TajweedView({
     setActiveExampleIdx(0);
     setChunkIdx(0);
     setShowSimpleMode(false);
+    setExplainLevel(0);
+    setDeepText('');
+    setAdvanceNotice('');
     setShowCheck(false);
     setLoadingTutor(true);
 
@@ -227,10 +234,78 @@ export function TajweedView({
     }
   };
 
-  const toggleDone = (id: string) => {
-    const next = doneIds.includes(id) ? doneIds.filter((x) => x !== id) : [...doneIds, id];
-    setDoneIds(next);
-    storage.saveTajweedDone(next);
+  const handleCompleteAndNext = (currentId: string) => {
+    const nextDone = doneIds.includes(currentId) ? doneIds : [...doneIds, currentId];
+    setDoneIds(nextDone);
+    storage.saveTajweedDone(nextDone);
+
+    const curIdx = TAJWEED_LESSONS.findIndex((l) => l.id === currentId);
+    const nextIdx = curIdx >= 0 ? (curIdx + 1) % TAJWEED_LESSONS.length : 0;
+    const targetLesson = TAJWEED_LESSONS[nextIdx];
+
+    stopTutorAudio();
+    if (nextIdx === 0 && curIdx === TAJWEED_LESSONS.length - 1) {
+      setAdvanceNotice('ما شاء الله! أتممت جميع دروس التجويد! جاري فتح الدرس الأول للمراجعة...');
+    } else {
+      setAdvanceNotice(`أحسنت! تم إتمام الدرس — انتقال تلقائي إلى: ${targetLesson.title}`);
+    }
+
+    window.setTimeout(() => {
+      setAdvanceNotice('');
+      startLesson(targetLesson);
+    }, 950);
+  };
+
+  const handleNeedMoreHelp = async (
+    lesson: TajweedLesson,
+    chunk: TutorChunk,
+    example: { ayah: string; highlightTarget: string; rulePoint: string; highlightHint?: string }
+  ) => {
+    const nextLevel = explainLevel + 1;
+    setExplainLevel(nextLevel);
+    setShowSimpleMode(true);
+    setLoadingDeep(true);
+
+    const pronoun = userName
+      ? isFemale
+        ? `يا ${userName}`
+        : `يا ${userName}`
+      : 'يا صديقي';
+
+    const localLevels = [
+      `ببساطة شديدة ${pronoun}: بص على الكلمة اللي عليها الدائرة الذهبية "${example.highlightTarget}". ${chunk.simpleFallback} واقف عليها لحظة بهدوء وقولها معايا: ${example.highlightTarget}. شفت أنا نطقتها إزاي؟ دلوقتي جرّب تنطقها معايا تاني!`,
+      `ولا يهمك خالص، خليني أبسّطها أكتر خطوة بخطوة ${pronoun}: افتح فمك بهدوء وركّز على مخرج الحرف في كلمة "${example.highlightTarget}". ${example.highlightHint || example.rulePoint}. اسمعني ببطء: ${example.highlightTarget}... وقفنا عندها أهو! شفت أنا نطقتها إزاي؟ دلوقتي عيدها ببطء معايا!`,
+      `ممتاز إنك بتسأل لحد ما تتقنها ${pronoun}! القاعدة العملية في "${lesson.title}": ${lesson.practiceTip}. طبّقها بالراحة على "${example.highlightTarget}" من غير استعجال: انطق الحرف، وقف عند موضع الحكم، وبعدين كمّل الآية. شفت أنا نطقتها إزاي؟ دلوقتي جرّب لوحدك مرة وهتظبط معاك إن شاء الله!`,
+    ];
+    const fallbackText = localLevels[(nextLevel - 1) % localLevels.length];
+
+    let finalExplanation = fallbackText;
+    if (navigator.onLine) {
+      try {
+        const res = await fetch(apiUrl('/api/tajweed/explain'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            lessonTitle: lesson.title,
+            selectedText: `المحاولة رقم ${nextLevel} (الطالب لسه مش فاهم وعايز تبسيط أعمق خطوة بخطوة والوقوف على كلمة "${example.highlightTarget}" مع شرح حركة اللسان والشفتين والنفس، وفي الآخر يقوله: شفت أنا نطقتها إزاي؟ جرّب معايا تاني!): ${chunk.spokenText}`,
+            lessonContent: `${lesson.summary} — المثال: ${example.ayah} — الموضع: ${example.highlightTarget}: ${example.rulePoint}`,
+          }),
+        });
+        const json = await safeParseJson<{ explanation?: string }>(res);
+        if (res.ok && json.explanation?.trim()) {
+          const clean = json.explanation.trim().replace(/[*#_`]/g, '');
+          finalExplanation = clean.includes('شفت أنا نطقتها')
+            ? clean
+            : `${clean} شفت أنا نطقتها إزاي؟ دلوقتي جرّب تنطقها معايا تاني!`;
+        }
+      } catch {
+        // use rich escalating fallback
+      }
+    }
+
+    setDeepText(finalExplanation);
+    setLoadingDeep(false);
+    speakChunkText(finalExplanation, `فاهمها دلوقتي ولا نعيدها بطريقة أبسط كمان؟`);
   };
 
   const handleToggleReminder = async () => {
@@ -253,7 +328,7 @@ export function TajweedView({
   const currentChunk = chunks[chunkIdx];
   const displayedText = currentChunk
     ? showSimpleMode
-      ? currentChunk.simpleFallback
+      ? deepText || currentChunk.simpleFallback
       : currentChunk.spokenText
     : '';
   const displayedWords = useMemo(() => splitArabicWords(displayedText), [displayedText]);
@@ -342,11 +417,19 @@ export function TajweedView({
               </div>
             ) : (
               <>
+                {advanceNotice && (
+                  <div className="rounded-xl p-3 bg-[#F0D58B] text-[#05231B] text-xs sm:text-sm font-bold text-center shadow">
+                    {advanceNotice}
+                  </div>
+                )}
+
                 {/* Word-by-word Live Teacher Speech Bubble */}
                 <div className="rounded-2xl bg-[#FBF8EF] text-[#172822] p-5 text-base sm:text-xl leading-10 border border-[#C5A059]/40 shadow-inner">
                   {showSimpleMode && (
                     <p className="text-xs font-bold text-[#8A6721] mb-2">
-                      شرح أبسط خطوة بخطوة:
+                      {loadingDeep
+                        ? 'جارٍ تحضير شرح أبسط وأوضح خطوة بخطوة...'
+                        : `توضيح أعمق لموضع النطق (محاولة ${explainLevel}):`}
                     </p>
                   )}
                   <p className="flex flex-wrap gap-x-1.5 gap-y-1">
@@ -429,13 +512,15 @@ export function TajweedView({
                     <div className="flex flex-wrap gap-2.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          setShowSimpleMode(true);
-                          speakChunkText(currentChunk.simpleFallback, currentChunk.checkQuestion);
-                        }}
-                        className="flex-1 min-w-[130px] min-h-[46px] px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-[#F0D58B]/60 text-[#F5DE9E] text-sm font-bold cursor-pointer"
+                        disabled={loadingDeep}
+                        onClick={() => handleNeedMoreHelp(active, currentChunk, activeExample)}
+                        className="flex-1 min-w-[145px] min-h-[46px] px-4 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-[#F0D58B]/60 text-[#F5DE9E] text-sm font-bold cursor-pointer disabled:opacity-60"
                       >
-                        مش فاهم — بسّطها
+                        {loadingDeep
+                          ? 'جارٍ التبسيط...'
+                          : explainLevel > 0
+                          ? `مش فاهم لسه — وضّح أكتر (${explainLevel + 1})`
+                          : 'مش فاهم — وضّحها خطوة بخطوة'}
                       </button>
 
                       {!isLastChunk ? (
@@ -445,6 +530,8 @@ export function TajweedView({
                             const nextIdx = chunkIdx + 1;
                             setChunkIdx(nextIdx);
                             setShowSimpleMode(false);
+                            setExplainLevel(0);
+                            setDeepText('');
                             speakChunkText(chunks[nextIdx].spokenText, chunks[nextIdx].checkQuestion);
                           }}
                           className="flex-1 min-w-[140px] min-h-[46px] px-5 rounded-xl bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow"
@@ -455,15 +542,15 @@ export function TajweedView({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => toggleDone(active.id)}
-                          className={`flex-1 min-w-[150px] min-h-[46px] px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                          onClick={() => handleCompleteAndNext(active.id)}
+                          className={`flex-1 min-w-[165px] min-h-[46px] px-5 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                             isDone
                               ? 'bg-emerald-600 text-white'
                               : 'bg-gradient-to-l from-[#F2D583] to-[#C5A059] text-[#05231B]'
                           }`}
                         >
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>{isDone ? 'تم إتقان الدرس ✓' : 'أتممت درس اليوم'}</span>
+                          <span>تم — الدرس التالي تلقائيًا</span>
                         </button>
                       )}
                     </div>

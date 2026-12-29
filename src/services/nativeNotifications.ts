@@ -1,3 +1,4 @@
+import { ADHAN_VOICES, AdhanVoiceId, getAdhanVoice } from '../data/adhanConfig';
 import { AdhanMode, PrayerKey, PrayerTimesData } from '../types/app';
 import { OBLIGATORY_PRAYERS, PRAYER_LABELS } from './prayerService';
 
@@ -5,6 +6,8 @@ interface CapLocalNotification {
   id: number;
   title: string;
   body: string;
+  largeBody?: string;
+  summaryText?: string;
   schedule?: {
     at?: Date;
     on?: { hour: number; minute: number };
@@ -15,6 +18,7 @@ interface CapLocalNotification {
   };
   sound?: string;
   smallIcon?: string;
+  largeIcon?: string;
   channelId?: string;
   extra?: Record<string, unknown>;
 }
@@ -65,19 +69,40 @@ export async function ensureNativeNotificationReady(): Promise<boolean> {
       if (req?.display !== 'granted') return false;
     }
     if (plugin.createChannel) {
-      await plugin.createChannel({
-        id: 'aldeen-adhan',
-        name: 'الأذان ومواقيت الصلاة',
-        description: 'تنبيهات الأذان الدقيقة في أوقات الصلوات الخمس حتى عند إغلاق التطبيق',
-        importance: 5,
-        visibility: 1,
-        vibration: true,
-        lights: true,
-      });
+      // Dedicated high-priority Android notification channel per real Muezzin voice
+      // bound directly to bundled res/raw/adhan_*.mp3 so Android plays real Adhan even when closed!
+      for (const voice of ADHAN_VOICES) {
+        await plugin.createChannel({
+          id: voice.channelId,
+          name: `الأذان — ${voice.name}`,
+          description: `صوت الأذان الفعلي (${voice.name}) يعمل في وقت الصلاة حتى عند إغلاق التطبيق`,
+          importance: 5,
+          visibility: 1,
+          vibration: true,
+          lights: true,
+          sound: `${voice.rawResName}.mp3`,
+        });
+      }
       await plugin.createChannel({
         id: 'aldeen-dhikr',
         name: 'تكرار الذكر والصلاة على النبي',
         description: 'تذكيرات دورية بالذكر والصلاة على النبي ﷺ حسب المدة المختارة',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+      });
+      await plugin.createChannel({
+        id: 'aldeen-tajweed',
+        name: 'دروس التجويد اليومية',
+        description: 'تذكير يومي بدرس التجويد القصير',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+      });
+      await plugin.createChannel({
+        id: 'aldeen-khatma',
+        name: 'ورد الختمة اليومي',
+        description: 'تذكير يومي بمراجعة وقراءة ورد القرآن الكريم',
         importance: 4,
         visibility: 1,
         vibration: true,
@@ -91,15 +116,18 @@ export async function ensureNativeNotificationReady(): Promise<boolean> {
 
 const PRAYER_NOTIF_BASE_ID = 1000;
 const DHIKR_NOTIF_BASE_ID = 2000;
+const TAJWEED_NOTIF_ID = 3001;
+const KHATMA_NOTIF_ID = 3002;
 const MAX_DHIKR_SCHEDULE = 24;
 
 /**
- * Schedule OS-level daily prayer notifications inside the standalone Android APK
- * so Adhan alerts fire on time even when the app is completely closed.
+ * Schedule OS-level daily exact prayer notifications with real bundled Muezzin audio
+ * inside the standalone Android APK (fires even in another app or when app is closed).
  */
 export async function scheduleNativePrayerNotifications(
   prayerData: PrayerTimesData | null,
-  prayerModes: Record<Exclude<PrayerKey, 'Sunrise'>, AdhanMode>
+  prayerModes: Record<Exclude<PrayerKey, 'Sunrise'>, AdhanMode>,
+  adhanVoiceId: AdhanVoiceId = 'makkah'
 ): Promise<boolean> {
   const plugin = getPlugin();
   if (!plugin || !prayerData) return false;
@@ -111,7 +139,9 @@ export async function scheduleNativePrayerNotifications(
       notifications: OBLIGATORY_PRAYERS.map((_, i) => ({ id: PRAYER_NOTIF_BASE_ID + i })),
     });
 
+    const voice = getAdhanVoice(adhanVoiceId);
     const notifications: CapLocalNotification[] = [];
+
     OBLIGATORY_PRAYERS.forEach((pKey, idx) => {
       if (prayerModes[pKey] === 'silent') return;
       const hm = (prayerData.timings[pKey] || '').slice(0, 5);
@@ -124,13 +154,15 @@ export async function scheduleNativePrayerNotifications(
         id: PRAYER_NOTIF_BASE_ID + idx,
         title: `حان الآن موعد صلاة ${prayerName}`,
         body: `الله أكبر، الله أكبر · بتوقيت ${prayerData.cityName}`,
-        channelId: 'aldeen-adhan',
+        largeBody: `الله أكبر، الله أكبر — حان الآن موعد صلاة ${prayerName} بتوقيت ${prayerData.cityName} بصوت ${voice.name}`,
+        channelId: voice.channelId,
+        sound: `${voice.rawResName}.mp3`,
         schedule: {
           on: { hour, minute },
           repeats: true,
           allowWhileIdle: true,
         },
-        extra: { type: 'adhan', prayerKey: pKey, prayerName },
+        extra: { type: 'adhan', prayerKey: pKey, prayerName, voiceId: voice.id },
       });
     });
 
@@ -144,8 +176,7 @@ export async function scheduleNativePrayerNotifications(
 }
 
 /**
- * Schedule up to 24 exact repeating dhikr reminders natively in Android APK
- * so the user receives alerts even when the app is closed or on another screen.
+ * Schedule up to 24 exact repeating dhikr reminders natively in Android APK.
  */
 export async function scheduleNativeDhikrNotifications(
   enabled: boolean,
@@ -186,6 +217,80 @@ export async function scheduleNativeDhikrNotifications(
     }
 
     await plugin.schedule({ notifications });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Schedule daily Tajweed lesson notification inside the Android APK.
+ */
+export async function scheduleNativeTajweedNotification(
+  enabled: boolean,
+  timeHm: string
+): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    await plugin.cancel({ notifications: [{ id: TAJWEED_NOTIF_ID }] });
+    if (!enabled || !timeHm) return true;
+    const ok = await ensureNativeNotificationReady();
+    if (!ok) return false;
+    const [hStr, mStr] = timeHm.slice(0, 5).split(':');
+    const hour = Number(hStr);
+    const minute = Number(mStr);
+    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return false;
+
+    await plugin.schedule({
+      notifications: [
+        {
+          id: TAJWEED_NOTIF_ID,
+          title: 'حان موعد درس التجويد اليومي',
+          body: 'دقائق يسيرة مع المعلم التفاعلي لإتقان قراءة كتاب الله.',
+          channelId: 'aldeen-tajweed',
+          schedule: { on: { hour, minute }, repeats: true, allowWhileIdle: true },
+          extra: { type: 'tajweed' },
+        },
+      ],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Schedule daily Khatma reminder notification inside the Android APK.
+ */
+export async function scheduleNativeKhatmaNotification(
+  enabled: boolean,
+  timeHm: string
+): Promise<boolean> {
+  const plugin = getPlugin();
+  if (!plugin) return false;
+  try {
+    await plugin.cancel({ notifications: [{ id: KHATMA_NOTIF_ID }] });
+    if (!enabled || !timeHm) return true;
+    const ok = await ensureNativeNotificationReady();
+    if (!ok) return false;
+    const [hStr, mStr] = timeHm.slice(0, 5).split(':');
+    const hour = Number(hStr);
+    const minute = Number(mStr);
+    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return false;
+
+    await plugin.schedule({
+      notifications: [
+        {
+          id: KHATMA_NOTIF_ID,
+          title: 'موعد وردك اليومي من القرآن الكريم',
+          body: 'لا تنسَ قراءة ورد اليوم في خطة ختمتك.',
+          channelId: 'aldeen-khatma',
+          schedule: { on: { hour, minute }, repeats: true, allowWhileIdle: true },
+          extra: { type: 'khatma' },
+        },
+      ],
+    });
     return true;
   } catch {
     return false;

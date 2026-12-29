@@ -14,22 +14,25 @@ export function PageHeader({
   title,
   subtitle,
   onBack,
+  onExit,
   rightSlot,
 }: {
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  onExit?: () => void;
   rightSlot?: React.ReactNode;
 }) {
+  const exitHandler = onExit || onBack;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 mb-5 pb-3 border-b border-[#064E3B]/10 dark:border-white/10">
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-        {onBack && (
+        {onBack && onExit && onExit !== onBack && (
           <button
             type="button"
             onClick={onBack}
             aria-label="رجوع"
-            className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center border border-[#064E3B]/15 dark:border-white/15 text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+            className="min-h-[42px] min-w-[42px] rounded-xl flex items-center justify-center border border-[#064E3B]/15 dark:border-white/15 text-[#064E3B] dark:text-[#DFC389] hover:bg-[#064E3B]/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0"
           >
             <ArrowRight className="w-5 h-5" />
           </button>
@@ -45,7 +48,20 @@ export function PageHeader({
           )}
         </div>
       </div>
-      {rightSlot && <div className="flex items-center gap-2 shrink-0">{rightSlot}</div>}
+      <div className="flex items-center gap-2 shrink-0">
+        {rightSlot}
+        {exitHandler && (
+          <button
+            type="button"
+            onClick={exitHandler}
+            aria-label="إغلاق والخروج"
+            title="خروج"
+            className="min-h-[42px] min-w-[42px] rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white flex items-center justify-center shadow-sm transition-all cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

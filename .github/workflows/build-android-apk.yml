@@ -132,6 +132,7 @@ jobs:
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.SCHEDULE_EXACT_ALARM",
               "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.USE_FULL_SCREEN_INTENT",
           ]
           lines_to_add = [
               f'    <uses-permission android:name="{p}" />'
@@ -234,6 +235,15 @@ jobs:
                           f.write(ma)
                       print(f"Immersive fullscreen patched in {ma_path}")
           PY
+
+          # Bundle real Adhan audio files into Android res/raw so OS notification channels play them even when closed
+          mkdir -p android/app/src/main/res/raw
+          for f in makkah madinah egypt alafasy; do
+            if [ -f "public/audio/adhan-${f}.mp3" ]; then
+              cp "public/audio/adhan-${f}.mp3" "android/app/src/main/res/raw/adhan_${f}.mp3"
+            fi
+          done
+          ls -lh android/app/src/main/res/raw/ || true
 
           # Resize ornate Quran app icon safely into all Android mipmap folders
           IM_CMD=""

@@ -22,7 +22,7 @@ import { PageHeader, TTSButton } from './CommonUI';
 import { StoryNarratorView } from './StoryNarratorView';
 
 // Hub for the "المحتوى الإسلامي" Bottom Tab
-export function ContentHubView({ onNavigate }: { onNavigate: (s: AppScreen) => void }) {
+export function ContentHubView({ onNavigate, onExit }: { onNavigate: (s: AppScreen) => void; onExit?: () => void }) {
   const items: Array<{ id: AppScreen; title: string; desc: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'hadith', title: 'السنة النبوية والحديث', desc: 'أحاديث صحيحة وموثقة ومصنفة مع الشرح والفوائد والدرجة', icon: ScrollText },
     { id: 'encyclopedia', title: 'الموسوعة الإسلامية', desc: `${ENCYCLOPEDIA_TOPICS.length} محورًا جاهزًا: العقيدة، الفقه، السيرة، الأنبياء، أسماء الله الحسنى...`, icon: BookText },
@@ -35,7 +35,7 @@ export function ContentHubView({ onNavigate }: { onNavigate: (s: AppScreen) => v
 
   return (
     <div className="space-y-5 pb-10">
-      <PageHeader title="المحتوى الإسلامي" subtitle="العلم الموثق، القصص، التجويد، الحفظ، والإذاعة المباشرة" />
+      <PageHeader title="المحتوى الإسلامي" subtitle="العلم الموثق، القصص، التجويد، الحفظ، والإذاعة المباشرة" onExit={onExit} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
         {items.map((it) => {
           const Icon = it.icon;

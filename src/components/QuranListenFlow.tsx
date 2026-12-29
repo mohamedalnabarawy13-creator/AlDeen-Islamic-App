@@ -6,18 +6,22 @@ import {
   Download,
   Infinity as InfinityIcon,
   Loader2,
+  Music,
   Pause,
   Play,
   Repeat,
   SkipBack,
   SkipForward,
+  Sparkles,
   Trash2,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   getSurahAudioUrl,
   getSurahMeta,
+  MAQAMAT,
   RECITERS,
   SURAHS,
 } from '../data/quranMeta';
@@ -39,25 +43,45 @@ interface QuranListenFlowProps {
   onCloseToQuran: () => void;
 }
 
+type RecitationMode = 'tarteel' | 'tajweed';
+type FlowStep = 'surah' | 'mode' | 'reciter' | 'maqam' | 'player';
+
+const LOCAL_MINSHAWI_FATIHAH_URL = '/audio/minshawi-fatihah-nahawand.mp3';
+
 export function QuranListenFlow({
   settings,
   onUpdateSettings,
   initialSurah = 1,
   onCloseToQuran,
 }: QuranListenFlowProps) {
-  // Clean 3-page Tarteel-focused flow:
-  // 1: Choose Surah -> 2: Choose Sheikh (Murattal Tarteel) -> 3: Start Reciting Immediately
+  // Exact user-requested flow:
+  // Surah -> Mode (الترتيل / التجويد) -> Reciter
+  //   - Tarteel (fast prayer style) -> Player immediately (NO Maqamat)
+  //   - Tajweed (slow reflective Mujawwad) -> ONLY this Sheikh's verified Maqamat -> Player
+  const [step, setStep] = useState<FlowStep>('surah');
+  const [selectedSurah, setSelectedSurah] = useState(initialSurah);
+  const [recMode, setRecMode] = useState<RecitationMode>('tarteel');
+
   const tarteelReciters = useMemo(
     () => RECITERS.filter((r) => r.style === 'مرتل' && r.riwayah === 'حفص عن عاصم'),
     []
   );
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [selectedSurah, setSelectedSurah] = useState(initialSurah);
+  const tajweedReciters = useMemo(
+    () => RECITERS.filter((r) => r.style.includes('مجود')),
+    []
+  );
+
+  const activeRecitersList = recMode === 'tajweed' ? tajweedReciters : tarteelReciters;
+
   const [selectedReciterId, setSelectedReciterId] = useState(() => {
     const match = tarteelReciters.find((r) => r.id === settings.defaultReciterId);
     return match ? match.id : (tarteelReciters[0]?.id || 'minshawi');
   });
+
+  const [selectedMaqamId, setSelectedMaqamId] = useState<string>(
+    settings.defaultMaqamId || 'nahawand'
+  );
 
   const [surahQuery, setSurahQuery] = useState('');
   const [reciterQuery, setReciterQuery] = useState('');
@@ -83,14 +107,55 @@ export function QuranListenFlow({
   const [dlMessage, setDlMessage] = useState('');
 
   const surah = getSurahMeta(selectedSurah);
-  const reciter = tarteelReciters.find((r) => r.id === selectedReciterId) || tarteelReciters[0];
-  const streamUrl = getSurahAudioUrl(reciter.baseUrl, surah.number);
-  const dlKey = `${reciter.id}_${surah.number}`;
-  const isDownloaded = downloads.some((d) => d.key === dlKey);
+  const reciter =
+    activeRecitersList.find((r) => r.id === selectedReciterId) || activeRecitersList[0];
 
-  // Load real Tarteel recitation immediately when entering Step 3 or switching Surah/Sheikh
+  // Strictly ONLY the selected Sheikh's verified signature Maqamat (NO Rast for Al-Minshawi!)
+  const sheikhMaqamat = useMemo(() => {
+    const tags = reciter?.maqamTags || [];
+    return tags
+      .map((id) => MAQAMAT.find((m) => m.id === id))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m));
+  }, [reciter]);
+
+  const activeMaqam =
+    sheikhMaqamat.find((m) => m.id === selectedMaqamId) || sheikhMaqamat[0] || MAQAMAT[0];
+
+  // Use the exact attached video audio for Surah Al-Fatihah · Tajweed · Minshawi · Nahawand!
+  const isSpecialLocalFatihah =
+    recMode === 'tajweed' &&
+    surah.number === 1 &&
+    reciter.id === 'minshawi-mojawad' &&
+    activeMaqam?.id === 'nahawand';
+
+  const streamUrl = isSpecialLocalFatihah
+    ? LOCAL_MINSHAWI_FATIHAH_URL
+    : getSurahAudioUrl(reciter.baseUrl, surah.number);
+
+  const dlKey = isSpecialLocalFatihah
+    ? 'minshawi-mojawad_1_nahawand'
+    : `${reciter.id}_${surah.number}`;
+  const isDownloaded =
+    isSpecialLocalFatihah || downloads.some((d) => d.key === dlKey);
+
+  // Ensure selectedReciterId belongs to the chosen mode
+  const handleSelectMode = (mode: RecitationMode) => {
+    setRecMode(mode);
+    const list = mode === 'tajweed' ? tajweedReciters : tarteelReciters;
+    if (!list.some((r) => r.id === selectedReciterId)) {
+      const nextR = mode === 'tajweed'
+        ? list.find((r) => r.id === 'minshawi-mojawad') || list[0]
+        : list.find((r) => r.id === settings.defaultReciterId) || list[0];
+      if (nextR) setSelectedReciterId(nextR.id);
+    }
+    setReciterRegion('all');
+    setReciterQuery('');
+    setStep('reciter');
+  };
+
+  // Load real audio immediately when entering Player or switching Surah / Reciter / Mode
   useEffect(() => {
-    if (step !== 3) return;
+    if (step !== 'player') return;
     let cancelled = false;
     let objectUrlToRevoke: string | null = null;
     setAudioError('');
@@ -108,6 +173,9 @@ export function QuranListenFlow({
         objectUrlToRevoke = cachedUrl;
         setIsOfflineSource(true);
         el.src = cachedUrl;
+      } else if (isSpecialLocalFatihah) {
+        setIsOfflineSource(true);
+        el.src = LOCAL_MINSHAWI_FATIHAH_URL;
       } else {
         setIsOfflineSource(false);
         if (!navigator.onLine) {
@@ -134,7 +202,7 @@ export function QuranListenFlow({
       cancelled = true;
       if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
     };
-  }, [step, selectedSurah, selectedReciterId, streamUrl]);
+  }, [step, selectedSurah, selectedReciterId, recMode, selectedMaqamId, streamUrl, isSpecialLocalFatihah]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
@@ -157,7 +225,9 @@ export function QuranListenFlow({
       el.pause();
       setIsPlaying(false);
     } else {
-      el.play().then(() => setIsPlaying(true)).catch(() => setAudioError('تعذر بدء التشغيل.'));
+      el.play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setAudioError('تعذر بدء التشغيل.'));
     }
   };
 
@@ -202,7 +272,7 @@ export function QuranListenFlow({
       );
       setDownloads(storage.getDownloads());
       setDlProgress(100);
-      setDlMessage(`تم التنزيل كاملًا بنجاح (${formatBytes(rec.sizeBytes)}) ويمكنك الآن سماعها دون إنترنت.`);
+      setDlMessage(`تم التنزيل كاملًا بنجاح (${formatBytes(rec.sizeBytes)}) ويمكنك سماعها دون إنترنت.`);
     } catch (e) {
       setDlProgress(0);
       setDlMessage(e instanceof Error ? e.message : 'تعذر تنزيل السورة الآن.');
@@ -223,6 +293,20 @@ export function QuranListenFlow({
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
+  const stepNumber =
+    step === 'surah'
+      ? 1
+      : step === 'mode'
+      ? 2
+      : step === 'reciter'
+      ? 3
+      : step === 'maqam'
+      ? 4
+      : recMode === 'tajweed'
+      ? 5
+      : 4;
+  const totalSteps = recMode === 'tajweed' ? 5 : 4;
+
   return (
     <div className="space-y-5 pb-10">
       <audio
@@ -239,16 +323,20 @@ export function QuranListenFlow({
         }}
       />
 
-      {/* Top Step Bar (3 clean steps) */}
+      {/* Top Step Bar with crisp Red X exit */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#064E3B]/10 dark:border-white/10">
         <div>
           <h1 className="text-xl sm:text-2xl font-display font-bold">
-            {step === 1 && '١. اختيار السورة'}
-            {step === 2 && '٢. اختيار الشيخ (ترتيل متقن)'}
-            {step === 3 && '٣. الاستماع للترتيل مباشرةً'}
+            {step === 'surah' && 'اختيار السورة'}
+            {step === 'mode' && 'اختيار أسلوب التلاوة'}
+            {step === 'reciter' &&
+              (recMode === 'tajweed' ? 'اختيار الشيخ المجوّد' : 'اختيار الشيخ المرتّل')}
+            {step === 'maqam' && 'اختيار مقام الشيخ'}
+            {step === 'player' &&
+              (recMode === 'tajweed' ? 'الاستماع للتجويد والمقام' : 'الاستماع للترتيل')}
           </h1>
           <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
-            الخطوة {step} من 3 · المصحف المرتل
+            الخطوة {stepNumber} من {totalSteps} · {recMode === 'tajweed' ? 'التجويد البطيء بالمقامات' : 'الترتيل السريع'}
           </p>
         </div>
 
@@ -258,15 +346,16 @@ export function QuranListenFlow({
             audioRef.current?.pause();
             onCloseToQuran();
           }}
-          aria-label="إغلاق والعودة للمصحف"
-          className="min-h-[42px] min-w-[42px] rounded-xl bg-red-600 text-white hover:bg-red-700 flex items-center justify-center cursor-pointer transition-colors"
+          aria-label="إغلاق والخروج"
+          title="خروج"
+          className="min-h-[42px] min-w-[42px] rounded-xl bg-red-600 text-white hover:bg-red-700 active:scale-95 flex items-center justify-center shadow-sm cursor-pointer transition-all"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Step 1: Choose Surah */}
-      {step === 1 && (
+      {step === 'surah' && (
         <div className="space-y-4">
           <input
             type="text"
@@ -286,7 +375,7 @@ export function QuranListenFlow({
                   type="button"
                   onClick={() => {
                     setSelectedSurah(s.number);
-                    setStep(2);
+                    setStep('mode');
                   }}
                   className={`p-3.5 rounded-xl border text-right flex items-center justify-between cursor-pointer transition-colors ${
                     active
@@ -313,11 +402,85 @@ export function QuranListenFlow({
         </div>
       )}
 
-      {/* Step 2: Choose Sheikh (pure Tarteel / Murattal — NO Maqamat, NO Riwayat clutter!) */}
-      {step === 2 && (
+      {/* Step 2: Choose Style — ONLY Two Clear Options: الترتيل vs التجويد */}
+      {step === 'mode' && (
+        <div className="space-y-4 max-w-2xl mx-auto pt-2">
+          <div className="rounded-xl p-3.5 bg-[#F6F0E1] dark:bg-[#152820] border border-[#C5A059]/35 text-xs sm:text-sm text-[#2A3F37] dark:text-[#D1DDD8]">
+            سورة <strong>{surah.name}</strong> — اختر أسلوب القراءة الذي تفضّله الآن:
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Option 1: الترتيل */}
+            <button
+              type="button"
+              onClick={() => handleSelectMode('tarteel')}
+              className="group p-6 rounded-3xl border-2 border-[#064E3B]/20 dark:border-white/15 bg-white dark:bg-[#0F231C] hover:border-[#064E3B] text-right space-y-4 cursor-pointer transition-all shadow-sm"
+            >
+              <span className="w-14 h-14 rounded-2xl bg-[#064E3B] text-[#F0D58B] flex items-center justify-center shadow">
+                <Zap className="w-7 h-7" />
+              </span>
+              <div className="space-y-1.5">
+                <h2 className="text-2xl font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+                  الترتيل
+                </h2>
+                <p className="text-xs sm:text-sm text-[#4A5E56] dark:text-[#A3B6AE] leading-6">
+                  قراءة سريعة متوازنة مثل قراءة الصلاة والورد اليومي. تختار الشيخ وتبدأ التلاوة فورًا دون مقامات.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#064E3B] dark:text-[#F0D58B]">
+                <span>اختيار القارئ والتشغيل فورًا</span>
+                <ArrowLeft className="w-4 h-4" />
+              </span>
+            </button>
+
+            {/* Option 2: التجويد */}
+            <button
+              type="button"
+              onClick={() => handleSelectMode('tajweed')}
+              className="group p-6 rounded-3xl border-2 border-[#C5A059]/60 bg-gradient-to-br from-[#04281E] via-[#064333] to-[#04281E] hover:border-[#F0D58B] text-white text-right space-y-4 cursor-pointer transition-all shadow-md"
+            >
+              <span className="w-14 h-14 rounded-2xl bg-[#F0D58B] text-[#05231B] flex items-center justify-center shadow">
+                <Sparkles className="w-7 h-7" />
+              </span>
+              <div className="space-y-1.5">
+                <h2 className="text-2xl font-display font-bold text-[#F5DE9E]">
+                  التجويد
+                </h2>
+                <p className="text-xs sm:text-sm text-white/85 leading-6">
+                  قراءة بطيئة خاشعة بالتدبّر والمقامات الأصلية. تختار الشيخ ثم مقاماته الموثّقة الخاصة به فقط.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F0D58B]">
+                <span>اختيار القارئ المجوّد ومقامه</span>
+                <ArrowLeft className="w-4 h-4" />
+              </span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setStep('surah')}
+            className="min-h-[42px] px-4 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>العودة لاختيار السورة</span>
+          </button>
+        </div>
+      )}
+
+      {/* Step 3: Choose Reciter (Murattal for Tarteel, Mujawwad for Tajweed) */}
+      {step === 'reciter' && (
         <div className="space-y-4">
           <div className="rounded-xl p-3.5 bg-[#F6F0E1] dark:bg-[#152820] border border-[#C5A059]/35 text-xs sm:text-sm text-[#2A3F37] dark:text-[#D1DDD8]">
-            اختر الشيخ لتبدأ تلاوة <strong>سورة {surah.name}</strong> المرتلة مباشرةً في الخطوة التالية.
+            {recMode === 'tajweed' ? (
+              <>
+                اختر الشيخ <strong>المجوّد</strong> لسماع <strong>سورة {surah.name}</strong>، ثم ستظهر لك <strong>مقامات هذا الشيخ فقط</strong>.
+              </>
+            ) : (
+              <>
+                اختر الشيخ لتبدأ تلاوة <strong>سورة {surah.name}</strong> المرتلة مباشرةً.
+              </>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2">
@@ -328,48 +491,59 @@ export function QuranListenFlow({
               placeholder="ابحث باسم الشيخ..."
               className="flex-1 rounded-xl border border-[#064E3B]/20 dark:border-white/20 bg-white dark:bg-[#0F231C] px-4 py-2.5 text-sm"
             />
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#064E3B]/8 dark:bg-white/10">
-              {(
-                [
-                  ['all', 'الكل'],
-                  ['egypt', 'مصريون'],
-                  ['saudi', 'سعوديون'],
-                  ['arab', 'العرب'],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setReciterRegion(key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer ${
-                    reciterRegion === key
-                      ? 'bg-white dark:bg-[#064E3B] text-[#064E3B] dark:text-white font-medium shadow-sm'
-                      : 'text-[#4A5E56] dark:text-[#BFD0C9]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {recMode === 'tarteel' && (
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#064E3B]/8 dark:bg-white/10">
+                {(
+                  [
+                    ['all', 'الكل'],
+                    ['egypt', 'مصريون'],
+                    ['saudi', 'سعوديون'],
+                    ['arab', 'العرب'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setReciterRegion(key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer ${
+                      reciterRegion === key
+                        ? 'bg-white dark:bg-[#064E3B] text-[#064E3B] dark:text-white font-medium shadow-sm'
+                        : 'text-[#4A5E56] dark:text-[#BFD0C9]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {tarteelReciters
+            {activeRecitersList
               .filter(
                 (r) =>
-                  (reciterRegion === 'all' || r.region === reciterRegion) &&
+                  (recMode === 'tajweed' || reciterRegion === 'all' || r.region === reciterRegion) &&
                   r.name.includes(reciterQuery)
               )
               .map((r) => {
                 const active = r.id === selectedReciterId;
+                const tags = (r.maqamTags || [])
+                  .map((id) => MAQAMAT.find((m) => m.id === id)?.name)
+                  .filter(Boolean);
                 return (
                   <button
                     key={r.id}
                     type="button"
                     onClick={() => {
                       setSelectedReciterId(r.id);
-                      onUpdateSettings({ defaultReciterId: r.id });
-                      setStep(3);
+                      if (recMode === 'tarteel') {
+                        onUpdateSettings({ defaultReciterId: r.id });
+                        setStep('player');
+                      } else {
+                        const firstTag = r.maqamTags?.[0] || 'nahawand';
+                        setSelectedMaqamId(firstTag);
+                        setStep('maqam');
+                      }
                     }}
                     className={`p-4 rounded-2xl border text-right flex items-center justify-between gap-3 cursor-pointer transition-colors ${
                       active
@@ -380,11 +554,17 @@ export function QuranListenFlow({
                     <div className="space-y-1">
                       <p className="text-sm sm:text-base font-bold">{r.name}</p>
                       <p className="text-xs text-[#8A6721] dark:text-[#DFC389]">
-                        {r.regionLabel} · تلاوة مرتلة متقنة
+                        {recMode === 'tajweed'
+                          ? `${r.regionLabel} · مقامات: ${tags.join(' · ')}`
+                          : `${r.regionLabel} · تلاوة مرتلة سريعة`}
                       </p>
                     </div>
                     <span className="w-10 h-10 rounded-full bg-[#064E3B]/10 dark:bg-[#C5A059]/15 text-[#064E3B] dark:text-[#F5DE9E] flex items-center justify-center shrink-0">
-                      <Play className="w-4 h-4 fill-current -mr-0.5" />
+                      {recMode === 'tajweed' ? (
+                        <Music className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4 fill-current -mr-0.5" />
+                      )}
                     </span>
                   </button>
                 );
@@ -393,17 +573,82 @@ export function QuranListenFlow({
 
           <button
             type="button"
-            onClick={() => setStep(1)}
+            onClick={() => setStep('mode')}
             className="min-h-[42px] px-4 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" />
-            <span>العودة لاختيار السورة</span>
+            <span>تغيير الأسلوب (ترتيل / تجويد)</span>
           </button>
         </div>
       )}
 
-      {/* Step 3: Immediate Tarteel Audio Player */}
-      {step === 3 && (
+      {/* Step 4 (Tajweed Only): ONLY Selected Sheikh's Verified Maqamat */}
+      {step === 'maqam' && (
+        <div className="space-y-4 max-w-3xl mx-auto">
+          <div className="rounded-2xl p-4 bg-gradient-to-l from-[#04281E] to-[#064E3B] border border-[#C5A059]/45 text-white space-y-1">
+            <p className="text-xs text-[#F0D58B] font-semibold">
+              المقامات الأصلية الموثّقة لهذا الشيخ فقط
+            </p>
+            <p className="text-base sm:text-lg font-display font-bold">{reciter.name}</p>
+            <p className="text-xs text-white/80">{reciter.verifiedMaqamNotes}</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {sheikhMaqamat.map((m) => {
+              const isSelected = m.id === activeMaqam?.id;
+              const isSignatureLocal =
+                surah.number === 1 &&
+                reciter.id === 'minshawi-mojawad' &&
+                m.id === 'nahawand';
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedMaqamId(m.id);
+                    onUpdateSettings({ defaultMaqamId: m.id });
+                    setStep('player');
+                  }}
+                  className={`p-5 rounded-2xl border-2 text-right space-y-2 cursor-pointer transition-all ${
+                    isSelected
+                      ? 'border-[#C5A059] bg-[#FBF6E8] dark:bg-[#172C23]'
+                      : 'border-[#064E3B]/15 dark:border-white/15 bg-white dark:bg-[#0F231C] hover:border-[#C5A059]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-xl font-display font-bold text-[#064E3B] dark:text-[#F5DE9E]">
+                      مقام {m.name}
+                    </h2>
+                    {isSignatureLocal && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-[#064E3B] text-[#F0D58B]">
+                        محفوظ بجودة عالية
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-semibold text-[#8A6721] dark:text-[#DFC389]">
+                    {m.mood}
+                  </p>
+                  <p className="text-xs text-[#4A5E56] dark:text-[#A3B6AE] leading-6">
+                    {m.description}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setStep('reciter')}
+            className="min-h-[42px] px-4 rounded-xl border border-[#064E3B]/20 dark:border-white/20 text-sm flex items-center gap-2 cursor-pointer"
+          >
+            <ArrowRight className="w-4 h-4" />
+            <span>العودة لاختيار الشيخ</span>
+          </button>
+        </div>
+      )}
+
+      {/* Player Step: Immediate Audio Playback */}
+      {step === 'player' && (
         <div className="space-y-5 max-w-3xl mx-auto">
           <div className="overflow-hidden rounded-2xl border border-[#C5A059]/30 bg-white dark:bg-[#0F231C]">
             <div className="relative h-44 sm:h-52">
@@ -414,7 +659,11 @@ export function QuranListenFlow({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#04281E]/95 via-[#04281E]/55 to-transparent flex flex-col justify-end p-5 text-white">
                 <p className="text-xs text-[#DFC389]">
-                  سورة رقم {surah.number} · {surah.ayahCount} آية · {isOfflineSource ? 'تعمل من الجهاز دون إنترنت' : 'تلاوة مرتلة متقنة'}
+                  سورة {surah.number} · {surah.ayahCount} آية ·{' '}
+                  {recMode === 'tajweed'
+                    ? `تجويد بمقام ${activeMaqam?.name || ''}`
+                    : 'ترتيل متقن'}{' '}
+                  · {isOfflineSource ? 'تعمل من الجهاز دون إنترنت' : 'بث مباشر'}
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-display font-bold mt-1">
                   سورة {surah.name}
@@ -545,12 +794,36 @@ export function QuranListenFlow({
               {/* Change Selection + Offline Download */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#064E3B]/10 dark:border-white/10">
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setStep(1)} className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={() => setStep('surah')}
+                    className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+                  >
                     تغيير السورة
                   </button>
-                  <button type="button" onClick={() => setStep(2)} className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer">
+                  <button
+                    type="button"
+                    onClick={() => setStep('mode')}
+                    className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+                  >
+                    ترتيل / تجويد
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep('reciter')}
+                    className="px-3 py-1.5 rounded-lg border border-[#064E3B]/20 dark:border-white/20 text-xs cursor-pointer"
+                  >
                     تغيير الشيخ
                   </button>
+                  {recMode === 'tajweed' && (
+                    <button
+                      type="button"
+                      onClick={() => setStep('maqam')}
+                      className="px-3 py-1.5 rounded-lg border border-[#C5A059] text-[#8A6721] dark:text-[#DFC389] text-xs cursor-pointer"
+                    >
+                      تغيير المقام
+                    </button>
+                  )}
                 </div>
 
                 <button
@@ -566,7 +839,15 @@ export function QuranListenFlow({
                   ) : (
                     <Download className="w-3.5 h-3.5" />
                   )}
-                  <span>{isDownloaded ? 'محمّلة دون إنترنت' : downloading ? 'جارٍ التنزيل...' : 'تنزيل للسماع دون إنترنت'}</span>
+                  <span>
+                    {isSpecialLocalFatihah
+                      ? 'محفوظة بالتطبيق'
+                      : isDownloaded
+                      ? 'محمّلة دون إنترنت'
+                      : downloading
+                      ? 'جارٍ التنزيل...'
+                      : 'تنزيل دون إنترنت'}
+                  </span>
                 </button>
               </div>
               {(downloading || dlProgress > 0) && (
@@ -581,7 +862,11 @@ export function QuranListenFlow({
                 <p className="text-xs text-[#064E3B] dark:text-[#DFC389] font-medium">{dlMessage}</p>
               )}
               <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
-                تلاوة كاملة أصلية مرتّلة بصوت {reciter.name} مباشرة من خوادم المصحف المرتل.
+                {isSpecialLocalFatihah
+                  ? 'تلاوة خاشعة أصلية لسورة الفاتحة مجودة بصوت الشيخ محمد صديق المنشاوي بمقام النهاوند — محفوظة داخل التطبيق وتعمل فورًا دون إنترنت.'
+                  : recMode === 'tajweed'
+                  ? `تلاوة مجودة أصلية بصوت ${reciter.name} (مقام ${activeMaqam?.name || ''}).`
+                  : `تلاوة كاملة أصلية مرتّلة بصوت ${reciter.name}.`}
               </p>
             </div>
           </div>
@@ -589,13 +874,17 @@ export function QuranListenFlow({
           {/* Manage Downloaded Recitations */}
           {downloads.length > 0 && (
             <div className="rounded-2xl p-5 bg-white dark:bg-[#0F231C] border border-[#064E3B]/10 dark:border-white/10 space-y-3">
-              <h3 className="text-base font-display font-bold">التلاوات المحمّلة على جهازك ({downloads.length})</h3>
+              <h3 className="text-base font-display font-bold">
+                التلاوات المحمّلة على جهازك ({downloads.length})
+              </h3>
               <div className="divide-y divide-[#064E3B]/10 dark:divide-white/10">
                 {downloads.map((d) => (
                   <div key={d.key} className="py-2.5 flex items-center justify-between gap-2 text-sm">
                     <button
                       type="button"
                       onClick={() => {
+                        const isMoj = d.reciterId.includes('mojawad') || d.reciterId === 'rifai';
+                        setRecMode(isMoj ? 'tajweed' : 'tarteel');
                         setSelectedReciterId(d.reciterId);
                         setSelectedSurah(d.surahNumber);
                       }}

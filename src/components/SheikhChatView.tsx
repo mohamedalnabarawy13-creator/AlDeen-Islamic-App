@@ -595,7 +595,7 @@ export function SheikhChatView({
               onBack?.();
             }}
             aria-label="إغلاق والخروج من اسأل الشيخ"
-            className="w-10 h-10 rounded-full bg-[#064E3B]/8 hover:bg-[#064E3B]/16 dark:bg-white/10 dark:hover:bg-white/20 text-[#064E3B] dark:text-[#F5DE9E] flex items-center justify-center cursor-pointer transition-colors"
+            className="w-10 h-10 rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white flex items-center justify-center shadow-sm cursor-pointer transition-all"
           >
             <X className="w-5 h-5" />
           </button>

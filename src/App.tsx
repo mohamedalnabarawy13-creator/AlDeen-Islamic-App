@@ -12,11 +12,13 @@ import {
 import { AzkarView } from './components/AzkarView';
 import { OfflineBanner, PWAInstallButton, ResilientImage } from './components/CommonUI';
 import { ContentHubView, EncyclopediaView, StoriesView } from './components/ContentViews';
+import { DataDownloadGate, isCoreDataReady } from './components/DataDownloadGate';
 import { HadithView } from './components/HadithView';
 import { HomeView } from './components/HomeView';
 import { InteractiveGuide } from './components/InteractiveGuide';
 import { KhatmaView } from './components/KhatmaView';
 import { MemorizeView, TajweedView } from './components/LearningViews';
+import { isNotificationsGateDone, NotificationsGate } from './components/NotificationsGate';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { AdhanOverlay, DhikrReminderBanner } from './components/Overlays';
 import { QuranListenFlow } from './components/QuranListenFlow';
@@ -37,12 +39,15 @@ import {
   SeasonalOccasionsView,
   WorshipHubView,
 } from './components/WorshipViews';
+import { getAdhanBackground } from './data/adhanConfig';
 import { APP_ASSETS } from './data/assets';
 import { getCityById } from './data/cities';
 import { RepeatReminderView } from './components/RepeatReminderView';
 import {
   scheduleNativeDhikrNotifications,
+  scheduleNativeKhatmaNotification,
   scheduleNativePrayerNotifications,
+  scheduleNativeTajweedNotification,
 } from './services/nativeNotifications';
 import {
   fetchPrayerTimes,
@@ -97,6 +102,8 @@ function getActiveTab(screen: AppScreen): MainTab {
 
 export default function App() {
   const [settings, setSettings] = useState<UserSettings>(() => storage.getSettings());
+  const [notifGateDone, setNotifGateDone] = useState<boolean>(() => isNotificationsGateDone());
+  const [dataReady, setDataReady] = useState<boolean>(() => isCoreDataReady());
   const [screen, setScreen] = useState<AppScreen>('home');
   const [listenInitialSurah, setListenInitialSurah] = useState(1);
   const [mushafTargetPage, setMushafTargetPage] = useState<number | undefined>(undefined);
@@ -203,9 +210,12 @@ export default function App() {
         });
         if ('Notification' in window && Notification.permission === 'granted') {
           try {
+            const bgImg = getAdhanBackground(settings.adhanBackgroundId).url;
             new Notification(`حان الآن وقت صلاة ${prayerName}`, {
               body: `الله أكبر، الله أكبر · ${prayerTime} بتوقيت ${prayerData.cityName}`,
-            });
+              icon: APP_ASSETS.appIcon,
+              image: bgImg,
+            } as NotificationOptions);
           } catch {
             // ignore
           }
@@ -213,13 +223,29 @@ export default function App() {
         break;
       }
     }
-  }, [now, prayerData, settings.onboardingDone, settings.prayerModes]);
+  }, [now, prayerData, settings.onboardingDone, settings.prayerModes, settings.adhanBackgroundId]);
 
   // Schedule native Android OS background notifications for Adhan & repeating dhikr (fires even when app is closed)
   useEffect(() => {
     if (!settings.onboardingDone || !prayerData) return;
-    scheduleNativePrayerNotifications(prayerData, settings.prayerModes).catch(() => {});
-  }, [settings.onboardingDone, prayerData, settings.prayerModes]);
+    scheduleNativePrayerNotifications(prayerData, settings.prayerModes, settings.adhanVoice).catch(() => {});
+  }, [settings.onboardingDone, prayerData, settings.prayerModes, settings.adhanVoice]);
+
+  useEffect(() => {
+    if (!settings.onboardingDone) return;
+    scheduleNativeTajweedNotification(
+      Boolean(settings.tajweedReminderEnabled),
+      settings.tajweedReminderTime || '18:00'
+    ).catch(() => {});
+  }, [settings.onboardingDone, settings.tajweedReminderEnabled, settings.tajweedReminderTime]);
+
+  useEffect(() => {
+    if (!settings.onboardingDone) return;
+    scheduleNativeKhatmaNotification(
+      Boolean(khatma?.active && khatma?.reminderEnabled && (settings.khatmaReminderEnabled ?? true)),
+      khatma?.reminderTime || '20:00'
+    ).catch(() => {});
+  }, [settings.onboardingDone, khatma?.active, khatma?.reminderEnabled, khatma?.reminderTime, settings.khatmaReminderEnabled]);
 
   useEffect(() => {
     if (!settings.onboardingDone) return;
@@ -430,14 +456,31 @@ export default function App() {
     );
   }
 
+  // Mandatory full notifications gate before entering the app
+  if (!notifGateDone) {
+    return (
+      <NotificationsGate
+        settings={settings}
+        onUpdateSettings={updateSettings}
+        onComplete={() => setNotifGateDone(true)}
+      />
+    );
+  }
+
+  // Real pre-entry core data & audio download gate (4 real Adhans + images + Quran pages + AI speech warm-up)
+  if (!dataReady) {
+    return <DataDownloadGate onComplete={() => setDataReady(true)} />;
+  }
+
   const activeTab = getActiveTab(screen);
+  const isHome = screen === 'home';
 
   return (
     <div className="min-h-screen bg-[#F7F6F2] dark:bg-[#081511] text-[#12241E] dark:text-[#ECF2EF] flex flex-col">
-      {/* Top Bar (Hidden on mobile Home where the atmospheric banner already houses title, bell & settings) */}
+      {/* Top Bar — ONLY shown on Home (every opened screen fills 100% of the viewport cleanly with its red X button) */}
       <header
         className={`sticky top-0 z-30 pt-safe bg-[#F7F6F2]/95 dark:bg-[#081511]/95 backdrop-blur-md border-b border-[#064E3B]/10 dark:border-white/10 ${
-          screen === 'sheikh' ? 'hidden' : screen === 'home' ? 'hidden md:block' : ''
+          isHome ? 'hidden md:block' : 'hidden'
         }`}
       >
         <div className="max-w-6xl mx-auto h-14 px-4 sm:px-6 flex items-center justify-between gap-4">
@@ -613,11 +656,11 @@ export default function App() {
       {/* Main Content Container */}
       <main
         className={`flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 ${
-          screen === 'home'
+          isHome
             ? 'pt-safe sm:pt-5 pb-28 md:pb-10'
             : screen === 'quran'
-            ? 'pt-2 pb-24 md:pb-8'
-            : 'pt-4 pb-28 md:pb-10'
+            ? 'pt-safe pb-4'
+            : 'pt-safe sm:pt-4 pb-8'
         }`}
       >
         {screen === 'home' && (
@@ -638,6 +681,7 @@ export default function App() {
             onUpdateSettings={updateSettings}
             onOpenListen={openListen}
             onSaveBookmark={handleSaveBookmark}
+            onExitToHome={() => navigate('home')}
             khatma={khatma}
             initialPage={mushafTargetPage}
           />
@@ -667,6 +711,7 @@ export default function App() {
             now={now}
             occasions={occasions}
             onNavigate={navigate}
+            onExit={() => navigate('home')}
           />
         )}
 
@@ -747,14 +792,17 @@ export default function App() {
 
         {screen === 'stories' && (
           <div className="space-y-6">
-            <ContentHubView onNavigate={(s) => {
-              if (s === 'stories') {
-                const el = document.getElementById('stories-list-section');
-                el?.scrollIntoView({ behavior: 'smooth' });
-              } else {
-                navigate(s);
-              }
-            }} />
+            <ContentHubView
+              onExit={() => navigate('home')}
+              onNavigate={(s) => {
+                if (s === 'stories') {
+                  const el = document.getElementById('stories-list-section');
+                  el?.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                  navigate(s);
+                }
+              }}
+            />
             <div id="stories-list-section">
               <StoriesView
                 settings={settings}
@@ -809,6 +857,7 @@ export default function App() {
             onDeleteBookmark={handleDeleteBookmark}
             onNavigate={navigate}
             onOpenMushafPage={openMushafPage}
+            onExit={() => navigate('home')}
           />
         )}
 
@@ -838,8 +887,8 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Fixed 5-Tab Bottom Navigation Bar */}
-      {screen !== 'sheikh' && (
+      {/* Mobile Fixed 5-Tab Bottom Navigation Bar — ONLY shown on Home so inner pages fill 100% of the screen */}
+      {isHome && (
       <nav
         data-tour-id="tour-nav"
         aria-label="شريط التنقل السفلي"
@@ -880,12 +929,14 @@ export default function App() {
         }}
       />
 
-      {/* Full-screen mandatory Adhan overlay ("الله أكبر") — only dismissible by "انتهيت" or "صليت" */}
+      {/* Full-screen mandatory Adhan overlay featuring real Muezzin audio & chosen background photo */}
       <AdhanOverlay
         open={Boolean(adhanAlert)}
         prayerName={adhanAlert?.prayerName || 'الصلاة'}
         prayerTime={adhanAlert?.prayerTime || ''}
         cityName={adhanAlert?.cityName || 'القاهرة'}
+        adhanVoiceId={settings.adhanVoice}
+        adhanBackgroundId={settings.adhanBackgroundId}
         isPreview={adhanAlert?.isPreview}
         onDismiss={() => setAdhanAlert(null)}
       />

@@ -5,25 +5,42 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { TASBEEH_PHRASES } from '../data/duasData';
-import { speakDhikrInstant } from '../services/fastSpeech';
 import { storage } from '../services/storage';
 import { UserSettings } from '../types/app';
 import { PageHeader } from './CommonUI';
 
 const TARGETS = [33, 99, 100, 0] as const; // 0 = open
 
+function playSoftCompletionBell() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.56);
+    window.setTimeout(() => ctx.close().catch(() => {}), 700);
+  } catch {
+    // ignore Web Audio failure
+  }
+}
+
 export function TasbeehView({
   settings,
-  onUpdateSettings,
   onOpenReminders,
   onBack,
 }: {
   settings: UserSettings;
-  onUpdateSettings: (patch: Partial<UserSettings>) => void;
+  onUpdateSettings?: (patch: Partial<UserSettings>) => void;
   onOpenReminders?: () => void;
   onBack?: () => void;
 }) {
@@ -33,13 +50,10 @@ export function TasbeehView({
   const [pulse, setPulse] = useState(false);
   const [justFinished, setJustFinished] = useState(false);
 
-  const voiceEnabled = settings.tasbeehVoiceEnabled ?? true;
   const activePhrase =
     useCustom && customPhrase.trim()
       ? customPhrase.trim()
       : TASBEEH_PHRASES[tasbeeh.phraseIdx] || TASBEEH_PHRASES[0];
-
-  // Audio is fetched and cached lazily on the first tap so browsing phrases never burns TTS quota.
 
   const handleTap = () => {
     const nextCount = tasbeeh.count + 1;
@@ -52,8 +66,15 @@ export function TasbeehView({
     setTasbeeh(next);
     storage.saveTasbeehState(next);
 
-    // Ultra-fast audio echo (<50ms response) + subtle haptic & chime
-    speakDhikrInstant(activePhrase, voiceEnabled, hitTarget);
+    // Silent peaceful tasbeeh: gentle haptic feedback + soft completion chime only (no AI/TTS voice)
+    try {
+      navigator.vibrate?.(hitTarget ? [50, 35, 50] : 16);
+    } catch {
+      // ignore
+    }
+    if (hitTarget) {
+      playSoftCompletionBell();
+    }
 
     setPulse(true);
     window.setTimeout(() => setPulse(false), 140);
@@ -92,23 +113,9 @@ export function TasbeehView({
   return (
     <div className="space-y-5 pb-10 max-w-2xl mx-auto">
       <PageHeader
-        title="السبحة الإلكترونية الناطقة"
+        title="السبحة الإلكترونية"
         subtitle={`إجمالي تسبيحاتك المحفوظة: ${tasbeeh.total.toLocaleString('ar-EG')}`}
         onBack={onBack}
-        rightSlot={
-          <button
-            type="button"
-            onClick={() => onUpdateSettings({ tasbeehVoiceEnabled: !voiceEnabled })}
-            className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-              voiceEnabled
-                ? 'bg-[#064E3B] border-[#064E3B] text-[#F0D58B]'
-                : 'border-[#064E3B]/20 dark:border-white/20 text-[#5B6F67] dark:text-[#9CB0A7]'
-            }`}
-          >
-            {voiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            <span>{voiceEnabled ? 'النطق الفوري: يعمل' : 'صامت'}</span>
-          </button>
-        }
       />
 
       {/* Luxury Emerald & Gold Sanctuary Tasbeeh Card */}
@@ -271,7 +278,7 @@ export function TasbeehView({
       )}
 
       <p className="text-xs text-center text-[#5B6F67] dark:text-[#9CB0A7]">
-        يتم حفظ الصوت الطبيعي للذكر المختار تلقائيًا ليُعاد تشغيله فورًا بصوت دافئ وهادئ عند كل ضغطة.
+        السبحة هادئة بدون صوت ذكاء اصطناعي — اهتزاز لطيف عند كل تسبيحة ونغمة خفيفة عند إتمام الهدف فقط.
       </p>
     </div>
   );

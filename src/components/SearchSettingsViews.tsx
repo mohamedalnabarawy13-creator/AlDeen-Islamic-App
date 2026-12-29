@@ -201,6 +201,7 @@ export function AccountView({
   onDeleteBookmark,
   onNavigate,
   onOpenMushafPage,
+  onExit,
 }: {
   settings: UserSettings;
   khatma: KhatmaPlan | null;
@@ -208,6 +209,7 @@ export function AccountView({
   onDeleteBookmark: (id: string) => void;
   onNavigate: (s: AppScreen) => void;
   onOpenMushafPage: (p: number) => void;
+  onExit?: () => void;
 }) {
   const city = getCityById(settings.cityId);
   const [downloads, setDownloads] = useState<DownloadedSurah[]>(() => storage.getDownloads());
@@ -217,6 +219,7 @@ export function AccountView({
       <PageHeader
         title="حسابي"
         subtitle="بياناتك ومفضلتك وتنزيلاتك محفوظة محليًا على جهازك دون حساب إجباري"
+        onExit={onExit}
         rightSlot={
           <button
             type="button"

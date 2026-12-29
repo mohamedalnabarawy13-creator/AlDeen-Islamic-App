@@ -47,6 +47,7 @@ interface QuranMushafViewProps {
   onUpdateSettings: (patch: Partial<UserSettings>) => void;
   onOpenListen: (surahNumber?: number) => void;
   onSaveBookmark: (item: BookmarkItem) => void;
+  onExitToHome?: () => void;
   khatma: KhatmaPlan | null;
   initialPage?: number;
 }
@@ -76,6 +77,7 @@ export function QuranMushafView({
   onUpdateSettings,
   onOpenListen,
   onSaveBookmark,
+  onExitToHome,
   khatma,
   initialPage,
 }: QuranMushafViewProps) {
@@ -384,6 +386,20 @@ export function QuranMushafView({
           >
             <Search className="w-4 h-4" />
           </button>
+          {onExitToHome && (
+            <button
+              type="button"
+              onClick={() => {
+                audioRef.current?.pause();
+                onExitToHome();
+              }}
+              aria-label="إغلاق المصحف والعودة للرئيسية"
+              title="خروج"
+              className="min-h-[40px] min-w-[40px] rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white flex items-center justify-center shadow-sm cursor-pointer transition-all"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
       </div>
 

@@ -62,7 +62,8 @@ export interface UserSettings {
   mushafFontSize: number; // 20 to 38
   notificationsEnabled: boolean;
   prayerModes: Record<Exclude<PrayerKey, 'Sunrise'>, AdhanMode>;
-  adhanVoice: 'makkah' | 'madinah' | 'egypt';
+  adhanVoice: 'makkah' | 'madinah' | 'egypt' | 'alafasy';
+  adhanBackgroundId?: 'kaaba' | 'nabawi' | 'lake' | 'oasis';
   wifiOnlyDownload: boolean;
   defaultReciterId: string;
   defaultMaqamId: string;
@@ -71,6 +72,7 @@ export interface UserSettings {
   daylightSavingAdjust: boolean;
   tajweedReminderEnabled: boolean;
   tajweedReminderTime: string; // "HH:MM"
+  khatmaReminderEnabled?: boolean;
   tasbeehVoiceEnabled: boolean;
   autoReadAloud: boolean;
   dhikrReminderEnabled: boolean;

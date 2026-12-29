@@ -113,27 +113,32 @@ export function HomeView({
 
   return (
     <div className="space-y-4 sm:space-y-5 pb-6">
-      {/* 1. Atmospheric Emerald & Gold Mosque Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#C5A059]/45 bg-[#04281E] text-white shadow-lg">
+      {/* 1. Grand Illuminated Islamic Mosque Hero Sanctuary */}
+      <section className="relative overflow-hidden rounded-[28px] border-2 border-[#C5A059]/60 bg-[#04281E] text-white shadow-xl min-h-[250px] sm:min-h-[300px] flex flex-col justify-between">
         <ResilientImage
-          src={APP_ASSETS.homeLanternsBanner}
-          alt="مسجد هادئ وفوانيس ذهبية"
+          src={APP_ASSETS.heroMosque}
+          alt="مسجد إسلامي مضاء عند الفجر مع انعكاس هادئ"
           className="absolute inset-0 w-full h-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#04241B]/72 via-[#04281E]/50 to-[#04281E]/88" />
-
-        <div className="relative px-4 pt-5 pb-7 sm:px-8 sm:pt-7 sm:pb-10 flex flex-col items-center text-center">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(3,28,21,0.52) 0%, rgba(4,34,26,0.28) 42%, rgba(3,24,18,0.88) 100%)',
+          }}
+        />
+        <div className="relative px-4 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8 flex-1 flex flex-col justify-between">
           {/* Corner Circular Controls: Notifications (Right/Start) & Settings (Left/End) */}
           <div
             data-tour-id="tour-header-tools"
-            className="w-full flex items-center justify-between mb-2 sm:mb-3"
+            className="w-full flex items-center justify-between"
           >
             <button
               type="button"
               onClick={onToggleNotifications}
               aria-label="التنبيهات"
               title="التنبيهات"
-              className="w-11 h-11 rounded-full border border-[#DFC389]/70 bg-[#052B20]/70 backdrop-blur-sm text-[#E8CA7E] hover:bg-[#C5A059]/25 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-11 h-11 rounded-full border border-[#DFC389]/75 bg-[#04241B]/65 backdrop-blur-sm text-[#F5DE9E] hover:bg-[#C5A059]/25 flex items-center justify-center transition-colors cursor-pointer shadow-sm"
             >
               <Bell className="w-5 h-5" />
             </button>
@@ -143,20 +148,30 @@ export function HomeView({
               onClick={() => onNavigate('settings')}
               aria-label="الإعدادات"
               title="الإعدادات"
-              className="w-11 h-11 rounded-full border border-[#DFC389]/70 bg-[#052B20]/70 backdrop-blur-sm text-[#E8CA7E] hover:bg-[#C5A059]/25 flex items-center justify-center transition-colors cursor-pointer"
+              className="w-11 h-11 rounded-full border border-[#DFC389]/75 bg-[#04241B]/65 backdrop-blur-sm text-[#F5DE9E] hover:bg-[#C5A059]/25 flex items-center justify-center transition-colors cursor-pointer shadow-sm"
             >
               <Settings className="w-5 h-5" />
             </button>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl font-display font-bold text-[#F0D58B] tracking-wide drop-shadow-sm">
-            الدين الإسلامي
-          </h1>
-          <p className="text-sm sm:text-base text-[#E6ECE8]/90 mt-1.5 font-medium">
-            {settings.name
-              ? `السلام عليكم يا ${settings.name} · رفيقك للقرآن والعبادة والمعرفة`
-              : 'رفيقك للقرآن والعبادة والمعرفة'}
-          </p>
+          {/* Centered Mosque Emblem & App Title resting gracefully over the tranquil pool reflection */}
+          <div className="flex flex-col items-center text-center pt-10 sm:pt-14 space-y-2">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-[#F0D58B] shadow-[0_0_28px_rgba(240,213,139,0.4)] bg-[#04281E]">
+              <img
+                src={APP_ASSETS.appIcon}
+                alt="شعار المسجد"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <h1 className="text-4xl sm:text-5xl font-display font-bold text-[#F5DE9E] tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]">
+              الدين الإسلامي
+            </h1>
+            <p className="text-xs sm:text-base text-white/95 font-medium drop-shadow">
+              {settings.name
+                ? `السلام عليكم يا ${settings.name} · رفيقك للقرآن والعبادة والمعرفة`
+                : 'رفيقك للقرآن والعبادة والمعرفة'}
+            </p>
+          </div>
         </div>
       </section>
 
