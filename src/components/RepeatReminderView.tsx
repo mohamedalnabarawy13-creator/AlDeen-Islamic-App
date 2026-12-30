@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   BellOff,
   Check,
   CheckCircle2,
@@ -12,23 +13,28 @@ import {
   Smartphone,
   Sparkles,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { REAL_DHIKR_VOICES } from '../data/dhikrVoices';
 import {
   ensureNativeNotificationReady,
   isNativeNotificationsAvailable,
   scheduleNativeDhikrNotifications,
+  syncNativeDhikrConfig,
 } from '../services/nativeNotifications';
 import { UserSettings } from '../types/app';
 import { PageHeader } from './CommonUI';
 
 const PRESET_PHRASES = [
+  'اللهم صلِّ على سيّدنا محمد',
   'اللهم صلِّ وسلّم على سيّدنا محمد',
-  'سبحان الله وبحمده، سبحان الله العظيم',
-  'أستغفر الله العظيم وأتوب إليه',
-  'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير',
-  'الحمد لله حمدًا كثيرًا طيبًا مباركًا فيه',
+  'سبحان الله وبحمده',
+  'سبحان الله',
+  'الحمد لله',
+  'الله أكبر',
+  'أستغفر الله',
   'لا حول ولا قوة إلا بالله العلي العظيم',
+  'أستغفر الله العظيم وأتوب إليه',
 ];
 
 const INTERVAL_OPTIONS = [5, 10, 15, 20, 30, 60];
@@ -58,7 +64,7 @@ export function RepeatReminderView({
     String(Math.max(1, Number(settings.dhikrReminderIntervalMin) || 10))
   );
   const [draftRepeats, setDraftRepeats] = useState<number>(
-    Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 3))
+    Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 1))
   );
   const [draftPhrases, setDraftPhrases] = useState<string[]>(
     settings.dhikrReminderPhrases && settings.dhikrReminderPhrases.length > 0
@@ -70,6 +76,15 @@ export function RepeatReminderView({
   );
   const [draftVoiceId, setDraftVoiceId] = useState<string>(
     settings.dhikrVoiceId || 'auto'
+  );
+  const [draftStartTime, setDraftStartTime] = useState<string>(
+    settings.dhikrStartTime || '07:00'
+  );
+  const [draftEndTime, setDraftEndTime] = useState<string>(
+    settings.dhikrEndTime || '23:00'
+  );
+  const [draftSoundEnabled, setDraftSoundEnabled] = useState<boolean>(
+    settings.dhikrSoundEnabled !== false
   );
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const previewAudioRef = React.useRef<HTMLAudioElement | null>(null);
@@ -167,15 +182,35 @@ export function RepeatReminderView({
         dhikrReminderPhrases: finalPhrases,
         dhikrReminderCustomPhrase: finalCustom,
         dhikrVoiceId: draftVoiceId,
+        dhikrStartTime: draftStartTime,
+        dhikrEndTime: draftEndTime,
+        dhikrSoundEnabled: draftSoundEnabled,
+      });
+
+      const nativeAlarmSynced = syncNativeDhikrConfig({
+        enabled: true,
+        intervalMin: safeMin,
+        repeats: draftRepeats,
+        phrases: pool,
+        startTime: draftStartTime,
+        endTime: draftEndTime,
+        soundEnabled: draftSoundEnabled,
+        preferredVoiceId: draftVoiceId,
       });
 
       if (isNative) {
         await ensureNativeNotificationReady();
-        const ok = await scheduleNativeDhikrNotifications(true, safeMin, pool, draftVoiceId);
+        const ok = nativeAlarmSynced
+          ? true
+          : await scheduleNativeDhikrNotifications(true, safeMin, pool, draftVoiceId);
+        if (nativeAlarmSynced) {
+          // Cancel legacy Capacitor batch so AlarmManager doesn't double-fire
+          await scheduleNativeDhikrNotifications(false, safeMin, []).catch(() => {});
+        }
         setStatusNote(
           ok
-            ? `سيصلك إشعار صوتي كل ${safeMin} دقيقة حتى لو أغلقت التطبيق تمامًا.`
-            : 'تم التفعيل داخل التطبيق، يرجى تفعيل صلاحية الإشعارات من إعدادات الهاتف.'
+            ? `سيصلك تذكير ${draftSoundEnabled ? 'صوتي' : 'صامت (إشعار فقط)'} كل ${safeMin} دقيقة من ${draftStartTime} إلى ${draftEndTime} حتى بعد إغلاق التطبيق أو سحبه من الخلفية.`
+            : 'تم التفعيل داخل التطبيق، يرجى تفعيل صلاحية الإشعارات والمنبهات الدقيقة من إعدادات الهاتف.'
         );
       } else {
         if ('Notification' in window && Notification.permission === 'default') {
@@ -187,7 +222,7 @@ export function RepeatReminderView({
           }
         }
         setStatusNote(
-          `سيظهر التذكير ويُقرأ مرة واحدة كل ${safeMin} دقيقة ويختفي تلقائيًا دون الحاجة للضغط على أي زر.`
+          `سيظهر التذكير ${draftSoundEnabled ? 'مع الصوت' : '(إشعار صامت فقط)'} كل ${safeMin} دقيقة بين ${draftStartTime} و ${draftEndTime}.`
         );
       }
 
@@ -201,6 +236,15 @@ export function RepeatReminderView({
   const handleDisable = async () => {
     onUpdateSettings({ dhikrReminderEnabled: false });
     localStorage.removeItem('aldeen_next_dhikr_at');
+    syncNativeDhikrConfig({
+      enabled: false,
+      intervalMin: draftMinutes,
+      repeats: draftRepeats,
+      phrases: [],
+      startTime: draftStartTime,
+      endTime: draftEndTime,
+      soundEnabled: draftSoundEnabled,
+    });
     if (isNative) {
       await scheduleNativeDhikrNotifications(false, draftMinutes, []).catch(() => {});
     }
@@ -341,6 +385,61 @@ export function RepeatReminderView({
                 ))}
               </div>
             </div>
+
+            {/* Active Start / End Time Window & Sound Mode */}
+            <div className="pt-3 border-t border-[#0B2442]/10 dark:border-white/10 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1 block">
+                  <span className="text-xs font-semibold text-[#3C4F67] dark:text-[#BFD0E4] block">
+                    يبدأ من الساعة
+                  </span>
+                  <input
+                    type="time"
+                    value={draftStartTime}
+                    onChange={(e) => setDraftStartTime(e.target.value)}
+                    className="w-full rounded-xl border border-[#0B2442]/20 dark:border-[#E6C677]/35 bg-[#F4F6FA] dark:bg-[#040F1E] px-3 py-2 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#E6C677]"
+                  />
+                </label>
+                <label className="space-y-1 block">
+                  <span className="text-xs font-semibold text-[#3C4F67] dark:text-[#BFD0E4] block">
+                    يتوقف الساعة
+                  </span>
+                  <input
+                    type="time"
+                    value={draftEndTime}
+                    onChange={(e) => setDraftEndTime(e.target.value)}
+                    className="w-full rounded-xl border border-[#0B2442]/20 dark:border-[#E6C677]/35 bg-[#F4F6FA] dark:bg-[#040F1E] px-3 py-2 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#E6C677]"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDraftSoundEnabled(true)}
+                  className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    draftSoundEnabled
+                      ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677]'
+                      : 'border-[#0B2442]/15 dark:border-white/15 bg-[#F4F6FA] dark:bg-[#040F1E]'
+                  }`}
+                >
+                  <Volume2 className="w-4 h-4" />
+                  <span>إشعار + صوت الذكر</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraftSoundEnabled(false)}
+                  className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    !draftSoundEnabled
+                      ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677]'
+                      : 'border-[#0B2442]/15 dark:border-white/15 bg-[#F4F6FA] dark:bg-[#040F1E]'
+                  }`}
+                >
+                  <Bell className="w-4 h-4" />
+                  <span>إشعار صامت فقط</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <button
@@ -456,7 +555,7 @@ export function RepeatReminderView({
                       >
                         <p className="text-xs sm:text-sm font-bold truncate">{v.name}</p>
                         <p className="text-[11px] text-[#516278] dark:text-[#9BB0CA]">
-                          {v.reciter} · {Math.round(v.durationSec)} ثانية · مدمج دون إنترنت
+                          {v.reciter} · {v.durationSec < 10 ? v.durationSec.toFixed(1) : Math.round(v.durationSec)} ثانية · مدمج دون إنترنت
                         </p>
                       </button>
                       <button
@@ -548,6 +647,16 @@ export function RepeatReminderView({
                     : `${settings.dhikrReminderRepeats} مرات في كل تنبيه`}
                 </span>
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#E6C677] flex items-center gap-1.5 text-xs">
+                  {settings.dhikrSoundEnabled !== false ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  الفترة والصوت
+                </span>
+                <span className="font-bold tabular-nums text-xs">
+                  {settings.dhikrStartTime || '07:00'} – {settings.dhikrEndTime || '23:00'} ·{' '}
+                  {settings.dhikrSoundEnabled !== false ? 'مع صوت' : 'صامت'}
+                </span>
+              </div>
               <div className="pt-2 border-t border-white/10 space-y-1">
                 <span className="text-[#E6C677] text-xs block">الذكر المختار:</span>
                 <p className="font-display text-base font-bold text-[#F3D992] leading-relaxed">
@@ -608,11 +717,11 @@ export function RepeatReminderView({
             <div>
               {isNative ? (
                 <p>
-                  إشعارات الخلفية مفعّلة في تطبيق الأندرويد (60 تنبيهًا مجدولًا بصوت الذكر المدمج) لتصلك حتى والتطبيق مغلق. تأكد من السماح بالإشعارات وإيقاف تقييد البطارية.
+                  منبّه الخلفية مفعّل ليعمل حتى عند إغلاق التطبيق أو سحبه من الخلفية، وبعد إعادة تشغيل الهاتف. احرص على تفعيل «التشغيل التلقائي» وضبط البطارية على «غير مقيّد» في إعدادات هاتفك (مسح بيانات التطبيق أو حذفه يوقف التنبيهات).
                 </p>
               ) : (
                 <p>
-                  في المتصفح يعمل التنبيه الصوتي طالما التطبيق مفتوح (حالة الإشعارات: {notifStatus === 'granted' ? 'مسموح' : notifStatus === 'denied' ? 'مرفوض' : 'بانتظار الإذن'}). أما في <strong>تطبيق الأندرويد (APK)</strong> فتعمل التنبيهات حتى والتطبيق مغلق.
+                  حالة الإشعارات الحالية: {notifStatus === 'granted' ? 'مسموح' : notifStatus === 'denied' ? 'مرفوض' : 'بانتظار الإذن'}. لضمان وصول التذكيرات في وقتها حتى عند إغلاق التطبيق، فعّل الإشعارات والتشغيل التلقائي واستثناء البطارية من إعدادات هاتفك.
                 </p>
               )}
             </div>

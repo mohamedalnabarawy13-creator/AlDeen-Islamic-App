@@ -52,7 +52,10 @@ import {
   scheduleNativeKhatmaNotification,
   scheduleNativePrayerNotifications,
   scheduleNativeTajweedNotification,
+  syncNativeAdhanConfig,
+  syncNativeDhikrConfig,
   syncNativeOngoingPrayerBar,
+  syncNativePinnedBars,
 } from './services/nativeNotifications';
 import {
   fetchPrayerTimes,
@@ -251,12 +254,51 @@ export default function App() {
     }
   }, [now, prayerData, settings.onboardingDone, settings.prayerModes, settings.adhanBackgroundId]);
 
-  // Schedule native Android OS background notifications for Adhan & sync sticky ongoing prayer bar
+  // Schedule native Android OS background Adhan (AlarmManager + ForegroundService) & sync pinned bars
   useEffect(() => {
     if (!settings.onboardingDone || !prayerData) return;
-    scheduleNativePrayerNotifications(prayerData, settings.prayerModes, settings.adhanVoice).catch(() => {});
-    syncNativeOngoingPrayerBar(prayerData);
-  }, [settings.onboardingDone, prayerData, settings.prayerModes, settings.adhanVoice]);
+    const nativeAdhanOk = syncNativeAdhanConfig(prayerData, {
+      notificationsEnabled: settings.notificationsEnabled !== false,
+      prayerModes: settings.prayerModes,
+      adhanVoiceId: settings.adhanVoice,
+      announcementEnabled: settings.adhanAnnouncementEnabled !== false,
+    });
+    if (nativeAdhanOk) {
+      // Disable legacy Capacitor prayer notifications so they never double-fire
+      scheduleNativePrayerNotifications(prayerData, {
+        Fajr: 'silent',
+        Dhuhr: 'silent',
+        Asr: 'silent',
+        Maghrib: 'silent',
+        Isha: 'silent',
+      }, settings.adhanVoice).catch(() => {});
+    } else if (settings.notificationsEnabled !== false) {
+      scheduleNativePrayerNotifications(prayerData, settings.prayerModes, settings.adhanVoice).catch(() => {});
+    }
+    const barOk = syncNativePinnedBars({
+      prayerData,
+      pinnedPrayerBarEnabled: settings.pinnedPrayerBarEnabled !== false,
+      pinnedDhikrBarEnabled: Boolean(settings.pinnedDhikrBarEnabled),
+      dhikrPhrase:
+        (settings.dhikrReminderCustomPhrase || '').trim() ||
+        settings.dhikrReminderPhrases?.[0] ||
+        'اللهم صلِّ على سيّدنا محمد',
+    });
+    if (!barOk) {
+      syncNativeOngoingPrayerBar(prayerData, settings.pinnedPrayerBarEnabled !== false);
+    }
+  }, [
+    settings.onboardingDone,
+    prayerData,
+    settings.notificationsEnabled,
+    settings.prayerModes,
+    settings.adhanVoice,
+    settings.adhanAnnouncementEnabled,
+    settings.pinnedPrayerBarEnabled,
+    settings.pinnedDhikrBarEnabled,
+    settings.dhikrReminderCustomPhrase,
+    settings.dhikrReminderPhrases,
+  ]);
 
   useEffect(() => {
     if (!settings.onboardingDone) return;
@@ -280,19 +322,38 @@ export default function App() {
       ...(settings.dhikrReminderPhrases || []),
       ...(settings.dhikrReminderCustomPhrase?.trim() ? [settings.dhikrReminderCustomPhrase.trim()] : []),
     ].filter(Boolean);
-    scheduleNativeDhikrNotifications(
-      Boolean(settings.dhikrReminderEnabled),
-      Number(settings.dhikrReminderIntervalMin) || 10,
-      pool,
-      settings.dhikrVoiceId
-    ).catch(() => {});
+    const nativeDhikrOk = syncNativeDhikrConfig({
+      enabled: Boolean(settings.dhikrReminderEnabled),
+      intervalMin: Number(settings.dhikrReminderIntervalMin) || 10,
+      repeats: Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 1)),
+      phrases: pool,
+      startTime: settings.dhikrStartTime || '07:00',
+      endTime: settings.dhikrEndTime || '23:00',
+      soundEnabled: settings.dhikrSoundEnabled !== false,
+      preferredVoiceId: settings.dhikrVoiceId,
+    });
+    if (nativeDhikrOk) {
+      // Cancel legacy batch so AlarmManager handles exact persistent reminders without duplicates
+      scheduleNativeDhikrNotifications(false, Number(settings.dhikrReminderIntervalMin) || 10, []).catch(() => {});
+    } else {
+      scheduleNativeDhikrNotifications(
+        Boolean(settings.dhikrReminderEnabled),
+        Number(settings.dhikrReminderIntervalMin) || 10,
+        pool,
+        settings.dhikrVoiceId
+      ).catch(() => {});
+    }
   }, [
     settings.onboardingDone,
     settings.dhikrReminderEnabled,
     settings.dhikrReminderIntervalMin,
+    settings.dhikrReminderRepeats,
     settings.dhikrReminderPhrases,
     settings.dhikrReminderCustomPhrase,
     settings.dhikrVoiceId,
+    settings.dhikrStartTime,
+    settings.dhikrEndTime,
+    settings.dhikrSoundEnabled,
   ]);
 
   // Periodic Salawat & Dhikr Voice Reminder scheduler
@@ -314,6 +375,21 @@ export default function App() {
     const targetKey = 'aldeen_next_dhikr_at';
     const currentMs = now.getTime();
 
+    const parseHm = (hm: string | undefined, fallback: number): number => {
+      if (!hm) return fallback;
+      const [h, m] = hm.split(':').map(Number);
+      if (!Number.isFinite(h) || !Number.isFinite(m)) return fallback;
+      return h * 60 + m;
+    };
+    const isWithinWindow = (): boolean => {
+      const startMin = parseHm(settings.dhikrStartTime, 7 * 60);
+      const endMin = parseHm(settings.dhikrEndTime, 23 * 60);
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      if (startMin === endMin) return true;
+      if (startMin < endMin) return nowMin >= startMin && nowMin <= endMin;
+      return nowMin >= startMin || nowMin <= endMin; // overnight window
+    };
+
     let nextAt = 0;
     try {
       nextAt = Number(localStorage.getItem(targetKey) || 0);
@@ -325,12 +401,16 @@ export default function App() {
       if (currentMs >= nextAt) {
         // Schedule the next exact firing once before raising the alert
         localStorage.setItem(targetKey, String(currentMs + intervalMs));
+        if (!isWithinWindow()) return;
         const phrase = getNextDhikrPhrase();
-        const repeats = Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 3));
+        const repeats = Math.max(1, Math.min(10, Number(settings.dhikrReminderRepeats) || 1));
         setDhikrAlert({ phrase, repeats });
         if ('Notification' in window && Notification.permission === 'granted') {
           try {
-            new Notification('تذكير بالصلاة على النبي ﷺ والذكر', { body: phrase });
+            new Notification('تذكير بالصلاة على النبي ﷺ والذكر', {
+              body: phrase,
+              silent: settings.dhikrSoundEnabled === false,
+            });
           } catch {
             // ignore
           }
@@ -348,6 +428,9 @@ export default function App() {
     settings.dhikrReminderRepeats,
     settings.dhikrReminderPhrases,
     settings.dhikrReminderCustomPhrase,
+    settings.dhikrStartTime,
+    settings.dhikrEndTime,
+    settings.dhikrSoundEnabled,
     adhanAlert,
   ]);
 
@@ -993,6 +1076,7 @@ export default function App() {
         phrase={dhikrAlert?.phrase || ''}
         repeats={dhikrAlert?.repeats || 1}
         dhikrVoiceId={settings.dhikrVoiceId}
+        soundEnabled={settings.dhikrSoundEnabled !== false}
         onClose={() => setDhikrAlert(null)}
       />
 

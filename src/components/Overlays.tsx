@@ -185,12 +185,14 @@ export function DhikrReminderBanner({
   phrase,
   repeats,
   dhikrVoiceId,
+  soundEnabled = true,
   onClose,
 }: {
   open: boolean;
   phrase: string;
   repeats: number;
   dhikrVoiceId?: string;
+  soundEnabled?: boolean;
   onClose: () => void;
 }) {
   const [cycle, setCycle] = useState(0);
@@ -274,7 +276,14 @@ export function DhikrReminderBanner({
     };
 
     el?.addEventListener('ended', handleEnded);
-    void playNext();
+    if (soundEnabled) {
+      void playNext();
+    } else {
+      setPlaying(false);
+      closeTimer = window.setTimeout(() => {
+        if (!isStale()) onCloseRef.current();
+      }, 4200);
+    }
 
     return () => {
       cancelled = true;
@@ -284,7 +293,7 @@ export function DhikrReminderBanner({
       el?.removeEventListener('ended', handleEnded);
       el?.pause();
     };
-  }, [open, phrase, repeats, voice.url, voice.durationSec]);
+  }, [open, phrase, repeats, voice.url, voice.durationSec, soundEnabled]);
 
   if (!open) return null;
 

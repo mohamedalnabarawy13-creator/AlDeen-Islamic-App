@@ -37,6 +37,7 @@ import {
   getAndroidPermissionHealth,
   isNativeNotificationsAvailable,
   openAndroidAppSettings,
+  openAndroidAutostartSettings,
   openAndroidBatterySettings,
   openAndroidExactAlarmSettings,
   openAndroidNotificationSettings,
@@ -266,24 +267,23 @@ export function AccountView({
           </p>
         </div>
 
-        {/* Install Web App / Android Download Entry */}
+        {/* Quick App Access Card */}
         <div className="rounded-2xl p-5 bg-[#EDF1F7] dark:bg-[#172A22] border border-[#E6C677]/40 space-y-3">
           <div className="flex items-center gap-2 text-[#0B2442] dark:text-[#E6C677]">
             <Smartphone className="w-5 h-5" />
-            <h2 className="text-base font-display font-bold">نسخة أندرويد وتثبيت التطبيق</h2>
+            <h2 className="text-base font-display font-bold">تطبيق الدين الإسلامي</h2>
           </div>
           <p className="text-xs text-[#3C5149] dark:text-[#C5D6CF] leading-6">
-            ثبّت نسخة الويب على الشاشة الرئيسية مباشرة أو اطّلع على ملف إعداد تطبيق Android APK من نفس المشروع.
+            اضبط الإشعارات والبطارية والتشغيل التلقائي من الإعدادات ليصلك الأذان وتكرار الذكر بدقة على هاتفك.
           </p>
           <div className="flex flex-wrap gap-2">
-            <PWAInstallButton compact />
             <button
               type="button"
-              onClick={() => onNavigate('android-download')}
+              onClick={() => onNavigate('settings')}
               className="px-3.5 py-2 rounded-xl border border-[#0B2442]/25 dark:border-white/25 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
             >
-              <Download className="w-4 h-4" />
-              <span>دليل نسخة أندرويد APK</span>
+              <Settings className="w-4 h-4" />
+              <span>مراجعة إعدادات الهاتف</span>
             </button>
           </div>
         </div>
@@ -367,12 +367,14 @@ export function AccountView({
 }
 
 const REMINDER_PRESET_PHRASES = [
+  'اللهم صلِّ على سيّدنا محمد',
   'اللهم صلِّ وسلّم على سيّدنا محمد',
-  'سبحان الله وبحمده، سبحان الله العظيم',
-  'الحمد لله رب العالمين',
-  'أستغفر الله العظيم وأتوب إليه',
+  'سبحان الله وبحمده',
+  'سبحان الله',
+  'الحمد لله',
+  'الله أكبر',
+  'أستغفر الله',
   'لا حول ولا قوة إلا بالله العلي العظيم',
-  'الله أكبر كبيرًا',
 ];
 
 const REMINDER_INTERVALS = [5, 10, 15, 30, 60, 120];
@@ -662,6 +664,47 @@ export function SettingsView({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#0B2442]/10 dark:border-white/10">
+            <label className="space-y-1 block">
+              <span className="text-xs font-semibold">يبدأ التذكير من الساعة:</span>
+              <input
+                type="time"
+                value={settings.dhikrStartTime || '07:00'}
+                onChange={(e) => onUpdateSettings({ dhikrStartTime: e.target.value })}
+                className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-3 py-2 text-xs font-bold tabular-nums"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-xs font-semibold">يتوقف التذكير الساعة:</span>
+              <input
+                type="time"
+                value={settings.dhikrEndTime || '23:00'}
+                onChange={(e) => onUpdateSettings({ dhikrEndTime: e.target.value })}
+                className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-3 py-2 text-xs font-bold tabular-nums"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold">صوت الذكر مع الإشعار</p>
+              <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
+                يمكنك إيقاف الصوت ليصلك إشعار صامت خفيف فقط.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ dhikrSoundEnabled: settings.dhikrSoundEnabled === false })}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${
+                settings.dhikrSoundEnabled !== false
+                  ? 'bg-[#0B2442] text-[#F3D992]'
+                  : 'border border-[#0B2442]/20 dark:border-white/20'
+              }`}
+            >
+              {settings.dhikrSoundEnabled !== false ? 'صوت + إشعار' : 'إشعار صامت'}
+            </button>
+          </div>
+
           {onPreviewDhikrReminder && (
             <button
               type="button"
@@ -672,6 +715,117 @@ export function SettingsView({
               <span>جرّب التذكير الصوتي الآن</span>
             </button>
           )}
+        </div>
+
+        {/* Full Individual Notification Controls */}
+        <div className="p-5 space-y-3">
+          <div className="space-y-0.5">
+            <p className="text-sm font-display font-bold flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#C8A24D] dark:text-[#F3D992]" />
+              <span>التحكم الكامل في جميع الإشعارات والأشرطة المثبتة</span>
+            </p>
+            <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
+              تحكم مستقل في كل تنبيه وشريط ثابت في أعلى الشاشة حسب راحتك.
+            </p>
+          </div>
+
+          <div className="divide-y divide-[#0B2442]/8 dark:divide-white/8 text-xs">
+            {(
+              [
+                {
+                  key: 'notificationsEnabled',
+                  label: 'إشعارات الأذان ومواقيت الصلاة',
+                  desc: 'تشغيل الأذان الأصلي في وقت كل صلاة مفعّلة حتى عند إغلاق التطبيق.',
+                  val: Boolean(settings.notificationsEnabled),
+                  toggle: () => onUpdateSettings({ notificationsEnabled: !settings.notificationsEnabled }),
+                },
+                {
+                  key: 'adhanAnnouncementEnabled',
+                  label: 'النداء الصوتي قبل الأذان',
+                  desc: 'ينطق «حان الآن موعد أذان صلاة...» ثم يبدأ الأذان الكامل مباشرة.',
+                  val: settings.adhanAnnouncementEnabled !== false,
+                  toggle: () =>
+                    onUpdateSettings({
+                      adhanAnnouncementEnabled: settings.adhanAnnouncementEnabled === false,
+                    }),
+                },
+                {
+                  key: 'pinnedPrayerBarEnabled',
+                  label: 'شريط الصلاة القادمة المثبت',
+                  desc: 'إشعار دائم خفيف وصامت في أعلى الهاتف يعرض الصلاة القادمة ووقتها.',
+                  val: settings.pinnedPrayerBarEnabled !== false,
+                  toggle: () =>
+                    onUpdateSettings({
+                      pinnedPrayerBarEnabled: settings.pinnedPrayerBarEnabled === false,
+                    }),
+                },
+                {
+                  key: 'pinnedDhikrBarEnabled',
+                  label: 'شريط الذكر الثابت (اختياري)',
+                  desc: 'يُظهر ذكرًا مختارًا بشكل هادئ وصامت في شريط الإشعارات العلوي.',
+                  val: Boolean(settings.pinnedDhikrBarEnabled),
+                  toggle: () =>
+                    onUpdateSettings({
+                      pinnedDhikrBarEnabled: !settings.pinnedDhikrBarEnabled,
+                    }),
+                },
+                {
+                  key: 'tajweedReminderEnabled',
+                  label: 'تذكير درس التجويد اليومي',
+                  desc: `تنبيه يومي الساعة ${settings.tajweedReminderTime || '18:00'} لمراجعة درس التجويد.`,
+                  val: Boolean(settings.tajweedReminderEnabled),
+                  toggle: () =>
+                    onUpdateSettings({
+                      tajweedReminderEnabled: !settings.tajweedReminderEnabled,
+                    }),
+                },
+                {
+                  key: 'khatmaReminderEnabled',
+                  label: 'تذكير ورد الختمة اليومي',
+                  desc: 'تنبيه يومي بقراءة وردك في خطة ختمة القرآن المفعّلة.',
+                  val: settings.khatmaReminderEnabled !== false,
+                  toggle: () =>
+                    onUpdateSettings({
+                      khatmaReminderEnabled: settings.khatmaReminderEnabled === false,
+                    }),
+                },
+              ] as const
+            ).map((row) => (
+              <div key={row.key} className="py-2.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-[#0B2442] dark:text-white">{row.label}</p>
+                  <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7] leading-5">{row.desc}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={row.toggle}
+                  className={`px-3.5 py-1.5 rounded-xl font-bold shrink-0 cursor-pointer transition-colors ${
+                    row.val
+                      ? 'bg-[#0B2442] text-[#F3D992] border border-[#E6C677]/50'
+                      : 'border border-[#0B2442]/20 dark:border-white/20 text-[#5B6F67] dark:text-[#9CB0A7]'
+                  }`}
+                >
+                  {row.val ? 'مفعّل' : 'موقوف'}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {settings.tajweedReminderEnabled && (
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="text-xs font-semibold">وقت تذكير التجويد اليومي:</span>
+              <input
+                type="time"
+                value={settings.tajweedReminderTime || '18:00'}
+                onChange={(e) => onUpdateSettings({ tajweedReminderTime: e.target.value })}
+                className="rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#040F1E] px-3 py-1.5 text-xs font-bold tabular-nums"
+              />
+            </div>
+          )}
+
+          <p className="text-[11px] text-[#6A5A2F] dark:text-[#D9C082] bg-[#FBF8EF] dark:bg-white/5 border border-[#E6C677]/30 rounded-xl px-3 py-2 leading-5">
+            ملاحظة: تعمل المنبهات والأشرطة المثبتة حتى عند إغلاق التطبيق أو سحبه من الخلفية وبعد إعادة تشغيل الهاتف، إلا أن مسح بيانات التطبيق أو إزالة تثبيته يوقف جميع الخدمات ويعيد الإعدادات.
+          </p>
         </div>
 
         {/* Wi-Fi only & Notifications */}
@@ -710,16 +864,8 @@ export function SettingsView({
           </button>
         </div>
 
-        {/* Android Guide & Tour Replay */}
+        {/* Tour Replay & Setup Reset */}
         <div className="p-5 space-y-2.5">
-          <button
-            type="button"
-            onClick={onOpenAndroid}
-            className="w-full py-2.5 flex items-center justify-between text-sm font-medium cursor-pointer"
-          >
-            <span>تحميل نسخة Android وتثبيت تطبيق الويب</span>
-            <ChevronLeft className="w-4 h-4 opacity-60" />
-          </button>
           {onReplayTour && (
             <button
               type="button"
@@ -855,6 +1001,13 @@ function PermissionsHealthCard({
     }
   };
 
+  const fixAutostart = () => {
+    setHint('');
+    if (openAndroidAutostartSettings() || openAndroidAppSettings()) {
+      setHint('فعّل «التشغيل التلقائي» أو «السماح بالعمل في الخلفية» لتطبيق «الدين الإسلامي» (قد يختلف الاسم حسب هاتفك: شاومي وHyperOS، سامسونج، هواوي، أوبو، ريلمي، فيفو، وغيرها) ليعمل الأذان والتكرار دائمًا.');
+    }
+  };
+
   const rows: Array<{
     id: string;
     label: string;
@@ -899,6 +1052,16 @@ function PermissionsHealthCard({
       icon: BatteryCharging,
       actionLabel: 'فتح الإعدادات',
       onAction: fixBattery,
+      show: Boolean(perm?.isAndroidBridge),
+    },
+    {
+      id: 'autostart',
+      label: 'التشغيل التلقائي والعمل في الخلفية',
+      ok: true,
+      detail: 'ضروري على معظم الهواتف (شاومي، سامسونج، هواوي، أوبو، ريلمي، فيفو وغيرها) ليعمل الأذان والتكرار بعد إغلاق التطبيق.',
+      icon: Smartphone,
+      actionLabel: 'فتح الإعدادات',
+      onAction: fixAutostart,
       show: Boolean(perm?.isAndroidBridge),
     },
     {
@@ -959,12 +1122,15 @@ function PermissionsHealthCard({
       <div className="divide-y divide-[#0B2442]/8 dark:divide-white/8">
         {rows.filter((r) => r.show).map((row) => {
           const Icon = row.icon;
+          const isAutostart = row.id === 'autostart';
           return (
             <div key={row.id} className="py-2.5 flex items-center justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
                 <span
                   className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                    row.ok
+                    isAutostart
+                      ? 'bg-[#E6C677]/15 text-[#8A6721] dark:text-[#F3D992]'
+                      : row.ok
                       ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
                       : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                   }`}
@@ -974,10 +1140,12 @@ function PermissionsHealthCard({
                 <div className="min-w-0">
                   <p className="text-xs font-bold flex items-center gap-1.5">
                     <span>{row.label}</span>
-                    {row.ok ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : (
-                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    {!isAutostart && (
+                      row.ok ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      ) : (
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                      )
                     )}
                   </p>
                   <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7] leading-5">
@@ -985,11 +1153,15 @@ function PermissionsHealthCard({
                   </p>
                 </div>
               </div>
-              {!row.ok && row.onAction && row.actionLabel && (
+              {(isAutostart || !row.ok) && row.onAction && row.actionLabel && (
                 <button
                   type="button"
                   onClick={row.onAction}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-[11px] font-bold shrink-0 cursor-pointer"
+                  className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold shrink-0 cursor-pointer ${
+                    isAutostart
+                      ? 'bg-[#E6C677]/15 border-[#E6C677]/40 text-[#8A6721] dark:text-[#F3D992]'
+                      : 'bg-amber-500/20 border-amber-500/40 text-amber-900 dark:text-amber-200'
+                  }`}
                 >
                   {row.actionLabel}
                 </button>
@@ -1008,48 +1180,28 @@ function PermissionsHealthCard({
   );
 }
 
-// 4. Dual System Android APK + Web App Installation Guide
+// 4. App Tips & Best Performance Guide (clean end-user view)
 export function AndroidDownloadView({ onBack }: { onBack: () => void }) {
   return (
     <div className="space-y-5 pb-10 max-w-3xl mx-auto">
       <PageHeader
-        title="تطبيق الدين الإسلامي — Android & Web"
-        subtitle="نظام مزدوج موحد يعمل مباشرة على المتصفح وعلى هواتف أندرويد"
+        title="إرشادات تشغيل التطبيق بأفضل أداء"
+        subtitle="لضمان عمل الأذان والتكرار والتنبيهات في وقتها على هاتفك"
         onBack={onBack}
       />
 
-      <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-4">
-        <h2 className="text-xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
-          ١. التثبيت الفوري على الهاتف أو الكمبيوتر (Web App / PWA)
+      <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3 text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
+        <h2 className="text-lg font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
+          إعدادات مهمة لجميع الهواتف
         </h2>
-        <p className="text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
-          تطبيق «الدين الإسلامي» جاهز للتثبيت المباشر كـ Web App كامل من خلال Google Chrome أو Edge أو Safari، ويعمل كأيقونة مستقلة على الشاشة الرئيسية مع دعم العمل دون إنترنت.
-        </p>
-        <PWAInstallButton />
-        <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
-          في Chrome على Android: افتح القائمة (⋮) ← اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ليُنشئ النظام نسخة WebAPK أصلية فورًا.
-        </p>
-      </div>
-
-      <div className="rounded-2xl p-6 bg-white dark:bg-[#071A31] border border-[#0B2442]/10 dark:border-white/10 space-y-3">
-        <h2 className="text-xl font-display font-bold text-[#0B2442] dark:text-[#E6C677]">
-          ٢. استخراج ملف Android APK تلقائيًا عبر GitHub Actions
-        </h2>
-        <p className="text-sm leading-7 text-[#3C5149] dark:text-[#C5D6CF]">
-          يحتوي المشروع الآن على ملف سير عمل جاهز <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">.github/workflows/build-android-apk.yml</code> يقوم ببناء ملف <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">al-deen-al-islami.apk</code> تلقائيًا دون الحاجة لأي برامج على جهازك:
-        </p>
-        <ol className="list-decimal list-inside text-xs sm:text-sm space-y-2 leading-7 bg-[#F4F6FA] dark:bg-[#0B1B15] p-4 rounded-xl">
-          <li>ارفع التغييرات إلى حسابك على <strong>GitHub</strong>.</li>
-          <li>افتح تبويب <strong>Actions</strong> في مستودع المشروع.</li>
-          <li>اختر <strong>Build Android APK - الدين الإسلامي</strong> واضغط <strong>Run workflow</strong>.</li>
-          <li>بعد انتهاء البناء (3–5 دقائق)، افتح قسم <strong>Artifacts</strong> وحمّل ملف <strong>al-deen-al-islami-apk</strong>.</li>
-          <li>فك الضغط وثبّت ملف <strong>al-deen-al-islami.apk</strong> مباشرةً على هاتفك.</li>
-        </ol>
-        <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7] flex items-center gap-1.5">
-          <ExternalLink className="w-3.5 h-3.5" />
-          <span>ملاحظة: يحتوي الملف أيضًا على أذونات الإشعارات، الميكروفون، الاهتزاز، والموقع الجغرافي تلقائيًا، ويمكن الرجوع لملف BUILD_APK.md للشرح الكامل.</span>
-        </p>
+        <ul className="list-disc list-inside space-y-2">
+          <li>فعّل <strong>الإشعارات</strong> لتصلك تنبيهات الصلاة والذكر والتجويد والختمة.</li>
+          <li>فعّل <strong>المنبهات الدقيقة</strong> ليصدر الأذان في اللحظة المحددة تمامًا.</li>
+          <li>اضبط <strong>البطارية</strong> على «غير مقيّد / بدون تحسين» لمنع إيقاف الصوت في الخلفية.</li>
+          <li>فعّل <strong>التشغيل التلقائي</strong> أو السماح بالعمل بالخلفية حسب نوع هاتفك (شاومي، سامسونج، هواوي، أوبو، ريلمي، فيفو، وغيرها).</li>
+        </ul>
       </div>
     </div>
   );
 }
+

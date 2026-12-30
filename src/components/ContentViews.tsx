@@ -25,7 +25,6 @@ import { StoryNarratorView } from './StoryNarratorView';
 export function ContentHubView({ onNavigate, onExit }: { onNavigate: (s: AppScreen) => void; onExit?: () => void }) {
   const items: Array<{ id: AppScreen; title: string; desc: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'hadith', title: 'السنة النبوية والحديث', desc: 'أحاديث صحيحة وموثقة ومصنفة مع الشرح والفوائد والدرجة', icon: ScrollText },
-    { id: 'encyclopedia', title: 'الموسوعة الإسلامية', desc: `${ENCYCLOPEDIA_TOPICS.length} محورًا جاهزًا: العقيدة، الفقه، السيرة، الأنبياء، أسماء الله الحسنى...`, icon: BookText },
     { id: 'stories', title: 'القصص ومواقف اليوم', desc: 'قصص موثقة + اكتب موقفك اليوم لتتحول لقصة مسموعة كلمة بكلمة', icon: Library },
     { id: 'tajweed', title: 'تعليم التجويد اليومي', desc: 'معلم تفاعلي يومي مع تنبيه بموعد الدرس ودائرة على موضع الحكم', icon: GraduationCap },
     { id: 'memorize', title: 'اختبار الحفظ والتحكيم', desc: 'اختبار حفظ + لجنة تحكيم للترتيل والتجويد بنسب مئوية', icon: HelpCircle },

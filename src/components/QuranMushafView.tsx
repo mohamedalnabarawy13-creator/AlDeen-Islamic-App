@@ -388,7 +388,7 @@ export function QuranMushafView({
             type="button"
             onClick={() => onOpenListen(currentSurah.number)}
             aria-label="الاستماع للقرآن كاملًا"
-            title="الاستماع بالمقامات"
+            title="الاستماع للقرآن الكريم"
             className="min-h-[40px] min-w-[40px] rounded-xl border border-[#0B2442]/15 dark:border-white/15 flex items-center justify-center text-[#0B2442] dark:text-[#E6C677] hover:bg-[#0B2442]/5 cursor-pointer"
           >
             <Headphones className="w-4 h-4" />
@@ -875,7 +875,7 @@ export function QuranMushafView({
                     className="w-full py-3 rounded-xl bg-[#0B2442] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Headphones className="w-4 h-4 text-[#E6C677]" />
-                    <span>تشغيل سورة {currentSurah.name} كاملة (مع المقامات)</span>
+                    <span>تشغيل سورة {currentSurah.name} كاملة</span>
                   </button>
 
                   <div className="divide-y divide-[#0B2442]/10 dark:divide-white/10 rounded-xl border border-[#0B2442]/12 dark:border-white/12 bg-white dark:bg-[#071A31] overflow-hidden">

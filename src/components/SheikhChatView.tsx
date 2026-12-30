@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
-  History,
   Loader2,
+  Menu,
+  MessageSquarePlus,
   Plus,
+  RotateCcw,
   Send,
   Share2,
   Sparkles,
@@ -18,6 +20,7 @@ import {
   playPreloadedAudio,
   preloadSpeechUrl,
   speakInstant,
+  SpeechStatus,
   stopSpeech,
 } from '../services/fastSpeech';
 import { answerQuestionLocally } from '../services/offlineIslamicQa';
@@ -39,7 +42,7 @@ function stripMarkdownSymbols(text: string): string {
 }
 
 const RED_KEYWORDS = /^(حرام|محرم|محرّم|لا يجوز|غير جائز|مكروه|تحذير|انتبه|خطر|شرك|كبيرة|باطل|فاحش)[.,،؛:!?؟]*$/;
-const GREEN_KEYWORDS = /^(حلال|جائز|مباح|مستحب|سنة|سُنة|صحيح|مقبول|مأجور)[.,،؛:!?؟]*$/;
+const GREEN_KEYWORDS = /^(حلال|جائز|مباح|مستحب|سنة|سُنة|صحيح|حسن|متفق|مقبول|مأجور)[.,،؛:!?؟]*$/;
 const GOLD_KEYWORDS = /^(واجب|فرض|ركن|الخلاصة|الخلاصه|مهم|تنبيه|ملحوظة|الأهم|أولًا|ثانيًا|ثالثًا)[.,،؛:!?؟:]*$/;
 
 type InlineSegment = {
@@ -192,15 +195,18 @@ export function SheikhChatView({
   const [autoRead, setAutoRead] = useState<boolean>(settings.autoReadAloud ?? true);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [audioLoadingMsgId, setAudioLoadingMsgId] = useState<string | null>(null);
+  const [audioStatusMsg, setAudioStatusMsg] = useState<{ msgId: string; status: SpeechStatus; label: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [loadingLabel, setLoadingLabel] = useState('يكتب الإجابة...');
+  const [loadingLabel, setLoadingLabel] = useState('جارٍ تحليل سؤالك...');
   const [error, setError] = useState('');
-  const [showHistory, setShowHistory] = useState(false);
+  const [showDrawer, setShowDrawer] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const stopSpeakRef = useRef<(() => void) | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const sessionsRef = useRef<ChatSession[]>(sessions);
+  sessionsRef.current = sessions;
 
   const activeSession = sessions.find((s) => s.id === activeId) || null;
   const messages: ChatMessage[] = activeSession?.messages || [];
@@ -223,6 +229,7 @@ export function SheikhChatView({
     stopSpeech();
     setSpeakingMsgId(null);
     setAudioLoadingMsgId(null);
+    setAudioStatusMsg(null);
   };
 
   const readReplyAloud = (msgId: string, rawText: string, preloadedUrl?: string | null) => {
@@ -234,6 +241,13 @@ export function SheikhChatView({
       voice: 'Charon' as const,
       onLoading: (l: boolean) => {
         setAudioLoadingMsgId(l ? msgId : null);
+      },
+      onStatus: (status: SpeechStatus, label?: string) => {
+        if (status === 'idle') {
+          setAudioStatusMsg((prev) => (prev?.msgId === msgId ? null : prev));
+        } else {
+          setAudioStatusMsg({ msgId, status, label: label || '' });
+        }
       },
       onStart: () => {
         setAudioLoadingMsgId(null);
@@ -247,6 +261,7 @@ export function SheikhChatView({
       onError: () => {
         setAudioLoadingMsgId(null);
         setSpeakingMsgId(null);
+        setAudioStatusMsg({ msgId, status: 'error', label: 'تعذر تشغيل الصوت — اضغط إعادة المحاولة' });
         stopSpeakRef.current = null;
       },
     };
@@ -254,6 +269,7 @@ export function SheikhChatView({
       stopSpeakRef.current = playPreloadedAudio(preloadedUrl, cleaned, callbacks);
     } else {
       setAudioLoadingMsgId(msgId);
+      setAudioStatusMsg({ msgId, status: 'preparing-text', label: 'جارٍ تجهيز الصوت الطبيعي...' });
       stopSpeakRef.current = speakInstant(cleaned, callbacks);
     }
   };
@@ -266,8 +282,55 @@ export function SheikhChatView({
   };
 
   const persistSessions = (next: ChatSession[]) => {
+    sessionsRef.current = next;
     setSessions(next);
     storage.saveChatSessions(next);
+  };
+
+  const upsertSession = (updated: ChatSession) => {
+    const current = sessionsRef.current;
+    const next = [updated, ...current.filter((s) => s.id !== updated.id)];
+    persistSessions(next);
+  };
+
+  const buildLocalTitle = (text: string): string => {
+    const cleaned = text.replace(/[^\u0600-\u06FFa-zA-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const words = cleaned.split(' ').filter(Boolean).slice(0, 6);
+    const out = words.join(' ');
+    return out ? (out.length > 44 ? out.slice(0, 44).trim() : out) : 'محادثة جديدة';
+  };
+
+  const upgradeSessionTitleAsync = async (sessionId: string, question: string, answer: string) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    try {
+      const res = await fetch(apiUrl('/api/sheikh/title'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, answer }),
+      });
+      if (!res.ok) return;
+      const data = await safeParseJson<{ title?: string }>(res);
+      const niceTitle = (data.title || '').trim();
+      if (!niceTitle) return;
+      const current = sessionsRef.current;
+      const exists = current.find((s) => s.id === sessionId);
+      if (!exists) return;
+      persistSessions(
+        current.map((s) => (s.id === sessionId ? { ...s, title: niceTitle } : s))
+      );
+    } catch {
+      // keep clean deterministic local title
+    }
+  };
+
+  const formatSessionDate = (iso: string): string => {
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('ar-EG', { month: 'short', day: 'numeric' });
+    } catch {
+      return '';
+    }
   };
 
   const stopStreaming = () => {
@@ -280,9 +343,10 @@ export function SheikhChatView({
     stopStreaming();
     stopReading();
     setActiveId(null);
+    setInput('');
     setError('');
-    setShowHistory(false);
-    setTimeout(() => inputRef.current?.focus(), 60);
+    setShowDrawer(false);
+    setTimeout(() => inputRef.current?.focus(), 80);
   };
 
   const deleteSession = (id: string) => {
@@ -290,7 +354,7 @@ export function SheikhChatView({
       stopStreaming();
       stopReading();
     }
-    const next = sessions.filter((s) => s.id !== id);
+    const next = sessionsRef.current.filter((s) => s.id !== id);
     persistSessions(next);
     if (activeId === id) setActiveId(next[0]?.id || null);
   };
@@ -318,7 +382,7 @@ export function SheikhChatView({
     };
 
     let targetSession: ChatSession;
-    let baseSessions: ChatSession[];
+    const isFirstTurn = !activeSession || activeSession.messages.length === 0;
 
     if (activeSession) {
       targetSession = {
@@ -326,24 +390,27 @@ export function SheikhChatView({
         messages: [...activeSession.messages, userMsg],
         updatedAt: new Date().toISOString(),
       };
-      baseSessions = [targetSession, ...sessions.filter((s) => s.id !== activeSession.id)];
     } else {
       targetSession = {
         id: `chat-${Date.now()}`,
-        title: content.slice(0, 42),
+        title: buildLocalTitle(content),
         messages: [userMsg],
         updatedAt: new Date().toISOString(),
       };
-      baseSessions = [targetSession, ...sessions];
       setActiveId(targetSession.id);
     }
 
-    const otherSessions = baseSessions.filter((s) => s.id !== targetSession.id);
-    persistSessions([targetSession, ...otherSessions]);
+    const sessionId = targetSession.id;
+    const priorMessages = targetSession.messages.slice(0, -1).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    upsertSession(targetSession);
 
     setInput('');
     setLoading(true);
-    setLoadingLabel(autoRead ? 'جارٍ تجهيز الإجابة والصوت...' : 'جارٍ تجهيز الإجابة...');
+    setLoadingLabel('جارٍ تحليل سؤالك ومراجعة الأدلة...');
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -353,13 +420,13 @@ export function SheikhChatView({
     const revealWithSyncedVoice = async (rawReply: string) => {
       const finalText = rawReply.trim();
       if (!finalText) {
-        persistSessions([targetSession, ...otherSessions]);
+        upsertSession(targetSession);
         return;
       }
 
       let preloadedUrl: string | null = null;
       if (autoRead && navigator.onLine) {
-        setLoadingLabel('جارٍ تحميل الصوت الطبيعي...');
+        setLoadingLabel('جارٍ تجهيز الصوت الطبيعي...');
         preloadedUrl = await preloadSpeechUrl(stripMarkdownSymbols(finalText), {
           voice: 'Charon',
           timeoutMs: 12000,
@@ -376,8 +443,12 @@ export function SheikhChatView({
         ],
         updatedAt: new Date().toISOString(),
       };
-      persistSessions([finalSession, ...otherSessions]);
+      upsertSession(finalSession);
       setLoading(false);
+
+      if (isFirstTurn) {
+        void upgradeSessionTitleAsync(sessionId, content, finalText);
+      }
 
       if (autoRead) {
         readReplyAloud(botMsgId, finalText, preloadedUrl);
@@ -385,10 +456,14 @@ export function SheikhChatView({
     };
 
     const deliverLocalAnswer = async () => {
-      const localText = await answerQuestionLocally(content, {
-        name: settings.name,
-        gender: settings.gender,
-      });
+      const localText = await answerQuestionLocally(
+        content,
+        {
+          name: settings.name,
+          gender: settings.gender,
+        },
+        priorMessages
+      );
       await revealWithSyncedVoice(localText);
     };
 
@@ -463,7 +538,7 @@ export function SheikhChatView({
       await revealWithSyncedVoice(accumulated);
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') {
-        persistSessions([targetSession, ...otherSessions]);
+        upsertSession(targetSession);
       } else {
         await deliverLocalAnswer();
       }
@@ -473,13 +548,6 @@ export function SheikhChatView({
     }
   };
 
-  const quickPrompts = [
-    'اشرح لي كيفية صلاة الاستخارة خطوة بخطوة',
-    'ما فضل الصلاة على النبي ﷺ وأفضل أوقاتها؟',
-    'أشعر بضيق وتشتت عن الصلاة، تنصحني بإيه؟',
-    'إيه حكم الجمع بين الصلوات للمسافر؟',
-  ];
-
   const userName = settings.name?.trim();
   const isFemale = settings.gender === 'female';
 
@@ -488,16 +556,33 @@ export function SheikhChatView({
       dir="rtl"
       className="fixed inset-0 z-[70] h-[100dvh] w-full flex flex-col bg-[#F4F6FA] dark:bg-[#040F1E] text-[#0B1F3A] dark:text-white"
     >
-      {/* Top Bar: Title + crisp Red X exit button */}
+      {/* Top Bar: Right = 3-line Menu drawer toggle + Title, Left = crisp Red X exit button */}
       <header className="shrink-0 pt-safe border-b border-[#0B2442]/10 dark:border-[#E6C677]/20 bg-[#F4F6FA]/95 dark:bg-[#071A31]/95 backdrop-blur-md">
-        <div className="h-14 px-4 sm:px-6 max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-full bg-[#071A31] border border-[#E6C677]/65 flex items-center justify-center shadow-sm">
-              <Sparkles className="w-4 h-4 text-[#F3D992]" />
-            </span>
-            <h1 className="text-lg font-display font-bold text-[#071A31] dark:text-[#F3D992]">
-              اسأل الشيخ
-            </h1>
+        <div className="h-14 px-4 sm:px-6 max-w-4xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowDrawer(true)}
+              aria-label="فتح قائمة المحادثات"
+              className="w-10 h-10 rounded-xl bg-[#0B2442]/8 dark:bg-[#E6C677]/15 border border-[#0B2442]/15 dark:border-[#E6C677]/35 text-[#071A31] dark:text-[#F3D992] flex items-center justify-center cursor-pointer hover:border-[#E6C677] shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-8 h-8 rounded-full bg-[#071A31] border border-[#E6C677]/65 flex items-center justify-center shadow-sm shrink-0">
+                <Sparkles className="w-4 h-4 text-[#F3D992]" />
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-display font-bold text-[#071A31] dark:text-[#F3D992] leading-tight truncate">
+                  اسأل الشيخ
+                </h1>
+                {activeSession && (
+                  <p className="text-[11px] text-[#516278] dark:text-[#9BB0CA] truncate max-w-[180px] sm:max-w-xs">
+                    {activeSession.title}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
           <button
@@ -508,62 +593,117 @@ export function SheikhChatView({
               onBack?.();
             }}
             aria-label="إغلاق والخروج من اسأل الشيخ"
-            className="w-10 h-10 rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white flex items-center justify-center shadow-sm cursor-pointer transition-all"
+            className="w-10 h-10 rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white flex items-center justify-center shadow-sm cursor-pointer transition-all shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
       </header>
 
-      {/* Saved Conversations Popover */}
-      {showHistory && (
-        <div className="shrink-0 max-w-3xl w-full mx-auto px-4 pt-2">
-          <div className="p-3 rounded-2xl bg-white dark:bg-[#0B2442] border border-[#E6C677]/35 max-h-52 overflow-y-auto space-y-1 shadow-lg">
-            <div className="flex items-center justify-between px-2 pb-1.5 border-b border-[#0B2442]/10 dark:border-white/10">
-              <span className="text-xs font-bold text-[#071A31] dark:text-[#F3D992]">
-                المحادثات السابقة ({sessions.length})
-              </span>
+      {/* Slide-Over Conversations Drawer (ChatGPT-style, isolated sessions) */}
+      {showDrawer && (
+        <div
+          className="fixed inset-0 z-[80] flex"
+          dir="rtl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="قائمة المحادثات"
+        >
+          <aside className="relative z-10 w-[84%] max-w-xs h-full bg-[#F8FAFD] dark:bg-[#071A31] border-l border-[#E6C677]/35 shadow-2xl flex flex-col pt-safe pb-safe">
+            <div className="px-4 py-3.5 border-b border-[#0B2442]/10 dark:border-[#E6C677]/20 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#C8A24D] dark:text-[#F3D992]" />
+                <span className="font-display font-bold text-base text-[#071A31] dark:text-[#F3D992]">
+                  المحادثات ({sessions.length})
+                </span>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowHistory(false)}
-                className="p-1 text-xs opacity-70 hover:opacity-100 cursor-pointer"
+                onClick={() => setShowDrawer(false)}
+                aria-label="إغلاق القائمة"
+                className="w-8 h-8 rounded-lg hover:bg-[#0B2442]/10 dark:hover:bg-white/10 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            {sessions.length === 0 ? (
-              <p className="text-xs text-center text-[#516278] dark:text-[#9BB0CA] py-4">
-                لا توجد محادثات محفوظة بعد.
-              </p>
-            ) : (
-              sessions.map((s) => (
-                <div
-                  key={s.id}
-                  className="flex items-center justify-between gap-2 px-2 py-2 rounded-xl hover:bg-[#0B2442]/5 dark:hover:bg-white/5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      stopReading();
-                      setActiveId(s.id);
-                      setShowHistory(false);
-                    }}
-                    className="text-right text-sm flex-1 truncate cursor-pointer"
-                  >
-                    {s.title}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteSession(s.id)}
-                    className="p-1.5 text-red-500 cursor-pointer"
-                    aria-label="حذف المحادثة"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+
+            <div className="p-3">
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="w-full min-h-[46px] rounded-2xl bg-gradient-to-l from-[#F3D992] via-[#E6C677] to-[#C8A24D] text-[#061527] font-display font-bold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer hover:brightness-105"
+              >
+                <MessageSquarePlus className="w-4 h-4" />
+                <span>محادثة جديدة</span>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-1.5">
+              {sessions.length === 0 ? (
+                <div className="text-center py-10 px-4 space-y-1.5">
+                  <p className="text-xs font-semibold text-[#516278] dark:text-[#9BB0CA]">
+                    لا توجد محادثات محفوظة بعد
+                  </p>
+                  <p className="text-[11px] text-[#6B7E96] dark:text-[#7E96B4]">
+                    ابدأ بطرح سؤالك الأول وسنحفظ المحادثة تلقائيًا بعنوان واضح.
+                  </p>
                 </div>
-              ))
-            )}
-          </div>
+              ) : (
+                sessions.map((s) => {
+                  const isActive = s.id === activeId;
+                  return (
+                    <div
+                      key={s.id}
+                      className={`group flex items-center gap-1.5 px-2.5 py-2 rounded-2xl border transition-colors ${
+                        isActive
+                          ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677]/65'
+                          : 'bg-white/70 dark:bg-[#040F1E]/60 border-transparent hover:border-[#E6C677]/35'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopStreaming();
+                          stopReading();
+                          setActiveId(s.id);
+                          setError('');
+                          setShowDrawer(false);
+                        }}
+                        className="flex-1 min-w-0 text-right cursor-pointer"
+                      >
+                        <p className="text-xs sm:text-sm font-semibold truncate">{s.title}</p>
+                        <p
+                          className={`text-[10px] mt-0.5 tabular-nums ${
+                            isActive ? 'text-[#F3D992]/75' : 'text-[#6B7E96] dark:text-[#8CA4C0]'
+                          }`}
+                        >
+                          {s.messages.length} رسالة · {formatSessionDate(s.updatedAt)}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteSession(s.id)}
+                        className={`p-2 rounded-xl cursor-pointer shrink-0 ${
+                          isActive
+                            ? 'text-red-300 hover:bg-white/10'
+                            : 'text-red-500 hover:bg-red-500/10'
+                        }`}
+                        aria-label={`حذف محادثة ${s.title}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+          <button
+            type="button"
+            aria-label="إغلاق قائمة المحادثات"
+            onClick={() => setShowDrawer(false)}
+            className="flex-1 bg-black/55 backdrop-blur-[2px] cursor-pointer"
+          />
         </div>
       )}
 
@@ -571,38 +711,25 @@ export function SheikhChatView({
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
         <div className="max-w-3xl mx-auto space-y-6">
           {messages.length === 0 ? (
-            <div className="min-h-[58dvh] flex flex-col items-center justify-center text-center space-y-6">
-              <div className="space-y-2.5 max-w-md">
-                <div className="w-16 h-16 mx-auto rounded-full bg-[#071A31] border-2 border-[#E6C677]/70 flex items-center justify-center shadow-lg">
-                  <Sparkles className="w-8 h-8 text-[#F3D992]" />
-                </div>
+            <div className="min-h-[60dvh] flex flex-col items-center justify-center text-center space-y-5 px-2">
+              <div className="w-16 h-16 mx-auto rounded-full bg-[#071A31] border-2 border-[#E6C677]/70 flex items-center justify-center shadow-lg">
+                <Sparkles className="w-8 h-8 text-[#F3D992]" />
+              </div>
+              <div className="space-y-2 max-w-md">
                 <h2 className="text-2xl sm:text-3xl font-display font-bold text-[#071A31] dark:text-[#F3D992]">
                   {userName ? `أهلًا بك يا ${userName}` : 'السلام عليكم ورحمة الله'}
                 </h2>
                 <p className="text-sm text-[#4B5D73] dark:text-[#B4C6DC] leading-7">
                   {isFemale
-                    ? 'اسألي في أي سؤال ديني، وستصلك الإجابة في رسالة واحدة طبيعية ملوّن فيها المهم بالقرآن والحديث مع صوت نقي جاهز فور الظهور.'
-                    : 'اسأل في أي سؤال ديني، وستصلك الإجابة في رسالة واحدة طبيعية ملوّن فيها المهم بالقرآن والحديث مع صوت نقي جاهز فور الظهور.'}
+                    ? 'اكتبي سؤالك بحرية كاملة كما يخطر ببالك، وسيتم تحليله والإجابة عليه بدقة من القرآن والسنة الصحيحة وأقوال أهل العلم. وإذا لم تتضح نقطة اكتبي «مش فاهم» وسأبسطها لك فورًا.'
+                    : 'اكتب سؤالك بحرية كاملة كما يخطر ببالك، وسيتم تحليله والإجابة عليه بدقة من القرآن والسنة الصحيحة وأقوال أهل العلم. وإذا لم تتضح نقطة اكتب «مش فاهم» وسأبسطها لك فورًا.'}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-semibold">
                 <span className="text-emerald-700 dark:text-[#34D399]">آية قرآنية</span>
-                <span className="text-amber-700 dark:text-[#F3D992]">حديث نبوي</span>
+                <span className="text-amber-700 dark:text-[#F3D992]">حديث بدرجة صحته</span>
                 <span className="text-red-600 dark:text-[#F87171]">تحذير أو حكم</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl">
-                {quickPrompts.map((qp) => (
-                  <button
-                    key={qp}
-                    type="button"
-                    onClick={() => sendMessage(qp)}
-                    className="p-3.5 rounded-2xl bg-white dark:bg-[#0B2442] border border-[#0B2442]/12 dark:border-[#E6C677]/28 text-right text-xs sm:text-sm hover:border-[#E6C677] transition-colors cursor-pointer"
-                  >
-                    {qp}
-                  </button>
-                ))}
               </div>
             </div>
           ) : (
@@ -637,7 +764,20 @@ export function SheikhChatView({
                             className="inline-flex items-center gap-1.5 rounded-full border border-[#E6C677]/55 px-3.5 py-1.5 text-xs font-medium text-[#071A31] dark:text-[#F3D992] cursor-pointer"
                           >
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>جارٍ تجهيز الصوت...</span>
+                            <span>
+                              {audioStatusMsg?.msgId === m.id && audioStatusMsg.label
+                                ? audioStatusMsg.label
+                                : 'جارٍ تجهيز الصوت...'}
+                            </span>
+                          </button>
+                        ) : audioStatusMsg?.msgId === m.id && audioStatusMsg.status === 'error' ? (
+                          <button
+                            type="button"
+                            onClick={() => readReplyAloud(m.id, m.content)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/45 px-3.5 py-1.5 text-xs font-semibold text-amber-800 dark:text-[#F3D992] cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>إعادة تشغيل الصوت</span>
                           </button>
                         ) : (
                           <button
@@ -768,11 +908,11 @@ export function SheikhChatView({
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setShowHistory((v) => !v)}
+                onClick={() => setShowDrawer(true)}
                 className="flex items-center gap-1 cursor-pointer hover:text-[#071A31] dark:hover:text-[#F3D992]"
               >
-                <History className="w-3.5 h-3.5" />
-                <span>السجل ({sessions.length})</span>
+                <Menu className="w-3.5 h-3.5" />
+                <span>المحادثات ({sessions.length})</span>
               </button>
               <button
                 type="button"

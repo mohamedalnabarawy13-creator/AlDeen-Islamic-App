@@ -65,6 +65,9 @@ export interface UserSettings {
   prayerModes: Record<Exclude<PrayerKey, 'Sunrise'>, AdhanMode>;
   adhanVoice: 'makkah' | 'madinah' | 'egypt' | 'alafasy';
   adhanBackgroundId?: 'kaaba' | 'nabawi' | 'lake' | 'oasis';
+  adhanAnnouncementEnabled?: boolean;
+  pinnedPrayerBarEnabled?: boolean;
+  pinnedDhikrBarEnabled?: boolean;
   wifiOnlyDownload: boolean;
   defaultReciterId: string;
   defaultMaqamId: string;
@@ -82,6 +85,9 @@ export interface UserSettings {
   dhikrReminderPhrases: string[];
   dhikrReminderCustomPhrase: string;
   dhikrVoiceId?: string;
+  dhikrStartTime?: string; // "HH:MM"
+  dhikrEndTime?: string; // "HH:MM"
+  dhikrSoundEnabled?: boolean;
   offlineDataQuotaMb?: number;
   mushafBookmarkPage?: number;
 }
@@ -162,8 +168,14 @@ export interface ReciterInfo {
   regionLabel: string;
   style: string;
   riwayah: string;
-  baseUrl: string; // real MP3Quran CDN folder ending with /
-  verifiedMaqamNotes: string;
+  baseUrl: string; // verified real MP3Quran or Archive.org folder ending with /
+  verifiedMaqamNotes: string; // Kept for backward compatibility: describes verified recitation style
+  styleCharacter?: string; // Vocal performance character (e.g., هادئ خاشع، قوي مهيب)
+  famousRecordings?: string[]; // Known famous surahs / recordings
+  audioQuality?: string; // e.g., 'MP3 نقي (128kbps)'
+  era?: 'classic' | 'contemporary';
+  sourceLabel?: string; // Honest verified source attribution
+  availableSurahs?: number[]; // Present when a verified archive has partial surahs
   maqamTags?: string[];
 }
 

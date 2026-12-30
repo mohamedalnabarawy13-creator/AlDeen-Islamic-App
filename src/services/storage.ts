@@ -46,6 +46,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
   },
   adhanVoice: 'makkah',
   adhanBackgroundId: 'kaaba',
+  adhanAnnouncementEnabled: true,
+  pinnedPrayerBarEnabled: true,
+  pinnedDhikrBarEnabled: false,
   wifiOnlyDownload: true,
   defaultReciterId: 'minshawi',
   defaultMaqamId: 'nahawand',
@@ -59,12 +62,15 @@ export const DEFAULT_SETTINGS: UserSettings = {
   autoReadAloud: true,
   dhikrReminderEnabled: false,
   dhikrReminderIntervalMin: 15,
-  dhikrReminderRepeats: 3,
+  dhikrReminderRepeats: 1,
   dhikrReminderPhrases: [
-    'اللهم صلِّ وسلّم على سيّدنا محمد',
-    'سبحان الله وبحمده، سبحان الله العظيم',
+    'اللهم صلِّ على سيّدنا محمد',
+    'سبحان الله وبحمده',
   ],
   dhikrReminderCustomPhrase: '',
+  dhikrStartTime: '07:00',
+  dhikrEndTime: '23:00',
+  dhikrSoundEnabled: true,
 };
 
 function readJson<T>(key: string, fallback: T): T {

@@ -109,7 +109,6 @@ export function HomeView({
     { id: 'stories', label: 'القصص والسور', icon: Library },
     { id: 'tajweed', label: 'تعليم التجويد', icon: GraduationCap },
     { id: 'memorize', label: 'اختبار الحفظ', icon: HelpCircle },
-    { id: 'encyclopedia', label: 'الموسوعة', icon: BookText },
     { id: 'search', label: 'البحث الشامل', icon: Search },
   ];
 

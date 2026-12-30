@@ -4,11 +4,14 @@
 
 import { apiUrl, safeParseJson } from './api';
 
+export type SpeechStatus = 'idle' | 'preparing-engine' | 'preparing-text' | 'playing' | 'error';
+
 export interface FastSpeechOptions {
   rate?: number;
   voice?: 'Charon' | 'Kore' | 'Puck' | 'Fenrir' | 'Zephyr';
   style?: string;
   onLoading?: (loading: boolean) => void;
+  onStatus?: (status: SpeechStatus, label?: string) => void;
   onStart?: () => void;
   onWordIndex?: (wordIndex: number, totalWords: number) => void;
   onEnd?: () => void;
@@ -89,6 +92,28 @@ function getNativeTtsPlugin(): {
   return plugin && typeof plugin.speak === 'function' ? plugin : null;
 }
 
+async function waitForSpeechVoices(timeoutMs = 700): Promise<SpeechSynthesisVoice | null> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const existing = getBestArabicVoice();
+  if (existing) return existing;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.speechSynthesis.removeEventListener?.('voiceschanged', finish);
+      resolve(getBestArabicVoice());
+    };
+    window.speechSynthesis.addEventListener?.('voiceschanged', finish);
+    window.setTimeout(finish, timeoutMs);
+    try {
+      window.speechSynthesis.getVoices();
+    } catch {
+      finish();
+    }
+  });
+}
+
 function cancelSystemSpeech(): void {
   activeUtterance = null;
   const nativeTts = getNativeTtsPlugin();
@@ -115,6 +140,7 @@ function speakArabicImmediate(
   sessionId: number,
   callbacks: {
     onLoading?: (loading: boolean) => void;
+    onStatus?: (status: SpeechStatus, label?: string) => void;
     onStart?: () => void;
     onWordIndex?: (wordIndex: number, totalWords: number) => void;
     onEnd?: () => void;
@@ -179,20 +205,21 @@ function speakArabicImmediate(
     return;
   }
 
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    const voice = getBestArabicVoice();
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-    } else {
-      utterance.lang = 'ar-EG';
-    }
-    utterance.rate = safeRate;
-    utterance.pitch = 1.0;
-    utterance.volume = 1.0;
-    activeUtterance = utterance;
+  const startBrowserSpeech = (voice: SpeechSynthesisVoice | null) => {
+    if (sessionId !== activeSessionId) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else {
+        utterance.lang = 'ar-EG';
+      }
+      utterance.rate = safeRate;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+      activeUtterance = utterance;
 
     let started = false;
     let boundarySeen = false;
@@ -263,11 +290,15 @@ function speakArabicImmediate(
       }
     }, maxEstMs);
 
-    window.speechSynthesis.resume?.();
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    fallbackSilent();
-  }
+      window.speechSynthesis.resume?.();
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      fallbackSilent();
+    }
+  };
+
+  callbacks.onStatus?.('preparing-engine', 'جارٍ تجهيز الصوت العربي...');
+  waitForSpeechVoices(700).then(startBrowserSpeech).catch(() => startBrowserSpeech(null));
 }
 
 export function splitArabicWords(text: string): string[] {
@@ -355,23 +386,39 @@ export async function fetchTtsBlobUrl(
       throw new Error('tts_cooldown_active');
     }
 
-    // 2. Fetch flagship natural human WAV (gemini-3.8-flash-tts) with sensible timeout
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 14000);
-    let res: Response;
-    try {
-      res = await fetch(apiUrl('/api/audio/tts'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: cleaned, voice, style }),
-        signal: ctrl.signal,
-      });
-    } catch (fetchErr) {
-      // Short cooldown on transient hiccup so recovery happens fast
+    // 2. Fetch flagship natural human WAV (gemini-3.8-flash-tts) with one transient retry
+    let res: Response | null = null;
+    let lastFetchErr: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), 14000);
+      try {
+        res = await fetch(apiUrl('/api/audio/tts'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: cleaned, voice, style }),
+          signal: ctrl.signal,
+        });
+        lastFetchErr = null;
+        if (res.ok || res.status === 429 || res.status === 404) break;
+        if (attempt === 0 && res.status >= 500) {
+          await new Promise((r) => window.setTimeout(r, 450));
+          continue;
+        }
+        break;
+      } catch (fetchErr) {
+        lastFetchErr = fetchErr;
+        if (attempt === 0) {
+          await new Promise((r) => window.setTimeout(r, 400));
+          continue;
+        }
+      } finally {
+        window.clearTimeout(timer);
+      }
+    }
+    if (!res) {
       ttsCooldownUntil = Math.max(ttsCooldownUntil, Date.now() + 8_000);
-      throw fetchErr;
-    } finally {
-      window.clearTimeout(timer);
+      throw lastFetchErr || new Error('tts_network_error');
     }
     if (!res.ok) {
       if (res.status === 429 || res.status === 404 || res.status >= 500) {
@@ -471,29 +518,40 @@ export function playPreloadedAudio(
 
     audio.onplay = () => {
       if (sessionId !== activeSessionId) return;
+      options.onStatus?.('playing', 'جارٍ التشغيل...');
       options.onStart?.();
     };
     audio.onended = () => {
       if (sessionId !== activeSessionId) return;
       activeAudio = null;
+      options.onStatus?.('idle');
       options.onEnd?.();
     };
     audio.onerror = () => {
       if (sessionId !== activeSessionId) return;
       activeAudio = null;
+      options.onStatus?.('preparing-engine', 'جارٍ التبديل لصوت الجهاز...');
       speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+        options.onStatus?.('error', 'تعذر تشغيل الصوت — اضغط إعادة المحاولة');
+        options.onError?.();
         options.onEnd?.();
       });
     };
     audio.play().catch(() => {
       if (sessionId !== activeSessionId) return;
       activeAudio = null;
+      options.onStatus?.('preparing-engine', 'جارٍ التبديل لصوت الجهاز...');
       speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+        options.onStatus?.('error', 'تعذر تشغيل الصوت — اضغط إعادة المحاولة');
+        options.onError?.();
         options.onEnd?.();
       });
     });
   } catch {
+    options.onStatus?.('preparing-engine', 'جارٍ التبديل لصوت الجهاز...');
     speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+      options.onStatus?.('error', 'تعذر تشغيل الصوت — اضغط إعادة المحاولة');
+      options.onError?.();
       options.onEnd?.();
     });
   }
@@ -610,6 +668,7 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
   };
 
   options.onLoading?.(true);
+  options.onStatus?.('preparing-text', 'جارٍ تجهيز الصوت الطبيعي...');
 
   fetchTtsBlobUrl(cleaned, { voice: options.voice, style: options.style })
     .then((url) => {
@@ -642,6 +701,7 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
       audio.onplay = () => {
         if (sessionId !== activeSessionId) return;
         options.onLoading?.(false);
+        options.onStatus?.('playing', 'جارٍ التشغيل...');
         options.onStart?.();
         options.onWordIndex?.(0, words.length);
         lastReportedIdx = 0;
@@ -656,6 +716,7 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
           activeTimer = null;
         }
         activeAudio = null;
+        options.onStatus?.('idle');
         options.onWordIndex?.(words.length - 1, words.length);
         options.onEnd?.();
       };
@@ -667,17 +728,32 @@ export function speakInstant(rawText: string, options: FastSpeechOptions = {}): 
           activeTimer = null;
         }
         activeAudio = null;
-        speakArabicImmediate(cleaned, words, rate, sessionId, options, startSilentFallbackReveal);
+        options.onStatus?.('preparing-engine', 'جارٍ التبديل لصوت الجهاز...');
+        speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+          options.onStatus?.('error', 'تعذر تشغيل الصوت — اضغط إعادة المحاولة');
+          options.onError?.();
+          startSilentFallbackReveal();
+        });
       };
 
       audio.play().catch(() => {
         if (sessionId !== activeSessionId) return;
-        speakArabicImmediate(cleaned, words, rate, sessionId, options, startSilentFallbackReveal);
+        options.onStatus?.('preparing-engine', 'جارٍ التبديل لصوت الجهاز...');
+        speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+          options.onStatus?.('error', 'تعذر تشغيل الصوت — اضغط إعادة المحاولة');
+          options.onError?.();
+          startSilentFallbackReveal();
+        });
       });
     })
     .catch(() => {
       if (sessionId !== activeSessionId) return;
-      speakArabicImmediate(cleaned, words, rate, sessionId, options, startSilentFallbackReveal);
+      options.onStatus?.('preparing-engine', 'جارٍ التبديل لصوت الجهاز...');
+      speakArabicImmediate(cleaned, words, rate, sessionId, options, () => {
+        options.onStatus?.('error', 'تعذر تشغيل الصوت — اضغط إعادة المحاولة');
+        options.onError?.();
+        startSilentFallbackReveal();
+      });
     });
 
   return () => {

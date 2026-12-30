@@ -321,20 +321,28 @@ interface AldeenAndroidBridge {
   openNotificationSettings?: () => void;
   openExactAlarmSettings?: () => void;
   openBatterySettings?: () => void;
+  openAutostartSettings?: () => void;
   openAppSettings?: () => void;
   checkSystemHealth?: () => string;
   syncPrayerBar?: (prayerJson: string) => void;
+  syncAdhanSchedule?: (adhanJson: string) => void;
+  syncDhikrSchedule?: (dhikrJson: string) => void;
+  syncPinnedBars?: (barsJson: string) => void;
 }
 
 /**
  * Sync the persistent ongoing top status-bar notification on Android APK
  * showing the next prayer name & exact time (stays visible even when app is closed / after reboot).
  */
-export function syncNativeOngoingPrayerBar(prayerData: PrayerTimesData | null): boolean {
+export function syncNativeOngoingPrayerBar(
+  prayerData: PrayerTimesData | null,
+  enabled = true
+): boolean {
   const b = getAndroidBridge();
   if (!b?.syncPrayerBar || !prayerData) return false;
   try {
     const payload = {
+      enabled,
       cityName: prayerData.cityName || 'القاهرة',
       timings: OBLIGATORY_PRAYERS.map((k) => ({
         key: k,
@@ -343,6 +351,119 @@ export function syncNativeOngoingPrayerBar(prayerData: PrayerTimesData | null): 
       })),
     };
     b.syncPrayerBar(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sync native on-device Android AlarmManager Adhan schedule (plays full Adhan via
+ * ForegroundService + MediaPlayer + optional spoken announcement even without WebView/internet).
+ */
+export function syncNativeAdhanConfig(
+  prayerData: PrayerTimesData | null,
+  opts: {
+    notificationsEnabled: boolean;
+    prayerModes: Record<Exclude<PrayerKey, 'Sunrise'>, AdhanMode>;
+    adhanVoiceId: AdhanVoiceId;
+    announcementEnabled: boolean;
+  }
+): boolean {
+  const b = getAndroidBridge();
+  if (!b?.syncAdhanSchedule || !prayerData) return false;
+  try {
+    const voice = getAdhanVoice(opts.adhanVoiceId);
+    const payload = {
+      enabled: Boolean(opts.notificationsEnabled),
+      cityName: prayerData.cityName || 'القاهرة',
+      voiceResName: voice.rawResName,
+      voiceName: voice.name,
+      announcementEnabled: Boolean(opts.announcementEnabled),
+      prayers: OBLIGATORY_PRAYERS.map((k) => ({
+        key: k,
+        name: PRAYER_LABELS[k],
+        time: (prayerData.timings[k] || '').slice(0, 5),
+        mode: opts.prayerModes[k] || 'full',
+        announceResName: `announce_${k.toLowerCase()}`,
+      })),
+    };
+    b.syncAdhanSchedule(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sync native on-device Android AlarmManager Dhikr repeat schedule so reminders keep
+ * firing even after swiping the app away from Recents, within [startTime, endTime].
+ */
+export function syncNativeDhikrConfig(opts: {
+  enabled: boolean;
+  intervalMin: number;
+  repeats: number;
+  phrases: string[];
+  startTime: string;
+  endTime: string;
+  soundEnabled: boolean;
+  preferredVoiceId?: string;
+}): boolean {
+  const b = getAndroidBridge();
+  if (!b?.syncDhikrSchedule) return false;
+  try {
+    const cleanPhrases = opts.phrases.map((p) => p.trim()).filter(Boolean);
+    const pool = cleanPhrases.length > 0 ? cleanPhrases : ['اللهم صلِّ على سيّدنا محمد'];
+    const voiceItems = pool.map((phrase) => {
+      const dv = pickDhikrAudioForPhrase(phrase, opts.preferredVoiceId);
+      return {
+        phrase,
+        rawResName: dv.rawResName,
+        voiceId: dv.id,
+      };
+    });
+    const payload = {
+      enabled: Boolean(opts.enabled),
+      intervalMin: Math.max(1, Math.min(720, Math.round(opts.intervalMin || 10))),
+      repeats: Math.max(1, Math.min(10, Math.round(opts.repeats || 1))),
+      startTime: (opts.startTime || '07:00').slice(0, 5),
+      endTime: (opts.endTime || '23:00').slice(0, 5),
+      soundEnabled: Boolean(opts.soundEnabled),
+      items: voiceItems,
+    };
+    b.syncDhikrSchedule(JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sync both optional sticky status-bar notifications (Next Prayer Bar + Dhikr Reminder Bar).
+ */
+export function syncNativePinnedBars(opts: {
+  prayerData: PrayerTimesData | null;
+  pinnedPrayerBarEnabled: boolean;
+  pinnedDhikrBarEnabled: boolean;
+  dhikrPhrase: string;
+}): boolean {
+  const b = getAndroidBridge();
+  if (!b?.syncPinnedBars) return false;
+  try {
+    const payload = {
+      pinnedPrayerBarEnabled: Boolean(opts.pinnedPrayerBarEnabled),
+      pinnedDhikrBarEnabled: Boolean(opts.pinnedDhikrBarEnabled),
+      dhikrPhrase: (opts.dhikrPhrase || 'اللهم صلِّ على سيّدنا محمد').trim(),
+      cityName: opts.prayerData?.cityName || 'القاهرة',
+      timings: opts.prayerData
+        ? OBLIGATORY_PRAYERS.map((k) => ({
+            key: k,
+            name: PRAYER_LABELS[k],
+            time: (opts.prayerData!.timings[k] || '').slice(0, 5),
+          }))
+        : [],
+    };
+    b.syncPinnedBars(JSON.stringify(payload));
     return true;
   } catch {
     return false;
@@ -407,6 +528,19 @@ export function openAndroidBatterySettings(): boolean {
   if (b?.openBatterySettings) {
     try {
       b.openBatterySettings();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function openAndroidAutostartSettings(): boolean {
+  const b = getAndroidBridge();
+  if (b?.openAutostartSettings) {
+    try {
+      b.openAutostartSettings();
       return true;
     } catch {
       return false;
@@ -520,15 +654,14 @@ export async function checkAiServerHealth(timeoutMs = 5500): Promise<AiServerHea
           ok: false,
           hasKey: false,
           status: 404,
-          message:
-            'خادم الذكاء الاصطناعي غير منشور بعد (404). اضغط نشر (Publish) داخل المنصة لتفعيل اسأل الشيخ والصوت والتسميع داخل ملف APK.',
+          message: 'خدمة الردود الذكية غير متاحة حاليًا — يمكنك استخدام الأسئلة المحلية والإعدادات بشكل طبيعي.',
         };
       }
       return {
         ok: false,
         hasKey: false,
         status: res.status,
-        message: `تعذر الوصول لخادم الذكاء الاصطناعي (رمز ${res.status}).`,
+        message: 'تعذر الوصول للخدمة حاليًا. حاول مرة أخرى بعد قليل.',
       };
     }
     const contentType = res.headers.get('content-type') || '';
@@ -537,7 +670,7 @@ export async function checkAiServerHealth(timeoutMs = 5500): Promise<AiServerHea
         ok: false,
         hasKey: false,
         status: res.status,
-        message: 'استجابة الخادم غير صالحة. تأكد من نشر التطبيق بشكل صحيح.',
+        message: 'الخدمة غير متاحة مؤقتًا. حاول مرة أخرى بعد قليل.',
       };
     }
     const data = (await res.json()) as { ok?: boolean; hasKey?: boolean };
@@ -553,18 +686,14 @@ export async function checkAiServerHealth(timeoutMs = 5500): Promise<AiServerHea
       ok: Boolean(data.ok),
       hasKey: Boolean(data.hasKey),
       status: res.status,
-      message: data.hasKey
-        ? 'الخادم متصل لكن توجد مشكلة مؤقتة.'
-        : 'الخادم متصل لكن مفتاح الذكاء الاصطناعي غير مفعّل.',
+      message: 'الخدمة متصلة لكن توجد مشكلة مؤقتة.',
     };
   } catch {
     return {
       ok: false,
       hasKey: false,
       status: 0,
-      message: isNativeCapacitorApp()
-        ? 'لا يوجد اتصال بخادم الذكاء الاصطناعي. تأكد من الإنترنت ومن نشر التطبيق (Publish).'
-        : 'تعذر الاتصال بخادم الذكاء الاصطناعي حاليًا. تحقق من الإنترنت.',
+      message: 'تعذر الاتصال بالخدمة حاليًا. تحقق من اتصالك بالإنترنت.',
     };
   } finally {
     window.clearTimeout(timer);

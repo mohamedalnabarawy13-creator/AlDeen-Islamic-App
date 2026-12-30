@@ -6,39 +6,87 @@ export interface RealDhikrVoice {
   url: string;
   rawResName: string;
   durationSec: number;
+  isShort?: boolean;
   matchKeywords: string[];
 }
 
 export const REAL_DHIKR_VOICES: RealDhikrVoice[] = [
   {
-    id: 'salawat-barzawi',
-    name: 'اللهم صلِّ وسلّم وبارك على سيدنا محمد',
-    reciter: 'صوت خاشع (مرة واحدة)',
-    phraseLabel: 'اللهم صلِّ وسلّم وبارك على سيدنا محمد',
-    url: '/audio/dhikr-salawat-barzawi.mp3',
-    rawResName: 'dhikr_salawat_barzawi',
-    durationSec: 9.2,
-    matchKeywords: ['وبارك', 'صلِّ وسلّم وبارك', 'صل وسلم وبارك'],
+    id: 'salawat-fast',
+    name: 'اللهم صلِّ على سيّدنا محمد',
+    reciter: 'سريع وواضح وخاشع (مرة واحدة)',
+    phraseLabel: 'اللهم صلِّ على سيّدنا محمد',
+    url: '/audio/dhikr-salawat-fast.mp3',
+    rawResName: 'dhikr_salawat_fast',
+    durationSec: 2.8,
+    isShort: true,
+    matchKeywords: ['صل على سيدنا محمد', 'صلِّ على سيّدنا محمد', 'صل على محمد', 'اللهم صل'],
   },
   {
     id: 'salawat-short',
     name: 'اللهم صلِّ وسلّم على سيّدنا محمد',
-    reciter: 'صوت خاشع (مرة واحدة)',
+    reciter: 'مختصر وواضح (مرة واحدة)',
     phraseLabel: 'اللهم صلِّ وسلّم على سيّدنا محمد',
     url: '/audio/dhikr-salawat-short.mp3',
     rawResName: 'dhikr_salawat_short',
-    durationSec: 6.0,
-    matchKeywords: ['صل', 'صلاة', 'النبي', 'محمد', 'رسول'],
+    durationSec: 3.2,
+    isShort: true,
+    matchKeywords: ['صل وسلم', 'صلِّ وسلّم', 'صلاة على النبي'],
+  },
+  {
+    id: 'subhanallah-only',
+    name: 'سبحان الله',
+    reciter: 'سريع ومختصر (مرة واحدة)',
+    phraseLabel: 'سبحان الله',
+    url: '/audio/dhikr-subhanallah-only.mp3',
+    rawResName: 'dhikr_subhanallah_only',
+    durationSec: 1.4,
+    isShort: true,
+    matchKeywords: ['سبحان الله'],
   },
   {
     id: 'subhanallah',
-    name: 'سبحان الله وبحمده، سبحان الله العظيم',
-    reciter: 'صوت خاشع (مرة واحدة)',
-    phraseLabel: 'سبحان الله وبحمده، سبحان الله العظيم',
+    name: 'سبحان الله وبحمده',
+    reciter: 'مختصر وواضح (مرة واحدة)',
+    phraseLabel: 'سبحان الله وبحمده',
     url: '/audio/dhikr-subhanallah.mp3',
     rawResName: 'dhikr_subhanallah',
-    durationSec: 8.6,
-    matchKeywords: ['سبحان', 'تسبيح', 'وبحمده', 'العظيم'],
+    durationSec: 2.0,
+    isShort: true,
+    matchKeywords: ['سبحان الله وبحمده', 'وبحمده', 'تسبيح'],
+  },
+  {
+    id: 'alhamdulillah',
+    name: 'الحمد لله',
+    reciter: 'سريع ومختصر (مرة واحدة)',
+    phraseLabel: 'الحمد لله',
+    url: '/audio/dhikr-alhamdulillah.mp3',
+    rawResName: 'dhikr_alhamdulillah',
+    durationSec: 1.5,
+    isShort: true,
+    matchKeywords: ['الحمد لله'],
+  },
+  {
+    id: 'allahuakbar',
+    name: 'الله أكبر',
+    reciter: 'سريع ومختصر (مرة واحدة)',
+    phraseLabel: 'الله أكبر',
+    url: '/audio/dhikr-allahuakbar.mp3',
+    rawResName: 'dhikr_allahuakbar',
+    durationSec: 1.3,
+    isShort: true,
+    matchKeywords: ['الله أكبر', 'الله اكبر', 'تكبير'],
+  },
+  {
+    id: 'astaghfirullah',
+    name: 'أستغفر الله',
+    reciter: 'سريع ومختصر (مرة واحدة)',
+    phraseLabel: 'أستغفر الله',
+    url: '/audio/dhikr-astaghfirullah.mp3',
+    rawResName: 'dhikr_astaghfirullah',
+    durationSec: 1.6,
+    isShort: true,
+    matchKeywords: ['أستغفر الله', 'استغفر الله'],
   },
   {
     id: 'istighfar',
@@ -48,7 +96,37 @@ export const REAL_DHIKR_VOICES: RealDhikrVoice[] = [
     url: '/audio/dhikr-istighfar.mp3',
     rawResName: 'dhikr_istighfar',
     durationSec: 6.3,
-    matchKeywords: ['استغفر الله العظيم', 'أستغفر الله العظيم', 'استغفر', 'أستغفر', 'أتوب', 'اتوب'],
+    matchKeywords: ['استغفر الله العظيم', 'أستغفر الله العظيم', 'أتوب إليه', 'اتوب اليه'],
+  },
+  {
+    id: 'salawat-barzawi',
+    name: 'اللهم صلِّ وسلّم وبارك على سيدنا محمد',
+    reciter: 'صوت خاشع (مرة واحدة)',
+    phraseLabel: 'اللهم صلِّ وسلّم وبارك على سيدنا محمد',
+    url: '/audio/dhikr-salawat-barzawi.mp3',
+    rawResName: 'dhikr_salawat_barzawi',
+    durationSec: 9.1,
+    matchKeywords: ['وبارك على سيدنا', 'صل وسلم وبارك', 'صلِّ وسلّم وبارك'],
+  },
+  {
+    id: 'hamd',
+    name: 'الحمد لله حمدًا كثيرًا طيبًا مباركًا فيه',
+    reciter: 'صوت خاشع (مرة واحدة)',
+    phraseLabel: 'الحمد لله حمدًا كثيرًا طيبًا مباركًا فيه',
+    url: '/audio/dhikr-hamd.mp3',
+    rawResName: 'dhikr_hamd',
+    durationSec: 8.7,
+    matchKeywords: ['حمدًا كثيرًا', 'حمدا كثيرا', 'مباركًا فيه'],
+  },
+  {
+    id: 'hawqala',
+    name: 'لا حول ولا قوة إلا بالله العلي العظيم',
+    reciter: 'صوت خاشع (مرة واحدة)',
+    phraseLabel: 'لا حول ولا قوة إلا بالله العلي العظيم',
+    url: '/audio/dhikr-hawqala.mp3',
+    rawResName: 'dhikr_hawqala',
+    durationSec: 8.5,
+    matchKeywords: ['لا حول ولا قوة', 'العلي العظيم', 'حوقلة'],
   },
   {
     id: 'istighfar-calm',
@@ -68,32 +146,12 @@ export const REAL_DHIKR_VOICES: RealDhikrVoice[] = [
     url: '/audio/dhikr-tahlil.mp3',
     rawResName: 'dhikr_tahlil',
     durationSec: 17.3,
-    matchKeywords: ['لا إله إلا الله', 'لا اله الا الله', 'وحده لا شريك', 'له الملك'],
-  },
-  {
-    id: 'hamd',
-    name: 'الحمد لله حمدًا كثيرًا طيبًا مباركًا فيه',
-    reciter: 'صوت خاشع (مرة واحدة)',
-    phraseLabel: 'الحمد لله حمدًا كثيرًا طيبًا مباركًا فيه',
-    url: '/audio/dhikr-hamd.mp3',
-    rawResName: 'dhikr_hamd',
-    durationSec: 8.7,
-    matchKeywords: ['الحمد لله', 'حمدا', 'حمدًا', 'مباركا', 'مباركًا'],
-  },
-  {
-    id: 'hawqala',
-    name: 'لا حول ولا قوة إلا بالله العلي العظيم',
-    reciter: 'صوت خاشع (مرة واحدة)',
-    phraseLabel: 'لا حول ولا قوة إلا بالله العلي العظيم',
-    url: '/audio/dhikr-hawqala.mp3',
-    rawResName: 'dhikr_hawqala',
-    durationSec: 8.5,
-    matchKeywords: ['لا حول', 'ولا قوة', 'العلي العظيم', 'حوقلة'],
+    matchKeywords: ['لا إله إلا الله وحده', 'وحده لا شريك', 'له الملك'],
   },
 ];
 
 export function getRealDhikrVoice(id?: string): RealDhikrVoice {
-  return REAL_DHIKR_VOICES.find((v) => v.id === id) || REAL_DHIKR_VOICES[1];
+  return REAL_DHIKR_VOICES.find((v) => v.id === id) || REAL_DHIKR_VOICES[0];
 }
 
 export function pickDhikrAudioForPhrase(
@@ -104,18 +162,26 @@ export function pickDhikrAudioForPhrase(
     const found = REAL_DHIKR_VOICES.find((v) => v.id === preferredVoiceId);
     if (found) return found;
   }
-  const clean = (phrase || '').trim();
-  // Check longer/more specific phrases first so "الحي القيوم" matches istighfar-calm before short istighfar
-  if (clean.includes('الحي') || clean.includes('القيوم')) {
-    return getRealDhikrVoice('istighfar-calm');
+  const clean = (phrase || '').replace(/[\u064B-\u065F\u0670]/g, '').trim();
+
+  // Exact/specific phrase matches first so short brisk clips match accurately
+  if (clean.includes('الحي القيوم')) return getRealDhikrVoice('istighfar-calm');
+  if (clean.includes('لا إله إلا الله') || clean.includes('لا اله الا الله')) {
+    return getRealDhikrVoice('tahlil');
   }
-  if (clean.includes('وبارك')) {
-    return getRealDhikrVoice('salawat-barzawi');
+  if (clean.includes('لا حول')) return getRealDhikrVoice('hawqala');
+  if (clean.includes('وبارك')) return getRealDhikrVoice('salawat-barzawi');
+  if (clean.includes('وسلم') && clean.includes('صل')) return getRealDhikrVoice('salawat-short');
+  if (clean.includes('صل')) return getRealDhikrVoice('salawat-fast');
+  if (clean.includes('وبحمده')) return getRealDhikrVoice('subhanallah');
+  if (clean.includes('سبحان')) return getRealDhikrVoice('subhanallah-only');
+  if (clean.includes('حمدا كثيرا') || clean.includes('مباركا فيه')) return getRealDhikrVoice('hamd');
+  if (clean.includes('الحمد لله')) return getRealDhikrVoice('alhamdulillah');
+  if (clean.includes('الله اكبر') || clean.includes('الله أكبر')) return getRealDhikrVoice('allahuakbar');
+  if (clean.includes('استغفر الله العظيم') || clean.includes('أستغفر الله العظيم')) {
+    return getRealDhikrVoice('istighfar');
   }
-  for (const v of REAL_DHIKR_VOICES) {
-    if (v.matchKeywords.some((kw) => clean.includes(kw))) {
-      return v;
-    }
-  }
-  return REAL_DHIKR_VOICES[1];
+  if (clean.includes('استغفر') || clean.includes('أستغفر')) return getRealDhikrVoice('astaghfirullah');
+
+  return REAL_DHIKR_VOICES[0];
 }

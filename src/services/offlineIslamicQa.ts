@@ -321,6 +321,97 @@ function isThanks(q: string): boolean {
   return n.length <= 30 && (n.includes('شكرا') || n.includes('جزاك الله') || n.includes('بارك الله') || n.includes('تسلم'));
 }
 
+function isConfusionRequest(q: string): boolean {
+  const n = normAr(q);
+  const cues = [
+    'مش فاهم',
+    'مش فاهمه',
+    'ما فهمت',
+    'لم افهم',
+    'وضح اكتر',
+    'وضح اكثر',
+    'بسطها',
+    'بسط الكلام',
+    'يعني ايه',
+    'يعنى ايه',
+    'قولها تاني',
+    'اشرح ببساطه',
+    'ابسط من كده',
+    'ما المقصود',
+  ];
+  return n.length <= 60 && cues.some((c) => n.includes(normAr(c)));
+}
+
+function isFollowUpAction(q: string): 'action' | 'evidence' | 'scholars' | null {
+  const n = normAr(q);
+  if (n.length > 65) return null;
+  if (/اعمل ايه|أعمل ايه|اتصرف ازاي|العمل ايه|طب والحل|نصيحتك|ابدأ ازاي/.test(n)) return 'action';
+  if (/والدليل|ايه الدليل|في دليل|من القران|من السنه|حديث|ايه قرانيه/.test(n)) return 'evidence';
+  if (/راي العلماء|المذاهب|خلاف|اختلفوا|المذاهب الاربعه/.test(n)) return 'scholars';
+  return null;
+}
+
+function isVagueQuestion(q: string): boolean {
+  const n = normAr(q);
+  if (!n) return true;
+  const vagueExact = new Set([
+    'هل ده حرام', 'ده حرام', 'حرام', 'حلال', 'حرام ولا حلال', 'ينفع', 'ينفع ده', 'هل يجوز', 'يجوز',
+    'ما الحكم', 'حكم ده', 'قولي', 'سوال', 'سؤال', 'عندي سوال', 'عندي سؤال', 'عايز اسال', 'عايزه اسال',
+    'ممكن سوال', 'ممكن سؤال', 'ايه رايك', 'صح ولا غلط',
+  ]);
+  if (vagueExact.has(n)) return true;
+  const meaningful = n.split(' ').filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
+  return meaningful.length === 0;
+}
+
+function simplifyPreviousAssistantText(prevText: string, name?: string, isFemale?: boolean): string {
+  const greeting = name ? `يا ${name}` : isFemale ? 'أختي الكريمة' : 'أخي الكريم';
+  const cleaned = prevText
+    .replace(/﴿[^﴾]+﴾\s*\[[^\]]+\]/g, '')
+    .replace(/\[[^\]]+\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const sentences = cleaned
+    .split(/(?<=[.؟!])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 8);
+  const core = sentences.slice(0, 3).join(' ');
+  const summaryLine = sentences.find((s) => s.includes('الخلاصة'));
+  if (!core) {
+    return `ولا يهمك ${greeting}، خليني أقولها لك ببساطة خالص: ممكن توضّحلي أنهي نقطة بالظبط اللي وقفت معاك عشان أشرحهالك بمثال سهل من الحياة؟`;
+  }
+  const simpleBody = core
+    .replace(/يُشرع/g, 'يصح وينفع')
+    .replace(/الراجح عند جمهور الفقهاء/g, 'رأي أغلب العلماء')
+    .replace(/اختلف العلماء/g, 'العلماء ليهم أكتر من رأي')
+    .replace(/تحريم/g, 'إنه حرام')
+    .replace(/الخلاصة:/g, 'يعني من الآخر:')
+    .replace(/فريضة/g, 'فرض لازم يتعمل')
+    .replace(/سنة مؤكدة/g, 'سنة حلوة ومهمة النبي ﷺ كان بيحافظ عليها');
+  return [
+    `ولا يهمك ${greeting}، خليني أبسطهالك بالراحة وبالمصري:`,
+    simpleBody,
+    summaryLine && !core.includes(summaryLine)
+      ? summaryLine.replace(/الخلاصة:/g, 'يعني باختصار:')
+      : 'لو فيه كلمة معينة لسه مش واضحة قولي عليها وأنا أفكها لك أكتر بمثال سهل.',
+  ].join('\n\n');
+}
+
+function findBestCuratedTopic(nq: string): { topic: CuratedTopic; score: number } | null {
+  let bestCurated: { topic: CuratedTopic; score: number } | null = null;
+  for (const t of CURATED_TOPICS) {
+    let score = 0;
+    for (const k of t.keywords) {
+      const nk = normAr(k);
+      if (nq.includes(nk)) score += nk.length >= 5 ? 4 : 2;
+    }
+    if (score > 0 && (!bestCurated || score > bestCurated.score)) {
+      bestCurated = { topic: t, score };
+    }
+  }
+  return bestCurated;
+}
+
 async function fetchQuickQuranVerse(query: string): Promise<string | null> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
   const words = normAr(query)
@@ -345,36 +436,69 @@ async function fetchQuickQuranVerse(query: string): Promise<string | null> {
 
 export async function answerQuestionLocally(
   question: string,
-  userProfile?: { name?: string; gender?: string }
+  userProfile?: { name?: string; gender?: string },
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>
 ): Promise<string> {
   const q = question.trim();
   const nq = normAr(q);
   const name = userProfile?.name?.trim();
   const isFemale = userProfile?.gender === 'female';
   const greetingName = name ? ` يا ${name}` : '';
+  const prevHistory = Array.isArray(history) ? history : [];
 
   if (isGreeting(q)) {
     return `وعليكم السلام ورحمة الله وبركاته${greetingName}، أهلًا وسهلًا بك. ${
       isFemale ? 'تفضّلي بطرح سؤالك' : 'تفضّل بطرح سؤالك'
-    } مباشرة في أي مسألة دينية وسأجيبك بوضوح وهدوء بإذن الله.`;
+    } بحرية وسأجيبك بوضوح وهدوء بإذن الله.`;
   }
 
   if (isThanks(q)) {
     return `وإياكم خيرًا${greetingName}، بارك الله فيك ونفعنا جميعًا بالعلم النافع والعمل الصالح.`;
   }
 
-  // 1. Check curated authentic topics first
-  let bestCurated: { topic: CuratedTopic; score: number } | null = null;
-  for (const t of CURATED_TOPICS) {
-    let score = 0;
-    for (const k of t.keywords) {
-      const nk = normAr(k);
-      if (nq.includes(nk)) score += nk.length >= 5 ? 4 : 2;
+  // Handle "مش فاهم" / "وضّح أكثر" using ONLY the current conversation history
+  if (isConfusionRequest(q)) {
+    const lastAssistant = [...prevHistory].reverse().find((m) => m.role === 'assistant' && m.content.trim());
+    if (lastAssistant) {
+      return simplifyPreviousAssistantText(lastAssistant.content, name, isFemale);
     }
-    if (score > 0 && (!bestCurated || score > bestCurated.score)) {
-      bestCurated = { topic: t, score };
+    return `أهلًا بك${greetingName}. يبدو أننا لم نبدأ الموضوع بعد — اكتب لي سؤالك أو الجزء الذي تودّ تبسيطه وسأشرحه لك بأبسط أسلوب بإذن الله.`;
+  }
+
+  // Handle contextual follow-ups tied strictly to the previous topic in this session
+  const followUpType = isFollowUpAction(q);
+  if (followUpType && prevHistory.length > 0) {
+    const prevUsers = prevHistory
+      .filter((m) => m.role === 'user')
+      .map((m) => normAr(m.content))
+      .reverse();
+    for (const pu of prevUsers) {
+      const match = findBestCuratedTopic(pu);
+      if (match && match.score >= 2) {
+        const t = match.topic;
+        if (followUpType === 'action') {
+          return `${t.explanation}\n\n${t.dua ? `ومن الدعاء المناسب: ${t.dua}\n\n` : ''}الخلاصة: ${t.summary}`;
+        }
+        if (followUpType === 'evidence') {
+          const evs = [t.quran, t.hadith].filter(Boolean);
+          if (evs.length) {
+            return `الأدلة الواردة في هذا الموضوع:\n\n${evs.join('\n\n')}`;
+          }
+        }
+        if (followUpType === 'scholars') {
+          return `${t.answer}\n\n${t.explanation}\n\nالخلاصة: ${t.summary}`;
+        }
+      }
     }
   }
+
+  // Ask a polite clarifying question for vague or ambiguous prompts instead of guessing
+  if (isVagueQuestion(q)) {
+    return `أهلًا بك${greetingName}. سؤالك مختصر جدًا ويحتاج توضيحًا بسيطًا قبل أن أعطيك إجابة دقيقة: عن أي موقف أو مسألة تحديدًا تسأل؟ اكتب التفاصيل وسأجيبك بوضوح وبالأدلة الموثقة بإذن الله.`;
+  }
+
+  // 1. Check curated authentic topics first
+  const bestCurated = findBestCuratedTopic(nq);
 
   if (bestCurated && bestCurated.score >= 2) {
     const t = bestCurated.topic;
@@ -497,7 +621,7 @@ export async function answerQuestionLocally(
     if (liveVerse) paragraphs.push(liveVerse);
     if (hadithMatch) {
       const h = hadithMatch.item;
-      paragraphs.push(`«${h.text}» [${h.source} · ${h.grade}]`);
+      paragraphs.push(`«${h.text}» [${h.source} — ${h.grade}]`);
     }
     if (duaMatch) {
       const d = duaMatch.item;
@@ -506,5 +630,5 @@ export async function answerQuestionLocally(
     return paragraphs.join('\n\n');
   }
 
-  return `أهلًا بك${greetingName}. سؤالك «${q}» يحتاج تفصيلًا أدق أو مراجعة عالم مختص ودار الإفتاء؛ يمكنك أيضًا طرحه بصيغة أوضح وسأساعدك فورًا بما هو موثّق لدي.`;
+  return `أهلًا بك${greetingName}. سؤالك «${q}» يحتاج تفصيلًا أدق أو مراجعة عالم مختص ودار الإفتاء؛ وضّح لي المقصود أكثر أو اسألني بصيغة محددة وسأساعدك فورًا بما هو موثّق لدي.`;
 }

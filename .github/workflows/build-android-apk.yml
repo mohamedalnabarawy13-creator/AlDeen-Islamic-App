@@ -131,8 +131,12 @@ jobs:
               "android.permission.ACCESS_FINE_LOCATION",
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.USE_EXACT_ALARM",
               "android.permission.RECEIVE_BOOT_COMPLETED",
               "android.permission.USE_FULL_SCREEN_INTENT",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+              "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
           ]
           lines_to_add = [
               f'    <uses-permission android:name="{p}" />'
@@ -181,19 +185,34 @@ jobs:
                   1,
               )
 
+          components_to_add = []
           if ".PrayerBootReceiver" not in content:
-              receiver_xml = (
-                  '        <receiver android:name=".PrayerBootReceiver" android:exported="true">\n'
+              components_to_add.append(
+                  '        <receiver android:name=".PrayerBootReceiver" android:enabled="true" android:exported="true" android:directBootAware="true">\n'
                   '            <intent-filter>\n'
                   '                <action android:name="android.intent.action.BOOT_COMPLETED" />\n'
+                  '                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />\n'
                   '                <action android:name="android.intent.action.TIME_SET" />\n'
                   '                <action android:name="android.intent.action.TIMEZONE_CHANGED" />\n'
+                  '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n'
                   '                <action android:name="com.aldeen.alislami.UPDATE_PRAYER_BAR" />\n'
                   '            </intent-filter>\n'
                   '        </receiver>\n'
               )
-              if "</application>" in content:
-                  content = content.replace("</application>", receiver_xml + "    </application>", 1)
+          if ".AdhanAlarmReceiver" not in content:
+              components_to_add.append(
+                  '        <receiver android:name=".AdhanAlarmReceiver" android:enabled="true" android:exported="false" />\n'
+              )
+          if ".DhikrAlarmReceiver" not in content:
+              components_to_add.append(
+                  '        <receiver android:name=".DhikrAlarmReceiver" android:enabled="true" android:exported="false" />\n'
+              )
+          if ".AdhanPlaybackService" not in content:
+              components_to_add.append(
+                  '        <service android:name=".AdhanPlaybackService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n'
+              )
+          if components_to_add and "</application>" in content:
+              content = content.replace("</application>", "".join(components_to_add) + "    </application>", 1)
 
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(content)
@@ -222,18 +241,13 @@ jobs:
               ET.parse(styles_path)
               print("styles.xml updated and validated OK")
 
-          # Enable Android Immersive Sticky Fullscreen Mode + AldeenAndroid Settings deep-link bridge
-          # so bottom nav bars auto-hide AND the app can check real OS permissions & open exact Android Settings screens
+          # Always write the latest native Android engine classes & MainActivity bridge
           import glob
           for ma_path in glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True):
               with open(ma_path, "r", encoding="utf-8") as f:
                   ma = f.read()
               if "extends BridgeActivity" not in ma:
                   continue
-              if "AldeenBridge" in ma and "hideSystemBars" in ma:
-                  print(f"MainActivity already patched: {ma_path}")
-                  continue
-              # Rebuild clean MainActivity preserving the original package declaration
               pkg_line = ""
               for line in ma.splitlines():
                   if line.strip().startswith("package "):
@@ -244,322 +258,1118 @@ jobs:
               pkg_name = pkg_line.replace("package ", "").replace(";", "").strip()
               pkg_dir = os.path.dirname(ma_path)
 
-              # Generate PrayerNotificationHelper.java for sticky ongoing top status-bar next-prayer notification
-              helper_java = (
-                  f"package {pkg_name};\n\n"
-                  "import android.app.AlarmManager;\n"
-                  "import android.app.Notification;\n"
-                  "import android.app.NotificationChannel;\n"
-                  "import android.app.NotificationManager;\n"
-                  "import android.app.PendingIntent;\n"
-                  "import android.content.Context;\n"
-                  "import android.content.Intent;\n"
-                  "import android.content.SharedPreferences;\n"
-                  "import android.os.Build;\n"
-                  "import androidx.core.app.NotificationCompat;\n"
-                  "import org.json.JSONArray;\n"
-                  "import org.json.JSONObject;\n"
-                  "import java.util.Calendar;\n\n"
-                  "public class PrayerNotificationHelper {\n"
-                  "    private static final String PREFS = \"aldeen_prayer_prefs\";\n"
-                  "    private static final String KEY_JSON = \"prayer_json\";\n"
-                  "    private static final String CHANNEL_ID = \"aldeen_next_prayer_bar\";\n"
-                  "    private static final int NOTIF_ID = 9001;\n"
-                  "    public static final String ACTION_UPDATE = \"com.aldeen.alislami.UPDATE_PRAYER_BAR\";\n\n"
-                  "    public static void saveAndUpdate(Context ctx, String json) {\n"
-                  "        if (ctx == null || json == null || json.isEmpty()) return;\n"
-                  "        try {\n"
-                  "            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);\n"
-                  "            sp.edit().putString(KEY_JSON, json).apply();\n"
-                  "            updateFromPrefs(ctx);\n"
-                  "        } catch (Throwable ignored) {}\n"
-                  "    }\n\n"
-                  "    public static void updateFromPrefs(Context ctx) {\n"
-                  "        try {\n"
-                  "            SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);\n"
-                  "            String json = sp.getString(KEY_JSON, null);\n"
-                  "            if (json == null || json.isEmpty()) return;\n"
-                  "            JSONObject obj = new JSONObject(json);\n"
-                  "            String city = obj.optString(\"cityName\", \"القاهرة\");\n"
-                  "            JSONArray arr = obj.optJSONArray(\"timings\");\n"
-                  "            if (arr == null || arr.length() == 0) return;\n\n"
-                  "            Calendar now = Calendar.getInstance();\n"
-                  "            int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);\n"
-                  "            String nextName = \"\";\n"
-                  "            String nextTimeRaw = \"\";\n"
-                  "            int nextTotalMin = -1;\n"
-                  "            boolean tomorrow = false;\n\n"
-                  "            for (int i = 0; i < arr.length(); i++) {\n"
-                  "                JSONObject p = arr.getJSONObject(i);\n"
-                  "                String t = p.optString(\"time\", \"\");\n"
-                  "                String[] parts = t.split(\":\");\n"
-                  "                if (parts.length < 2) continue;\n"
-                  "                int h = Integer.parseInt(parts[0].trim());\n"
-                  "                int m = Integer.parseInt(parts[1].trim());\n"
-                  "                int total = h * 60 + m;\n"
-                  "                if (total > nowMin) {\n"
-                  "                    nextName = p.optString(\"name\", \"الصلاة\");\n"
-                  "                    nextTimeRaw = t;\n"
-                  "                    nextTotalMin = total;\n"
-                  "                    break;\n"
-                  "                }\n"
-                  "            }\n"
-                  "            if (nextTotalMin < 0) {\n"
-                  "                JSONObject first = arr.getJSONObject(0);\n"
-                  "                nextName = first.optString(\"name\", \"الفجر\");\n"
-                  "                nextTimeRaw = first.optString(\"time\", \"05:00\");\n"
-                  "                String[] parts = nextTimeRaw.split(\":\");\n"
-                  "                int h = Integer.parseInt(parts[0].trim());\n"
-                  "                int m = Integer.parseInt(parts[1].trim());\n"
-                  "                nextTotalMin = h * 60 + m;\n"
-                  "                tomorrow = true;\n"
-                  "            }\n\n"
-                  "            String time12 = format12h(nextTimeRaw);\n"
-                  "            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);\n"
-                  "            if (nm == null) return;\n"
-                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {\n"
-                  "                NotificationChannel ch = new NotificationChannel(CHANNEL_ID, \"شريط الصلاة القادمة\", NotificationManager.IMPORTANCE_LOW);\n"
-                  "                ch.setDescription(\"إشعار دائم في أعلى الشاشة يوضح الصلاة القادمة ووقتها\");\n"
-                  "                ch.setSound(null, null);\n"
-                  "                ch.enableVibration(false);\n"
-                  "                ch.setShowBadge(false);\n"
-                  "                nm.createNotificationChannel(ch);\n"
-                  "            }\n\n"
-                  "            Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());\n"
-                  "            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);\n"
-                  "            PendingIntent contentPi = launch != null ? PendingIntent.getActivity(ctx, 9001, launch, piFlags) : null;\n\n"
-                  "            int iconRes = ctx.getApplicationInfo().icon;\n"
-                  "            NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)\n"
-                  "                .setSmallIcon(iconRes)\n"
-                  "                .setContentTitle(\"الصلاة القادمة: \" + nextName + \" — \" + time12)\n"
-                  "                .setContentText(\"بتوقيت \" + city + \" · تطبيق الدين الإسلامي\")\n"
-                  "                .setOngoing(true)\n"
-                  "                .setSilent(true)\n"
-                  "                .setOnlyAlertOnce(true)\n"
-                  "                .setPriority(NotificationCompat.PRIORITY_LOW)\n"
-                  "                .setCategory(NotificationCompat.CATEGORY_STATUS)\n"
-                  "                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);\n"
-                  "            if (contentPi != null) b.setContentIntent(contentPi);\n"
-                  "            Notification n = b.build();\n"
-                  "            n.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;\n"
-                  "            nm.notify(NOTIF_ID, n);\n\n"
-                  "            Calendar nextCal = Calendar.getInstance();\n"
-                  "            if (tomorrow) nextCal.add(Calendar.DAY_OF_YEAR, 1);\n"
-                  "            nextCal.set(Calendar.HOUR_OF_DAY, nextTotalMin / 60);\n"
-                  "            nextCal.set(Calendar.MINUTE, nextTotalMin % 60);\n"
-                  "            nextCal.set(Calendar.SECOND, 5);\n"
-                  "            long triggerAt = nextCal.getTimeInMillis() + 60000L;\n"
-                  "            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);\n"
-                  "            if (am != null) {\n"
-                  "                Intent ui = new Intent(ctx, PrayerBootReceiver.class);\n"
-                  "                ui.setAction(ACTION_UPDATE);\n"
-                  "                PendingIntent upi = PendingIntent.getBroadcast(ctx, 9002, ui, piFlags);\n"
-                  "                am.set(AlarmManager.RTC_WAKEUP, triggerAt, upi);\n"
-                  "            }\n"
-                  "        } catch (Throwable ignored) {}\n"
-                  "    }\n\n"
-                  "    private static String format12h(String hm) {\n"
-                  "        try {\n"
-                  "            String[] p = hm.split(\":\");\n"
-                  "            int h = Integer.parseInt(p[0].trim());\n"
-                  "            int m = Integer.parseInt(p[1].trim());\n"
-                  "            String suf = h >= 12 ? \"م\" : \"ص\";\n"
-                  "            int h12 = h % 12;\n"
-                  "            if (h12 == 0) h12 = 12;\n"
-                  "            return h12 + \":\" + (m < 10 ? \"0\" + m : \"\" + m) + \" \" + suf;\n"
-                  "        } catch (Throwable e) {\n"
-                  "            return hm;\n"
-                  "        }\n"
-                  "    }\n"
-                  "}\n"
-              )
-              with open(os.path.join(pkg_dir, "PrayerNotificationHelper.java"), "w", encoding="utf-8") as f:
-                  f.write(helper_java)
+              files = {}
 
-              boot_java = (
-                  f"package {pkg_name};\n\n"
-                  "import android.content.BroadcastReceiver;\n"
-                  "import android.content.Context;\n"
-                  "import android.content.Intent;\n\n"
-                  "public class PrayerBootReceiver extends BroadcastReceiver {\n"
-                  "    @Override\n"
-                  "    public void onReceive(Context context, Intent intent) {\n"
-                  "        PrayerNotificationHelper.updateFromPrefs(context);\n"
-                  "    }\n"
-                  "}\n"
-              )
-              with open(os.path.join(pkg_dir, "PrayerBootReceiver.java"), "w", encoding="utf-8") as f:
-                  f.write(boot_java)
+              files["PrayerNotificationHelper.java"] = f"""package {pkg_name};
 
-              new_ma = (
-                  f"{pkg_line}\n\n"
-                  "import android.Manifest;\n"
-                  "import android.app.AlarmManager;\n"
-                  "import android.content.Context;\n"
-                  "import android.content.Intent;\n"
-                  "import android.content.pm.PackageManager;\n"
-                  "import android.net.Uri;\n"
-                  "import android.os.Build;\n"
-                  "import android.os.Bundle;\n"
-                  "import android.os.PowerManager;\n"
-                  "import android.provider.Settings;\n"
-                  "import android.view.View;\n"
-                  "import android.webkit.JavascriptInterface;\n"
-                  "import android.webkit.WebView;\n"
-                  "import androidx.core.app.NotificationManagerCompat;\n"
-                  "import androidx.core.content.ContextCompat;\n"
-                  "import androidx.core.view.WindowCompat;\n"
-                  "import androidx.core.view.WindowInsetsCompat;\n"
-                  "import androidx.core.view.WindowInsetsControllerCompat;\n"
-                  "import com.getcapacitor.BridgeActivity;\n\n"
-                  "public class MainActivity extends BridgeActivity {\n"
-                  "    private boolean aldeenBridgeAttached = false;\n\n"
-                  "    @Override\n"
-                  "    public void onCreate(Bundle savedInstanceState) {\n"
-                  "        super.onCreate(savedInstanceState);\n"
-                  "        attachAldeenBridge();\n"
-                  "        hideSystemBars();\n"
-                  "        PrayerNotificationHelper.updateFromPrefs(this);\n"
-                  "    }\n\n"
-                  "    @Override\n"
-                  "    public void onStart() {\n"
-                  "        super.onStart();\n"
-                  "        attachAldeenBridge();\n"
-                  "    }\n\n"
-                  "    @Override\n"
-                  "    public void onWindowFocusChanged(boolean hasFocus) {\n"
-                  "        super.onWindowFocusChanged(hasFocus);\n"
-                  "        if (hasFocus) hideSystemBars();\n"
-                  "    }\n\n"
-                  "    private void attachAldeenBridge() {\n"
-                  "        if (aldeenBridgeAttached) return;\n"
-                  "        try {\n"
-                  "            if (this.bridge != null) {\n"
-                  "                WebView wv = this.bridge.getWebView();\n"
-                  "                if (wv != null) {\n"
-                  "                    wv.addJavascriptInterface(new AldeenBridge(), \"AldeenAndroid\");\n"
-                  "                    aldeenBridgeAttached = true;\n"
-                  "                }\n"
-                  "            }\n"
-                  "        } catch (Throwable ignored) {}\n"
-                  "    }\n\n"
-                  "    private void hideSystemBars() {\n"
-                  "        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);\n"
-                  "        WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());\n"
-                  "        if (ctrl != null) {\n"
-                  "            ctrl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);\n"
-                  "            ctrl.hide(WindowInsetsCompat.Type.systemBars());\n"
-                  "        } else {\n"
-                  "            getWindow().getDecorView().setSystemUiVisibility(\n"
-                  "                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY\n"
-                  "                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION\n"
-                  "                | View.SYSTEM_UI_FLAG_FULLSCREEN\n"
-                  "            );\n"
-                  "        }\n"
-                  "    }\n\n"
-                  "    private void safeLaunchIntent(Intent intent) {\n"
-                  "        runOnUiThread(() -> {\n"
-                  "            try {\n"
-                  "                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n"
-                  "                startActivity(intent);\n"
-                  "            } catch (Throwable ignored) {\n"
-                  "                try {\n"
-                  "                    Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);\n"
-                  "                    fallback.setData(Uri.parse(\"package:\" + getPackageName()));\n"
-                  "                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n"
-                  "                    startActivity(fallback);\n"
-                  "                } catch (Throwable ignored2) {}\n"
-                  "            }\n"
-                  "        });\n"
-                  "    }\n\n"
-                  "    private class AldeenBridge {\n"
-                  "        @JavascriptInterface\n"
-                  "        public void syncPrayerBar(String prayerJson) {\n"
-                  "            PrayerNotificationHelper.saveAndUpdate(MainActivity.this, prayerJson);\n"
-                  "        }\n\n"
-                  "        @JavascriptInterface\n"
-                  "        public void openNotificationSettings() {\n"
-                  "            Intent intent;\n"
-                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {\n"
-                  "                intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);\n"
-                  "                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());\n"
-                  "            } else {\n"
-                  "                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);\n"
-                  "                intent.setData(Uri.parse(\"package:\" + getPackageName()));\n"
-                  "            }\n"
-                  "            safeLaunchIntent(intent);\n"
-                  "        }\n\n"
-                  "        @JavascriptInterface\n"
-                  "        public void openExactAlarmSettings() {\n"
-                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {\n"
-                  "                Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);\n"
-                  "                intent.setData(Uri.parse(\"package:\" + getPackageName()));\n"
-                  "                safeLaunchIntent(intent);\n"
-                  "            } else {\n"
-                  "                openAppSettings();\n"
-                  "            }\n"
-                  "        }\n\n"
-                  "        @JavascriptInterface\n"
-                  "        public void openBatterySettings() {\n"
-                  "            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {\n"
-                  "                Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);\n"
-                  "                safeLaunchIntent(intent);\n"
-                  "            } else {\n"
-                  "                openAppSettings();\n"
-                  "            }\n"
-                  "        }\n\n"
-                  "        @JavascriptInterface\n"
-                  "        public void openAppSettings() {\n"
-                  "            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);\n"
-                  "            intent.setData(Uri.parse(\"package:\" + getPackageName()));\n"
-                  "            safeLaunchIntent(intent);\n"
-                  "        }\n\n"
-                  "        @JavascriptInterface\n"
-                  "        public String checkSystemHealth() {\n"
-                  "            boolean notifEnabled = false;\n"
-                  "            boolean exactAlarms = true;\n"
-                  "            boolean micGranted = false;\n"
-                  "            boolean ignoringBattery = true;\n"
-                  "            try {\n"
-                  "                notifEnabled = NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled();\n"
-                  "            } catch (Throwable ignored) {}\n"
-                  "            try {\n"
-                  "                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {\n"
-                  "                    AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);\n"
-                  "                    if (am != null) exactAlarms = am.canScheduleExactAlarms();\n"
-                  "                }\n"
-                  "            } catch (Throwable ignored) {}\n"
-                  "            try {\n"
-                  "                micGranted = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;\n"
-                  "            } catch (Throwable ignored) {}\n"
-                  "            try {\n"
-                  "                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {\n"
-                  "                    PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);\n"
-                  "                    if (pm != null) ignoringBattery = pm.isIgnoringBatteryOptimizations(getPackageName());\n"
-                  "                }\n"
-                  "            } catch (Throwable ignored) {}\n"
-                  "            return \"{\\\"notificationsEnabled\\\":\" + notifEnabled\n"
-                  "                + \",\\\"canScheduleExactAlarms\\\":\" + exactAlarms\n"
-                  "                + \",\\\"micGranted\\\":\" + micGranted\n"
-                  "                + \",\\\"ignoringBattery\\\":\" + ignoringBattery\n"
-                  "                + \"}\";\n"
-                  "        }\n"
-                  "    }\n"
-                  "}\n"
-              )
-              with open(ma_path, "w", encoding="utf-8") as f:
-                  f.write(new_ma)
-              print(f"Immersive fullscreen + AldeenAndroid bridge + PrayerNotificationHelper patched in {ma_path}")
+          import android.app.AlarmManager;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.util.Calendar;
+
+          public class PrayerNotificationHelper {{
+              private static final String PREFS = "aldeen_prayer_prefs";
+              private static final String KEY_JSON = "prayer_json";
+              private static final String KEY_ENABLED = "bar_enabled";
+              private static final String CHANNEL_ID = "aldeen_next_prayer_bar";
+              private static final int NOTIF_ID = 9001;
+              public static final String ACTION_UPDATE = "com.aldeen.alislami.UPDATE_PRAYER_BAR";
+
+              public static void saveAndUpdate(Context ctx, String json) {{
+                  if (ctx == null || json == null || json.isEmpty()) return;
+                  try {{
+                      JSONObject obj = new JSONObject(json);
+                      boolean enabled = obj.optBoolean("enabled", true);
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      sp.edit().putString(KEY_JSON, json).putBoolean(KEY_ENABLED, enabled).apply();
+                      updateFromPrefs(ctx);
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static void setEnabled(Context ctx, boolean enabled) {{
+                  if (ctx == null) return;
+                  try {{
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      sp.edit().putBoolean(KEY_ENABLED, enabled).apply();
+                      updateFromPrefs(ctx);
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static void updateFromPrefs(Context ctx) {{
+                  try {{
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) return;
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      if (!sp.getBoolean(KEY_ENABLED, true)) {{
+                          nm.cancel(NOTIF_ID);
+                          return;
+                      }}
+                      String json = sp.getString(KEY_JSON, null);
+                      if (json == null || json.isEmpty()) return;
+                      JSONObject obj = new JSONObject(json);
+                      String city = obj.optString("cityName", "القاهرة");
+                      JSONArray arr = obj.optJSONArray("timings");
+                      if (arr == null || arr.length() == 0) return;
+
+                      Calendar now = Calendar.getInstance();
+                      int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+                      String nextName = "";
+                      String nextTimeRaw = "";
+                      int nextTotalMin = -1;
+                      boolean tomorrow = false;
+
+                      for (int i = 0; i < arr.length(); i++) {{
+                          JSONObject p = arr.getJSONObject(i);
+                          String t = p.optString("time", "");
+                          String[] parts = t.split(":");
+                          if (parts.length < 2) continue;
+                          int h = Integer.parseInt(parts[0].trim());
+                          int m = Integer.parseInt(parts[1].trim());
+                          int total = h * 60 + m;
+                          if (total > nowMin) {{
+                              nextName = p.optString("name", "الصلاة");
+                              nextTimeRaw = t;
+                              nextTotalMin = total;
+                              break;
+                          }}
+                      }}
+                      if (nextTotalMin < 0) {{
+                          JSONObject first = arr.getJSONObject(0);
+                          nextName = first.optString("name", "الفجر");
+                          nextTimeRaw = first.optString("time", "05:00");
+                          String[] parts = nextTimeRaw.split(":");
+                          int h = Integer.parseInt(parts[0].trim());
+                          int m = Integer.parseInt(parts[1].trim());
+                          nextTotalMin = h * 60 + m;
+                          tomorrow = true;
+                      }}
+
+                      String time12 = format12h(nextTimeRaw);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
+                          NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "شريط الصلاة القادمة", NotificationManager.IMPORTANCE_LOW);
+                          ch.setDescription("إشعار خفيف وصامت في أعلى الشاشة يوضح الصلاة القادمة ووقتها");
+                          ch.setSound(null, null);
+                          ch.enableVibration(false);
+                          ch.setShowBadge(false);
+                          nm.createNotificationChannel(ch);
+                      }}
+
+                      Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+                      int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                      PendingIntent contentPi = launch != null ? PendingIntent.getActivity(ctx, 9001, launch, piFlags) : null;
+
+                      int iconRes = ctx.getApplicationInfo().icon;
+                      NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
+                          .setSmallIcon(iconRes)
+                          .setContentTitle("الصلاة القادمة: " + nextName + " — " + time12)
+                          .setContentText("بتوقيت " + city + " · الدين الإسلامي")
+                          .setOngoing(true)
+                          .setSilent(true)
+                          .setOnlyAlertOnce(true)
+                          .setPriority(NotificationCompat.PRIORITY_LOW)
+                          .setCategory(NotificationCompat.CATEGORY_STATUS)
+                          .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+                      if (contentPi != null) b.setContentIntent(contentPi);
+                      Notification n = b.build();
+                      n.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;
+                      nm.notify(NOTIF_ID, n);
+
+                      Calendar nextCal = Calendar.getInstance();
+                      if (tomorrow) nextCal.add(Calendar.DAY_OF_YEAR, 1);
+                      nextCal.set(Calendar.HOUR_OF_DAY, nextTotalMin / 60);
+                      nextCal.set(Calendar.MINUTE, nextTotalMin % 60);
+                      nextCal.set(Calendar.SECOND, 5);
+                      long triggerAt = nextCal.getTimeInMillis() + 60000L;
+                      AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                      if (am != null) {{
+                          Intent ui = new Intent(ctx, PrayerBootReceiver.class);
+                          ui.setAction(ACTION_UPDATE);
+                          PendingIntent upi = PendingIntent.getBroadcast(ctx, 9002, ui, piFlags);
+                          am.set(AlarmManager.RTC_WAKEUP, triggerAt, upi);
+                      }}
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              private static String format12h(String hm) {{
+                  try {{
+                      String[] p = hm.split(":");
+                      int h = Integer.parseInt(p[0].trim());
+                      int m = Integer.parseInt(p[1].trim());
+                      String suf = h >= 12 ? "م" : "ص";
+                      int h12 = h % 12;
+                      if (h12 == 0) h12 = 12;
+                      return h12 + ":" + (m < 10 ? "0" + m : "" + m) + " " + suf;
+                  }} catch (Throwable e) {{
+                      return hm;
+                  }}
+              }}
+          }}
+          """
+
+              files["DhikrBarHelper.java"] = f"""package {pkg_name};
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+
+          public class DhikrBarHelper {{
+              private static final String PREFS = "aldeen_dhikr_bar_prefs";
+              private static final String KEY_ENABLED = "enabled";
+              private static final String KEY_PHRASE = "phrase";
+              private static final String CHANNEL_ID = "aldeen_dhikr_pinned_bar";
+              private static final int NOTIF_ID = 9002;
+
+              public static void saveAndUpdate(Context ctx, boolean enabled, String phrase) {{
+                  if (ctx == null) return;
+                  try {{
+                      String clean = (phrase == null || phrase.trim().isEmpty())
+                          ? "اللهم صلِّ على سيّدنا محمد"
+                          : phrase.trim();
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      sp.edit().putBoolean(KEY_ENABLED, enabled).putString(KEY_PHRASE, clean).apply();
+                      updateFromPrefs(ctx);
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static void updateFromPrefs(Context ctx) {{
+                  try {{
+                      NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm == null) return;
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      if (!sp.getBoolean(KEY_ENABLED, false)) {{
+                          nm.cancel(NOTIF_ID);
+                          return;
+                      }}
+                      String phrase = sp.getString(KEY_PHRASE, "اللهم صلِّ على سيّدنا محمد");
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
+                          NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "شريط الذكر الثابت", NotificationManager.IMPORTANCE_LOW);
+                          ch.setDescription("شريط اختياري خفيف وصامت يعرض الذكر المختار");
+                          ch.setSound(null, null);
+                          ch.enableVibration(false);
+                          ch.setShowBadge(false);
+                          nm.createNotificationChannel(ch);
+                      }}
+                      Intent launch = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+                      int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                      PendingIntent contentPi = launch != null ? PendingIntent.getActivity(ctx, 9005, launch, piFlags) : null;
+                      int iconRes = ctx.getApplicationInfo().icon;
+                      NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
+                          .setSmallIcon(iconRes)
+                          .setContentTitle(phrase)
+                          .setContentText("تذكير هادئ · تطبيق الدين الإسلامي")
+                          .setOngoing(true)
+                          .setSilent(true)
+                          .setOnlyAlertOnce(true)
+                          .setPriority(NotificationCompat.PRIORITY_LOW)
+                          .setCategory(NotificationCompat.CATEGORY_STATUS)
+                          .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+                      if (contentPi != null) b.setContentIntent(contentPi);
+                      Notification n = b.build();
+                      n.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;
+                      nm.notify(NOTIF_ID, n);
+                  }} catch (Throwable ignored) {{}}
+              }}
+          }}
+          """
+
+              files["AdhanAlarmScheduler.java"] = f"""package {pkg_name};
+
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.util.Calendar;
+
+          public class AdhanAlarmScheduler {{
+              private static final String PREFS = "aldeen_adhan_prefs";
+              private static final String KEY_JSON = "adhan_json";
+              private static final int REQ_BASE = 1100;
+
+              public static void saveAndSchedule(Context ctx, String json) {{
+                  if (ctx == null || json == null || json.isEmpty()) return;
+                  try {{
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      sp.edit().putString(KEY_JSON, json).apply();
+                      rescheduleFromPrefs(ctx);
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static void cancelAll(Context ctx) {{
+                  try {{
+                      AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+                      int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                      for (int i = 0; i < 6; i++) {{
+                          Intent intent = new Intent(ctx, AdhanAlarmReceiver.class);
+                          PendingIntent pi = PendingIntent.getBroadcast(ctx, REQ_BASE + i, intent, flags);
+                          am.cancel(pi);
+                      }}
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static void rescheduleFromPrefs(Context ctx) {{
+                  try {{
+                      cancelAll(ctx);
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      String json = sp.getString(KEY_JSON, null);
+                      if (json == null || json.isEmpty()) return;
+                      JSONObject obj = new JSONObject(json);
+                      if (!obj.optBoolean("enabled", true)) return;
+
+                      String city = obj.optString("cityName", "القاهرة");
+                      String voiceRes = obj.optString("voiceResName", "adhan_makkah");
+                      boolean announce = obj.optBoolean("announcementEnabled", true);
+                      JSONArray prayers = obj.optJSONArray("prayers");
+                      if (prayers == null) return;
+
+                      for (int i = 0; i < prayers.length(); i++) {{
+                          JSONObject p = prayers.getJSONObject(i);
+                          String mode = p.optString("mode", "full");
+                          if ("silent".equals(mode)) continue;
+                          String time = p.optString("time", "");
+                          String key = p.optString("key", "Prayer" + i);
+                          String name = p.optString("name", "الصلاة");
+                          String announceRes = p.optString("announceResName", "");
+                          scheduleOne(ctx, REQ_BASE + i, key, name, time, city, voiceRes, announce, announceRes, false);
+                      }}
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static void rescheduleTomorrow(Context ctx, int reqCode, String key, String name, String time, String city, String voiceRes, boolean announce, String announceRes) {{
+                  scheduleOne(ctx, reqCode, key, name, time, city, voiceRes, announce, announceRes, true);
+              }}
+
+              private static void scheduleOne(Context ctx, int reqCode, String key, String name, String time, String city, String voiceRes, boolean announce, String announceRes, boolean forceTomorrow) {{
+                  try {{
+                      String[] parts = time.split(":");
+                      if (parts.length < 2) return;
+                      int hour = Integer.parseInt(parts[0].trim());
+                      int minute = Integer.parseInt(parts[1].trim());
+                      Calendar cal = Calendar.getInstance();
+                      cal.set(Calendar.HOUR_OF_DAY, hour);
+                      cal.set(Calendar.MINUTE, minute);
+                      cal.set(Calendar.SECOND, 0);
+                      cal.set(Calendar.MILLISECOND, 0);
+                      if (forceTomorrow || cal.getTimeInMillis() <= System.currentTimeMillis() + 3000L) {{
+                          cal.add(Calendar.DAY_OF_YEAR, 1);
+                      }}
+
+                      AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+
+                      Intent intent = new Intent(ctx, AdhanAlarmReceiver.class);
+                      intent.putExtra("reqCode", reqCode);
+                      intent.putExtra("prayerKey", key);
+                      intent.putExtra("prayerName", name);
+                      intent.putExtra("prayerTime", time);
+                      intent.putExtra("cityName", city);
+                      intent.putExtra("voiceResName", voiceRes);
+                      intent.putExtra("announcementEnabled", announce);
+                      intent.putExtra("announceResName", announceRes);
+
+                      int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                      PendingIntent pi = PendingIntent.getBroadcast(ctx, reqCode, intent, flags);
+
+                      long triggerAt = cal.getTimeInMillis();
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {{
+                          Intent showIntent = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+                          PendingIntent showPi = showIntent != null
+                              ? PendingIntent.getActivity(ctx, reqCode + 20, showIntent, flags)
+                              : pi;
+                          try {{
+                              am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showPi), pi);
+                              return;
+                          }} catch (SecurityException ignored) {{}}
+                      }}
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
+                          try {{
+                              am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                              return;
+                          }} catch (SecurityException ignored) {{}}
+                      }}
+                      am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                  }} catch (Throwable ignored) {{}}
+              }}
+          }}
+          """
+
+              files["AdhanAlarmReceiver.java"] = f"""package {pkg_name};
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import androidx.core.content.ContextCompat;
+
+          public class AdhanAlarmReceiver extends BroadcastReceiver {{
+              @Override
+              public void onReceive(Context context, Intent intent) {{
+                  if (context == null || intent == null) return;
+                  try {{
+                      int reqCode = intent.getIntExtra("reqCode", 1100);
+                      String key = intent.getStringExtra("prayerKey");
+                      String name = intent.getStringExtra("prayerName");
+                      String time = intent.getStringExtra("prayerTime");
+                      String city = intent.getStringExtra("cityName");
+                      String voiceRes = intent.getStringExtra("voiceResName");
+                      boolean announce = intent.getBooleanExtra("announcementEnabled", true);
+                      String announceRes = intent.getStringExtra("announceResName");
+
+                      Intent svc = new Intent(context, AdhanPlaybackService.class);
+                      svc.setAction(AdhanPlaybackService.ACTION_START);
+                      svc.putExtra("prayerName", name != null ? name : "الصلاة");
+                      svc.putExtra("prayerTime", time != null ? time : "");
+                      svc.putExtra("cityName", city != null ? city : "القاهرة");
+                      svc.putExtra("voiceResName", voiceRes != null ? voiceRes : "adhan_makkah");
+                      svc.putExtra("announcementEnabled", announce);
+                      svc.putExtra("announceResName", announceRes != null ? announceRes : "");
+                      ContextCompat.startForegroundService(context, svc);
+
+                      // Schedule tomorrow's alarm immediately so Adhan keeps firing forever
+                      if (key != null && name != null && time != null) {{
+                          AdhanAlarmScheduler.rescheduleTomorrow(
+                              context,
+                              reqCode,
+                              key,
+                              name,
+                              time,
+                              city != null ? city : "القاهرة",
+                              voiceRes != null ? voiceRes : "adhan_makkah",
+                              announce,
+                              announceRes != null ? announceRes : ""
+                          );
+                      }}
+                      PrayerNotificationHelper.updateFromPrefs(context);
+                  }} catch (Throwable ignored) {{}}
+              }}
+          }}
+          """
+
+              files["AdhanPlaybackService.java"] = f"""package {pkg_name};
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.ServiceInfo;
+          import android.media.AudioAttributes;
+          import android.media.MediaPlayer;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.IBinder;
+          import android.os.PowerManager;
+          import androidx.core.app.NotificationCompat;
+
+          public class AdhanPlaybackService extends Service {{
+              public static final String ACTION_START = "com.aldeen.alislami.ADHAN_START";
+              public static final String ACTION_STOP = "com.aldeen.alislami.ADHAN_STOP";
+              private static final String CHANNEL_ID = "aldeen_adhan_live_service";
+              private static final int NOTIF_ID = 9101;
+
+              private MediaPlayer player;
+              private PowerManager.WakeLock wakeLock;
+
+              @Override
+              public IBinder onBind(Intent intent) {{
+                  return null;
+              }}
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {{
+                  if (intent != null && ACTION_STOP.equals(intent.getAction())) {{
+                      stopEverything();
+                      return START_NOT_STICKY;
+                  }}
+
+                  String prayerName = intent != null ? intent.getStringExtra("prayerName") : "الصلاة";
+                  String prayerTime = intent != null ? intent.getStringExtra("prayerTime") : "";
+                  String cityName = intent != null ? intent.getStringExtra("cityName") : "القاهرة";
+                  String voiceRes = intent != null ? intent.getStringExtra("voiceResName") : "adhan_makkah";
+                  boolean announce = intent == null || intent.getBooleanExtra("announcementEnabled", true);
+                  String announceRes = intent != null ? intent.getStringExtra("announceResName") : "";
+
+                  Notification notif = buildNotification(prayerName, prayerTime, cityName);
+                  try {{
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {{
+                          startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                      }} else {{
+                          startForeground(NOTIF_ID, notif);
+                      }}
+                  }} catch (Throwable ignored) {{
+                      try {{ startForeground(NOTIF_ID, notif); }} catch (Throwable ignored2) {{}}
+                  }}
+
+                  acquireWakeLock();
+                  playSequence(announce ? announceRes : "", voiceRes);
+                  return START_NOT_STICKY;
+              }}
+
+              private Notification buildNotification(String prayerName, String prayerTime, String cityName) {{
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
+                      NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تشغيل الأذان المباشر", NotificationManager.IMPORTANCE_HIGH);
+                      ch.setDescription("تشغيل صوت الأذان الكامل مع زر إيقاف فوري");
+                      ch.setSound(null, null);
+                      ch.enableVibration(true);
+                      ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                      nm.createNotificationChannel(ch);
+                  }}
+
+                  int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                  Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+                  PendingIntent contentPi = launch != null ? PendingIntent.getActivity(this, 9102, launch, piFlags) : null;
+
+                  Intent stopIntent = new Intent(this, AdhanPlaybackService.class);
+                  stopIntent.setAction(ACTION_STOP);
+                  PendingIntent stopPi = PendingIntent.getService(this, 9103, stopIntent, piFlags);
+
+                  int iconRes = getApplicationInfo().icon;
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
+                      .setSmallIcon(iconRes)
+                      .setContentTitle("حان الآن موعد صلاة " + prayerName)
+                      .setContentText((prayerTime.isEmpty() ? "" : prayerTime + " · ") + "بتوقيت " + cityName)
+                      .setCategory(NotificationCompat.CATEGORY_ALARM)
+                      .setPriority(NotificationCompat.PRIORITY_MAX)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                      .setOngoing(true)
+                      .setAutoCancel(false)
+                      .addAction(iconRes, "صَلَّيْتُ / إيقاف", stopPi)
+                      .setDeleteIntent(stopPi);
+                  if (contentPi != null) {{
+                      b.setContentIntent(contentPi);
+                      b.setFullScreenIntent(contentPi, true);
+                  }}
+                  return b.build();
+              }}
+
+              private void acquireWakeLock() {{
+                  try {{
+                      if (wakeLock == null) {{
+                          PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                          if (pm != null) {{
+                              wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "aldeen:adhan_wakelock");
+                          }}
+                      }}
+                      if (wakeLock != null && !wakeLock.isHeld()) {{
+                          wakeLock.acquire(5 * 60 * 1000L);
+                      }}
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              private int rawId(String name) {{
+                  if (name == null || name.isEmpty()) return 0;
+                  return getResources().getIdentifier(name, "raw", getPackageName());
+              }}
+
+              private void playSequence(String announceRes, String adhanRes) {{
+                  int announceId = rawId(announceRes);
+                  int adhanId = rawId(adhanRes);
+                  if (adhanId == 0) adhanId = rawId("adhan_makkah");
+                  if (announceId != 0 && adhanId != 0) {{
+                      final int nextAdhanId = adhanId;
+                      playRaw(announceId, () -> playRaw(nextAdhanId, this::stopEverything));
+                  }} else if (adhanId != 0) {{
+                      playRaw(adhanId, this::stopEverything);
+                  }} else {{
+                      stopEverything();
+                  }}
+              }}
+
+              private void playRaw(int resId, Runnable onDone) {{
+                  releasePlayer();
+                  try {{
+                      Uri uri = Uri.parse("android.resource://" + getPackageName() + "/" + resId);
+                      player = new MediaPlayer();
+                      player.setAudioAttributes(
+                          new AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_ALARM)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                              .build()
+                      );
+                      player.setDataSource(this, uri);
+                      player.setOnCompletionListener(mp -> {{
+                          if (onDone != null) onDone.run();
+                      }});
+                      player.setOnErrorListener((mp, what, extra) -> {{
+                          if (onDone != null) onDone.run();
+                          return true;
+                      }});
+                      player.prepare();
+                      player.start();
+                  }} catch (Throwable ignored) {{
+                      if (onDone != null) onDone.run();
+                  }}
+              }}
+
+              private void releasePlayer() {{
+                  if (player != null) {{
+                      try {{
+                          if (player.isPlaying()) player.stop();
+                      }} catch (Throwable ignored) {{}}
+                      try {{
+                          player.release();
+                      }} catch (Throwable ignored) {{}}
+                      player = null;
+                  }}
+              }}
+
+              private void stopEverything() {{
+                  releasePlayer();
+                  try {{
+                      if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+                  }} catch (Throwable ignored) {{}}
+                  try {{
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {{
+                          stopForeground(STOP_FOREGROUND_REMOVE);
+                      }} else {{
+                          stopForeground(true);
+                      }}
+                  }} catch (Throwable ignored) {{}}
+                  stopSelf();
+              }}
+
+              @Override
+              public void onDestroy() {{
+                  releasePlayer();
+                  try {{
+                      if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+                  }} catch (Throwable ignored) {{}}
+                  super.onDestroy();
+              }}
+          }}
+          """
+
+              files["DhikrAlarmScheduler.java"] = f"""package {pkg_name};
+
+          import android.app.AlarmManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import org.json.JSONObject;
+          import java.util.Calendar;
+
+          public class DhikrAlarmScheduler {{
+              private static final String PREFS = "aldeen_dhikr_prefs";
+              private static final String KEY_JSON = "dhikr_json";
+              private static final String KEY_CYCLE = "cycle_idx";
+              private static final int REQ_CODE = 2101;
+
+              public static void saveAndSchedule(Context ctx, String json) {{
+                  if (ctx == null || json == null || json.isEmpty()) return;
+                  try {{
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      sp.edit().putString(KEY_JSON, json).apply();
+                      scheduleNextFromPrefs(ctx);
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static String getSavedJson(Context ctx) {{
+                  try {{
+                      return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_JSON, null);
+                  }} catch (Throwable e) {{
+                      return null;
+                  }}
+              }}
+
+              public static int getAndIncrementCycle(Context ctx, int len) {{
+                  if (len <= 0) return 0;
+                  try {{
+                      SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                      int idx = sp.getInt(KEY_CYCLE, 0);
+                      sp.edit().putInt(KEY_CYCLE, (idx + 1) % len).apply();
+                      return idx % len;
+                  }} catch (Throwable e) {{
+                      return 0;
+                  }}
+              }}
+
+              public static void cancel(Context ctx) {{
+                  try {{
+                      AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+                      int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                      Intent intent = new Intent(ctx, DhikrAlarmReceiver.class);
+                      PendingIntent pi = PendingIntent.getBroadcast(ctx, REQ_CODE, intent, flags);
+                      am.cancel(pi);
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              public static void scheduleNextFromPrefs(Context ctx) {{
+                  try {{
+                      cancel(ctx);
+                      String json = getSavedJson(ctx);
+                      if (json == null || json.isEmpty()) return;
+                      JSONObject obj = new JSONObject(json);
+                      if (!obj.optBoolean("enabled", false)) return;
+
+                      int intervalMin = Math.max(1, Math.min(720, obj.optInt("intervalMin", 10)));
+                      String startHm = obj.optString("startTime", "07:00");
+                      String endHm = obj.optString("endTime", "23:00");
+
+                      long now = System.currentTimeMillis();
+                      long target = now + intervalMin * 60_000L;
+                      target = adjustIntoWindow(target, startHm, endHm);
+
+                      AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+                      if (am == null) return;
+
+                      Intent intent = new Intent(ctx, DhikrAlarmReceiver.class);
+                      int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                      PendingIntent pi = PendingIntent.getBroadcast(ctx, REQ_CODE, intent, flags);
+
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
+                          try {{
+                              am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target, pi);
+                              return;
+                          }} catch (SecurityException ignored) {{}}
+                          am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target, pi);
+                      }} else {{
+                          am.set(AlarmManager.RTC_WAKEUP, target, pi);
+                      }}
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              private static int parseMin(String hm, int fallback) {{
+                  try {{
+                      String[] p = hm.split(":");
+                      int h = Integer.parseInt(p[0].trim());
+                      int m = Integer.parseInt(p[1].trim());
+                      return h * 60 + m;
+                  }} catch (Throwable e) {{
+                      return fallback;
+                  }}
+              }}
+
+              private static long adjustIntoWindow(long candidateMs, String startHm, String endHm) {{
+                  int startMin = parseMin(startHm, 7 * 60);
+                  int endMin = parseMin(endHm, 23 * 60);
+                  if (startMin == endMin) return candidateMs;
+
+                  Calendar cal = Calendar.getInstance();
+                  cal.setTimeInMillis(candidateMs);
+                  int curMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+
+                  boolean inside = startMin < endMin
+                      ? (curMin >= startMin && curMin <= endMin)
+                      : (curMin >= startMin || curMin <= endMin);
+                  if (inside) return candidateMs;
+
+                  // Advance to the next startTime occurrence
+                  Calendar nextStart = Calendar.getInstance();
+                  nextStart.setTimeInMillis(candidateMs);
+                  nextStart.set(Calendar.HOUR_OF_DAY, startMin / 60);
+                  nextStart.set(Calendar.MINUTE, startMin % 60);
+                  nextStart.set(Calendar.SECOND, 0);
+                  nextStart.set(Calendar.MILLISECOND, 0);
+                  if (nextStart.getTimeInMillis() <= candidateMs) {{
+                      nextStart.add(Calendar.DAY_OF_YEAR, 1);
+                  }}
+                  return nextStart.getTimeInMillis();
+              }}
+          }}
+          """
+
+              files["DhikrAlarmReceiver.java"] = f"""package {pkg_name};
+
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.media.AudioAttributes;
+          import android.net.Uri;
+          import android.os.Build;
+          import androidx.core.app.NotificationCompat;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class DhikrAlarmReceiver extends BroadcastReceiver {{
+              private static final int NOTIF_ID = 9201;
+
+              @Override
+              public void onReceive(Context context, Intent intent) {{
+                  if (context == null) return;
+                  try {{
+                      String json = DhikrAlarmScheduler.getSavedJson(context);
+                      if (json == null || json.isEmpty()) return;
+                      JSONObject obj = new JSONObject(json);
+                      if (!obj.optBoolean("enabled", false)) return;
+
+                      boolean soundEnabled = obj.optBoolean("soundEnabled", true);
+                      JSONArray items = obj.optJSONArray("items");
+                      String phrase = "اللهم صلِّ على سيّدنا محمد";
+                      String rawRes = "dhikr_salawat_fast";
+                      if (items != null && items.length() > 0) {{
+                          int idx = DhikrAlarmScheduler.getAndIncrementCycle(context, items.length());
+                          JSONObject item = items.getJSONObject(idx);
+                          phrase = item.optString("phrase", phrase);
+                          rawRes = item.optString("rawResName", rawRes);
+                      }}
+
+                      NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm != null) {{
+                          String channelId = soundEnabled ? ("aldeen_dhikr_snd_" + rawRes) : "aldeen_dhikr_silent";
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
+                              NotificationChannel existing = nm.getNotificationChannel(channelId);
+                              if (existing == null) {{
+                                  NotificationChannel ch = new NotificationChannel(
+                                      channelId,
+                                      soundEnabled ? ("تذكير الذكر (" + rawRes + ")") : "تذكير الذكر (صامت)",
+                                      soundEnabled ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW
+                                  );
+                                  ch.setDescription("تذكير لطيف وسريع بالذكر والصلاة على النبي ﷺ");
+                                  if (soundEnabled) {{
+                                      int resId = context.getResources().getIdentifier(rawRes, "raw", context.getPackageName());
+                                      if (resId != 0) {{
+                                          Uri soundUri = Uri.parse("android.resource://" + context.getPackageName() + "/" + resId);
+                                          AudioAttributes attrs = new AudioAttributes.Builder()
+                                              .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                              .build();
+                                          ch.setSound(soundUri, attrs);
+                                      }}
+                                      ch.enableVibration(true);
+                                  }} else {{
+                                      ch.setSound(null, null);
+                                      ch.enableVibration(false);
+                                  }}
+                                  nm.createNotificationChannel(ch);
+                              }}
+                          }}
+
+                          Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                          int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
+                          PendingIntent contentPi = launch != null ? PendingIntent.getActivity(context, 9202, launch, piFlags) : null;
+
+                          int iconRes = context.getApplicationInfo().icon;
+                          NotificationCompat.Builder b = new NotificationCompat.Builder(context, channelId)
+                              .setSmallIcon(iconRes)
+                              .setContentTitle("تذكير بالذِّكر")
+                              .setContentText(phrase)
+                              .setAutoCancel(true)
+                              .setSilent(!soundEnabled)
+                              .setPriority(soundEnabled ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_LOW)
+                              .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                              .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+                          if (contentPi != null) b.setContentIntent(contentPi);
+                          nm.notify(NOTIF_ID, b.build());
+                      }}
+
+                      // Immediately reschedule the next trigger so reminders persist forever
+                      DhikrAlarmScheduler.scheduleNextFromPrefs(context);
+                  }} catch (Throwable ignored) {{}}
+              }}
+          }}
+          """
+
+              files["PrayerBootReceiver.java"] = f"""package {pkg_name};
+
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+
+          public class PrayerBootReceiver extends BroadcastReceiver {{
+              @Override
+              public void onReceive(Context context, Intent intent) {{
+                  if (context == null) return;
+                  PrayerNotificationHelper.updateFromPrefs(context);
+                  DhikrBarHelper.updateFromPrefs(context);
+                  AdhanAlarmScheduler.rescheduleFromPrefs(context);
+                  DhikrAlarmScheduler.scheduleNextFromPrefs(context);
+              }}
+          }}
+          """
+
+              files["MainActivity.java"] = f"""{pkg_line}
+
+          import android.Manifest;
+          import android.app.AlarmManager;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.PowerManager;
+          import android.provider.Settings;
+          import android.view.View;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import androidx.core.app.NotificationManagerCompat;
+          import androidx.core.content.ContextCompat;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+          import org.json.JSONObject;
+
+          public class MainActivity extends BridgeActivity {{
+              private boolean aldeenBridgeAttached = false;
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {{
+                  super.onCreate(savedInstanceState);
+                  attachAldeenBridge();
+                  hideSystemBars();
+                  PrayerNotificationHelper.updateFromPrefs(this);
+                  DhikrBarHelper.updateFromPrefs(this);
+              }}
+
+              @Override
+              public void onStart() {{
+                  super.onStart();
+                  attachAldeenBridge();
+              }}
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {{
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideSystemBars();
+              }}
+
+              private void attachAldeenBridge() {{
+                  if (aldeenBridgeAttached) return;
+                  try {{
+                      if (this.bridge != null) {{
+                          WebView wv = this.bridge.getWebView();
+                          if (wv != null) {{
+                              wv.addJavascriptInterface(new AldeenBridge(), "AldeenAndroid");
+                              aldeenBridgeAttached = true;
+                          }}
+                      }}
+                  }} catch (Throwable ignored) {{}}
+              }}
+
+              private void hideSystemBars() {{
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (ctrl != null) {{
+                      ctrl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                      ctrl.hide(WindowInsetsCompat.Type.systemBars());
+                  }} else {{
+                      getWindow().getDecorView().setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_FULLSCREEN
+                      );
+                  }}
+              }}
+
+              private void safeLaunchIntent(Intent intent) {{
+                  runOnUiThread(() -> {{
+                      try {{
+                          intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(intent);
+                      }} catch (Throwable ignored) {{
+                          try {{
+                              Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                              fallback.setData(Uri.parse("package:" + getPackageName()));
+                              fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              startActivity(fallback);
+                          }} catch (Throwable ignored2) {{}}
+                      }}
+                  }});
+              }}
+
+              private class AldeenBridge {{
+                  @JavascriptInterface
+                  public void syncPrayerBar(String prayerJson) {{
+                      PrayerNotificationHelper.saveAndUpdate(MainActivity.this, prayerJson);
+                  }}
+
+                  @JavascriptInterface
+                  public void syncAdhanSchedule(String adhanJson) {{
+                      AdhanAlarmScheduler.saveAndSchedule(MainActivity.this, adhanJson);
+                  }}
+
+                  @JavascriptInterface
+                  public void syncDhikrSchedule(String dhikrJson) {{
+                      DhikrAlarmScheduler.saveAndSchedule(MainActivity.this, dhikrJson);
+                  }}
+
+                  @JavascriptInterface
+                  public void syncPinnedBars(String barsJson) {{
+                      try {{
+                          JSONObject obj = new JSONObject(barsJson);
+                          boolean prayerEnabled = obj.optBoolean("pinnedPrayerBarEnabled", true);
+                          boolean dhikrEnabled = obj.optBoolean("pinnedDhikrBarEnabled", false);
+                          String phrase = obj.optString("dhikrPhrase", "اللهم صلِّ على سيّدنا محمد");
+                          if (obj.has("timings") && obj.getJSONArray("timings").length() > 0) {{
+                              JSONObject prayerObj = new JSONObject();
+                              prayerObj.put("enabled", prayerEnabled);
+                              prayerObj.put("cityName", obj.optString("cityName", "القاهرة"));
+                              prayerObj.put("timings", obj.getJSONArray("timings"));
+                              PrayerNotificationHelper.saveAndUpdate(MainActivity.this, prayerObj.toString());
+                          }} else {{
+                              PrayerNotificationHelper.setEnabled(MainActivity.this, prayerEnabled);
+                          }}
+                          DhikrBarHelper.saveAndUpdate(MainActivity.this, dhikrEnabled, phrase);
+                      }} catch (Throwable ignored) {{}}
+                  }}
+
+                  @JavascriptInterface
+                  public void openNotificationSettings() {{
+                      Intent intent;
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
+                          intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                          intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                      }} else {{
+                          intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                          intent.setData(Uri.parse("package:" + getPackageName()));
+                      }}
+                      safeLaunchIntent(intent);
+                  }}
+
+                  @JavascriptInterface
+                  public void openExactAlarmSettings() {{
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {{
+                          Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                          intent.setData(Uri.parse("package:" + getPackageName()));
+                          safeLaunchIntent(intent);
+                      }} else {{
+                          openAppSettings();
+                      }}
+                  }}
+
+                  @JavascriptInterface
+                  public void openBatterySettings() {{
+                      runOnUiThread(() -> {{
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
+                              try {{
+                                  Intent req = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                                  req.setData(Uri.parse("package:" + getPackageName()));
+                                  req.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  startActivity(req);
+                                  return;
+                              }} catch (Throwable ignored) {{}}
+                              try {{
+                                  Intent list = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                                  list.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  startActivity(list);
+                                  return;
+                              }} catch (Throwable ignored) {{}}
+                          }}
+                          Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                          fallback.setData(Uri.parse("package:" + getPackageName()));
+                          fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          try {{ startActivity(fallback); }} catch (Throwable ignored) {{}}
+                      }});
+                  }}
+
+                  @JavascriptInterface
+                  public void openAutostartSettings() {{
+                      runOnUiThread(() -> {{
+                          Intent[] candidates = new Intent[] {{
+                              new Intent().setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+                              new Intent("miui.intent.action.OP_AUTO_START").addCategory(Intent.CATEGORY_DEFAULT),
+                              new Intent().setComponent(new ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity")),
+                              new Intent().setComponent(new ComponentName("com.samsung.android.sm", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+                              new Intent().setComponent(new ComponentName("com.oplus.safecenter", "com.oplus.safecenter.startupapp.StartupAppListActivity")),
+                              new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+                              new Intent().setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
+                              new Intent().setComponent(new ComponentName("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity")),
+                              new Intent().setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+                              new Intent().setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
+                              new Intent().setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+                              new Intent().setComponent(new ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+                              new Intent().setComponent(new ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"))
+                          }};
+                          for (Intent c : candidates) {{
+                              try {{
+                                  c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                  startActivity(c);
+                                  return;
+                              }} catch (Throwable ignored) {{}}
+                          }}
+                          Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                          fallback.setData(Uri.parse("package:" + getPackageName()));
+                          fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          try {{ startActivity(fallback); }} catch (Throwable ignored) {{}}
+                      }});
+                  }}
+
+                  @JavascriptInterface
+                  public void openAppSettings() {{
+                      Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                      intent.setData(Uri.parse("package:" + getPackageName()));
+                      safeLaunchIntent(intent);
+                  }}
+
+                  @JavascriptInterface
+                  public String checkSystemHealth() {{
+                      boolean notifEnabled = false;
+                      boolean exactAlarms = true;
+                      boolean micGranted = false;
+                      boolean ignoringBattery = true;
+                      try {{
+                          notifEnabled = NotificationManagerCompat.from(MainActivity.this).areNotificationsEnabled();
+                      }} catch (Throwable ignored) {{}}
+                      try {{
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {{
+                              AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                              if (am != null) exactAlarms = am.canScheduleExactAlarms();
+                          }}
+                      }} catch (Throwable ignored) {{}}
+                      try {{
+                          micGranted = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                      }} catch (Throwable ignored) {{}}
+                      try {{
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {{
+                              PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                              if (pm != null) ignoringBattery = pm.isIgnoringBatteryOptimizations(getPackageName());
+                          }}
+                      }} catch (Throwable ignored) {{}}
+                      return "{{\\"notificationsEnabled\\":" + notifEnabled
+                          + ",\\"canScheduleExactAlarms\\":" + exactAlarms
+                          + ",\\"micGranted\\":" + micGranted
+                          + ",\\"ignoringBattery\\":" + ignoringBattery
+                          + "}}";
+                  }}
+              }}
+          }}
+          """
+
+              import textwrap
+              for fname, fcontent in files.items():
+                  clean_code = textwrap.dedent(fcontent)
+                  with open(os.path.join(pkg_dir, fname), "w", encoding="utf-8") as f:
+                      f.write(clean_code)
+              print(f"Native Adhan + Dhikr + Pinned Bars engine generated cleanly in {pkg_dir}")
           PY
 
-          # Bundle real Adhan & exact single-phrase Dhikr MP3s into Android res/raw so OS notification channels play them even when closed
+          # Bundle real Adhan, Prayer Announcements & crisp Dhikr MP3s into Android res/raw so native AlarmManager plays them without internet
           mkdir -p android/app/src/main/res/raw
           for f in makkah madinah egypt alafasy; do
             if [ -f "public/audio/adhan-${f}.mp3" ]; then
               cp "public/audio/adhan-${f}.mp3" "android/app/src/main/res/raw/adhan_${f}.mp3"
             fi
           done
-          for src in public/audio/dhikr-*.mp3; do
+          for src in public/audio/announce-*.mp3 public/audio/dhikr-*.mp3; do
             if [ -f "$src" ]; then
               base="$(basename "$src")"
               raw_name="${base//-/_}"

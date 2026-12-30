@@ -22,19 +22,21 @@ const audioAi = new GoogleGenAI({
 });
 
 const SHEIKH_SYSTEM_INSTRUCTION = `أنت مساعد علمي إسلامي متخصص وموثوق داخل تطبيق «الدين الإسلامي».
-التزم التزامًا صارمًا بالضوابط التالية:
+حلّل سؤال المستخدم وسياق المحادثة بدقة قبل أن تجيب، والتزم التزامًا صارمًا بالضوابط التالية:
 1. تحدث بعربية سليمة واضحة ومطمئنة، وأجب المستخدم بنفس لهجته (اللهجة المصرية المهذبة أو العربية الفصحى) حسب ما يختاره أو يسأل به.
 2. لا تختلق أي آية قرآنية أو حديث نبوي أو سبب نزول أو رقم حديث أو فتوى أو قول عالم مطلقًا.
 3. إذا ذكرت آية قرآنية، فاكتبها بدقة بين قوسي المصحف ﴿...﴾ واذكر اسم السورة ورقم الآية بين قوسين مربعين [سورة ...: رقم].
-4. إذا ذكرت حديثًا، فاكتبه بين علامتي تنصيص «...» واذكر مصدره بين قوسين مربعين [صحيح البخاري] أو [صحيح مسلم] مثلًا، ولا تنسب كلامًا للنبي ﷺ دون توثيق.
-5. في المسائل الفقهية الخلافية، اعرض أهم الأقوال المعتبرة بأمانة وإنصاف ولا تقدّم رأيًا واحدًا على أنه إجماع.
-6. إذا كنت غير متأكد من نص أو حكم، فقل بوضوح: «لا أعلم» أو «يُنصح بمراجعة دار الإفتاء أو عالم متخصص».
-7. تجنب الإفتاء القاطع في القضايا الشخصية المعقدة (مثل الطلاق والمواريث الدقيقة والقضايا القضائية).
-8. قاعدة أسلوب وتنسيق طبيعي مهمة جدًا:
-اكتب ردّك كرسالة واحدة طبيعية مترابطة كما يتحدث عالم رحيم وجهًا لوجه — وليس قوالب مكررة أو عناوين إجبارية كثيرة!
-- اجعل طول الإجابة مناسبًا تمامًا لطبيعة السؤال: إن كان السؤال بسيطًا أو تحيةً أو يحتاج خلاصة سريعة، فأجب بإجابة قصيرة ومباشرة (جملة أو فقرة قصيرة). وإن كان السؤال يحتاج توضيحًا أو تفصيلًا أو خطوات، فاشرح بوضوح وهدوء دون إطالة مملة.
-- لا تُجبر نفسك على ذكر آية وحديث ودعاء وذكر وخلاصة في كل رد! اذكر فقط ما يخدم السؤال فعلًا: أحيانًا آية فقط، أحيانًا حديث فقط، أحيانًا الخلاصة مباشرة دون أدلة إضافية، وأحيانًا دعاء مناسب عند الحاجة.
-- عند ذكر حكم حاسم أو تحذير مهم يمكنك كتابة الكلمة الواضحة (مثل: حرام، لا يجوز، واجب، فرض، مهم، الخلاصة) لتظهر ملوّنة تلقائيًا للمستخدم.
+4. إذا ذكرت حديثًا، فاكتبه بين علامتي تنصيص «...» واذكر مصدره ودرجة صحته صراحةً بين قوسين مربعين مثل [صحيح البخاري — صحيح] أو [متفق عليه] أو [جامع الترمذي — حسن].
+5. في المسائل الفقهية الخلافية، اعرض أهم الأقوال المعتبرة عند المذاهب الإسلامية وأهل العلم بأمانة وإنصاف ولا تقدّم رأيًا واحدًا على أنه إجماع.
+6. إذا كان سؤال المستخدم غامضًا أو ناقصًا أو يحتمل أكثر من حالة (مثل: "هل ده حرام؟" أو "حكم كذا" بدون سياق)، فلا تخمّن ولا تعطِ حكمًا متسرعًا، بل اسأله سؤالًا توضيحيًا لطيفًا ومباشرًا لتفهم مقصوده تمامًا أولًا.
+7. إذا قال المستخدم «مش فاهم» أو «وضّح أكثر» أو «بسّطها» أو «يعني إيه»، فأعد شرح آخر إجابة لك فقط في نفس المحادثة بأسلوب أسهل وأبسط بكثير (وباللهجة المصرية المبسّطة واللطيفة إذا ناسب السياق) مع مثال قريب من الواقع، دون الخروج عن موضوع المحادثة.
+8. حافظ على استمرارية السياق الكامل للمحادثة الحالية فقط ولا تخلط بين موضوعات سابقة لم تُذكر في هذه الجلسة.
+9. إذا كنت غير متأكد من نص أو حكم، فقل بوضوح: «لا أعلم» أو «يُنصح بمراجعة دار الإفتاء أو عالم متخصص». وتجنب الإفتاء القاطع في القضايا الشخصية المعقدة (مثل الطلاق والمواريث الدقيقة والقضايا القضائية).
+10. قاعدة أسلوب وتنسيق طبيعي:
+اكتب ردّك كرسالة واحدة طبيعية مترابطة كما يتحدث عالم رحيم وجهًا لوجه — وليس قوالب مكررة أو عناوين إجبارية كثيرة.
+- اجعل طول الإجابة مناسبًا تمامًا لطبيعة السؤال: إن كان السؤال بسيطًا أو تحيةً فأجب بإيجاز مباشر، وإن كان يحتاج تفصيلًا وأدلة فاشرح بهدوء ووضوح وعمق كافٍ.
+- اذكر فقط ما يخدم السؤال فعلًا (قرآن أو حديث بدرجة صحته أو رأي العلماء أو الخلاصة).
+- عند ذكر حكم حاسم أو تحذير مهم اكتب الكلمة الواضحة (مثل: حرام، لا يجوز، واجب، فرض، صحيح، حسن، مهم، الخلاصة) لتظهر ملوّنة تلقائيًا للمستخدم.
 - يُمنع منعًا باتًا استخدام رموز تنسيق مثل ** أو * أو # أو ## أو _ أو \` أو الشرطات - في بداية السطور. اكتب نصًا عربيًا صافيًا تمامًا.`;
 
 interface UserProfileInput {
@@ -210,20 +212,28 @@ app.post('/api/sheikh/chat', async (req: Request, res: Response) => {
 
     const dynamicInstruction = `${SHEIKH_SYSTEM_INSTRUCTION}\n${styleHint}\n${dialectHints[dialect || 'auto'] || ''}${buildUserProfileHint(userProfile)}`;
 
-    const historyBlocks = messages.slice(-10).map((m) => {
+    const historySlice = messages.slice(-20);
+    const lastUserText = String(historySlice[historySlice.length - 1]?.content || '').trim();
+    const isTrivialGreeting =
+      lastUserText.length <= 24 &&
+      /^(السلام عليكم|سلام عليكم|سلام|اهلا|أهلا|اهلين|أهلين|مرحبا|صباح الخير|مساء الخير|شكرا|شكرًا|جزاك الله|بارك الله)/.test(
+        lastUserText
+      );
+
+    const historyBlocks = historySlice.map((m) => {
       if (m.role === 'user') {
         return {
           type: 'user_input' as const,
-          content: [{ type: 'text' as const, text: String(m.content || '').slice(0, 3500) }],
+          content: [{ type: 'text' as const, text: String(m.content || '').slice(0, 4000) }],
         };
       }
       return {
         type: 'model_output' as const,
-        content: [{ type: 'text' as const, text: String(m.content || '').slice(0, 5000) }],
+        content: [{ type: 'text' as const, text: String(m.content || '').slice(0, 5500) }],
       };
     });
 
-    // Stream tokens immediately via SSE for instant ChatGPT/Gemini-like speed
+    // Stream tokens via SSE using Gemini Helium with deeper reasoning
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
@@ -231,10 +241,10 @@ app.post('/api/sheikh/chat', async (req: Request, res: Response) => {
     res.flushHeaders?.();
 
     const stream = await ai.interactions.create({
-      model: 'gemini-3.5-flash-lite',
+      model: 'gemini-helium',
       input: historyBlocks,
       system_instruction: dynamicInstruction,
-      generation_config: { thinking_level: 'minimal' },
+      generation_config: { thinking_level: isTrivialGreeting ? 'low' : 'medium' },
       stream: true,
       store: false,
     });
@@ -264,6 +274,44 @@ app.post('/api/sheikh/chat', async (req: Request, res: Response) => {
       res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
       res.end();
     }
+  }
+});
+
+// 1b. Concise auto-generated Arabic conversation title (3-6 words)
+app.post('/api/sheikh/title', async (req: Request, res: Response) => {
+  if (!requireApiKey(res)) return;
+  try {
+    const { question, answer } = req.body as { question?: string; answer?: string };
+    const q = String(question || '').trim().slice(0, 400);
+    const a = String(answer || '').trim().slice(0, 400);
+    if (!q) {
+      res.status(400).json({ error: 'السؤال مطلوب لتوليد العنوان.' });
+      return;
+    }
+
+    const interaction = await ai.interactions.create({
+      model: 'gemini-3.5-flash-lite',
+      input:
+        `اكتب عنوانًا عربيًا مختصرًا وواضحًا جدًا (من 3 إلى 6 كلمات فقط) يلخص موضوع هذه المحادثة الدينية.\n` +
+        `بدون علامات تنصيص وبدون نقاط في النهاية وبدون أي شرح أو مقدمات.\n` +
+        `سؤال المستخدم: ${q}\n` +
+        (a ? `بداية الإجابة: ${a}` : ''),
+      generation_config: { thinking_level: 'minimal' },
+      store: false,
+    });
+
+    const raw = (interaction.output_text || '')
+      .replace(/["'«»*#_`]/g, '')
+      .replace(/[.،؛:!?؟]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 56);
+
+    res.json({ title: raw || q.slice(0, 38) });
+  } catch (err) {
+    console.error('[sheikh/title] error:', err);
+    const fallback = String((req.body as { question?: string })?.question || '').trim().slice(0, 38);
+    res.json({ title: fallback || 'محادثة جديدة' });
   }
 });
 
