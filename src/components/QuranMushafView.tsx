@@ -895,7 +895,7 @@ export function QuranMushafView({
                           <div className="min-w-0">
                             <p className="text-sm font-semibold truncate">{r.name}</p>
                             <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
-                              {r.regionLabel} · {r.style} · {r.riwayah}
+                              {r.regionLabel} · {r.style}
                             </p>
                           </div>
                           {active && <Check className="w-4 h-4 text-[#0B2442] dark:text-[#E6C677] shrink-0" />}

@@ -551,7 +551,7 @@ export function SettingsView({
             onChange={(e) => onUpdateSettings({ defaultReciterId: e.target.value })}
             className="w-full rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-3 py-2.5 text-sm"
           >
-            {RECITERS.filter((r) => r.style === 'مرتل' && r.riwayah === 'حفص عن عاصم').map((r) => (
+            {RECITERS.filter((r) => r.style === 'مرتل').map((r) => (
               <option key={r.id} value={r.id}>{r.name}</option>
             ))}
           </select>
@@ -777,6 +777,16 @@ export function SettingsView({
                   toggle: () =>
                     onUpdateSettings({
                       tajweedReminderEnabled: !settings.tajweedReminderEnabled,
+                    }),
+                },
+                {
+                  key: 'vibrationEnabled',
+                  label: 'اهتزاز الهاتف عند التذكير والمواعيد',
+                  desc: 'تفعيل أو إيقاف اهتزاز الهاتف مع تنبيهات الأذان وتكرار الذكر.',
+                  val: settings.vibrationEnabled !== false,
+                  toggle: () =>
+                    onUpdateSettings({
+                      vibrationEnabled: settings.vibrationEnabled === false,
                     }),
                 },
                 {

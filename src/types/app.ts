@@ -88,6 +88,7 @@ export interface UserSettings {
   dhikrStartTime?: string; // "HH:MM"
   dhikrEndTime?: string; // "HH:MM"
   dhikrSoundEnabled?: boolean;
+  vibrationEnabled?: boolean;
   offlineDataQuotaMb?: number;
   mushafBookmarkPage?: number;
 }

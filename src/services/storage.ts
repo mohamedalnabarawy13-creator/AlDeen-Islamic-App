@@ -71,6 +71,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   dhikrStartTime: '07:00',
   dhikrEndTime: '23:00',
   dhikrSoundEnabled: true,
+  vibrationEnabled: true,
 };
 
 function readJson<T>(key: string, fallback: T): T {

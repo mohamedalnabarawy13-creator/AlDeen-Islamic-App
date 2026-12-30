@@ -22,6 +22,7 @@ import {
   speakInstant,
   SpeechStatus,
   stopSpeech,
+  unlockAudioPlayback,
 } from '../services/fastSpeech';
 import { answerQuestionLocally } from '../services/offlineIslamicQa';
 import { storage } from '../services/storage';
@@ -233,6 +234,7 @@ export function SheikhChatView({
   };
 
   const readReplyAloud = (msgId: string, rawText: string, preloadedUrl?: string | null) => {
+    unlockAudioPlayback();
     stopReading();
     const cleaned = stripMarkdownSymbols(rawText);
     if (!cleaned) return;
@@ -363,6 +365,8 @@ export function SheikhChatView({
     const content = (textOverride ?? input).trim();
     if (!content || loading) return;
 
+    // Unlock WebView audio synchronously inside user's send tap before any await
+    unlockAudioPlayback();
     stopReading();
     setError('');
 
@@ -429,7 +433,7 @@ export function SheikhChatView({
         setLoadingLabel('جارٍ تجهيز الصوت الطبيعي...');
         preloadedUrl = await preloadSpeechUrl(stripMarkdownSymbols(finalText), {
           voice: 'Charon',
-          timeoutMs: 12000,
+          timeoutMs: 6500,
         });
       }
 

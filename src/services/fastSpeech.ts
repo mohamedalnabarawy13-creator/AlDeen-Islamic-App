@@ -45,6 +45,43 @@ let activeSessionId = 0;
 // Separate reusable player for ultra-fast Tasbeeh tap replay (<15ms from memory cache)
 const dhikrAudioMap = new Map<string, HTMLAudioElement>();
 
+// One-time user-gesture unlock for Android WebView & iOS Safari autoplay restrictions
+let sharedAudioCtx: AudioContext | null = null;
+let audioUnlocked = false;
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+export function unlockAudioPlayback(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (AudioCtx) {
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new AudioCtx();
+      }
+      if (sharedAudioCtx.state === 'suspended') {
+        void sharedAudioCtx.resume().catch(() => {});
+      }
+    }
+    if (!audioUnlocked) {
+      audioUnlocked = true;
+      const el = new Audio(SILENT_WAV_DATA_URI);
+      el.volume = 0.01;
+      void el.play().catch(() => {
+        audioUnlocked = false;
+      });
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.resume?.();
+    }
+  } catch {
+    // ignore browser audio unlock errors
+  }
+}
+
 // Ensure mobile browsers populate speechSynthesis voices eagerly
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   try {
@@ -386,12 +423,12 @@ export async function fetchTtsBlobUrl(
       throw new Error('tts_cooldown_active');
     }
 
-    // 2. Fetch flagship natural human WAV (gemini-3.8-flash-tts) with one transient retry
+    // 2. Fetch flagship natural human WAV (gemini-3.8-flash-tts) with fast fail on 404/unreachable
     let res: Response | null = null;
     let lastFetchErr: unknown = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       const ctrl = new AbortController();
-      const timer = window.setTimeout(() => ctrl.abort(), 14000);
+      const timer = window.setTimeout(() => ctrl.abort(), attempt === 0 ? 7500 : 6000);
       try {
         res = await fetch(apiUrl('/api/audio/tts'), {
           method: 'POST',
@@ -402,14 +439,14 @@ export async function fetchTtsBlobUrl(
         lastFetchErr = null;
         if (res.ok || res.status === 429 || res.status === 404) break;
         if (attempt === 0 && res.status >= 500) {
-          await new Promise((r) => window.setTimeout(r, 450));
+          await new Promise((r) => window.setTimeout(r, 350));
           continue;
         }
         break;
       } catch (fetchErr) {
         lastFetchErr = fetchErr;
         if (attempt === 0) {
-          await new Promise((r) => window.setTimeout(r, 400));
+          await new Promise((r) => window.setTimeout(r, 250));
           continue;
         }
       } finally {
@@ -417,7 +454,7 @@ export async function fetchTtsBlobUrl(
       }
     }
     if (!res) {
-      ttsCooldownUntil = Math.max(ttsCooldownUntil, Date.now() + 8_000);
+      ttsCooldownUntil = Math.max(ttsCooldownUntil, Date.now() + 25_000);
       throw lastFetchErr || new Error('tts_network_error');
     }
     if (!res.ok) {
@@ -433,7 +470,9 @@ export async function fetchTtsBlobUrl(
         const waitSec =
           res.status === 429
             ? Math.max(30, Math.min(3600, bodySec || headerSec || 120))
-            : 12;
+            : res.status === 404
+            ? 60
+            : 15;
         ttsCooldownUntil = Date.now() + waitSec * 1000;
       }
       throw new Error(`tts_http_${res.status}`);
@@ -481,7 +520,7 @@ export async function preloadSpeechUrl(
   const cleaned = cleanForSpeech(rawText);
   if (!cleaned) return null;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
-  const timeoutMs = opts.timeoutMs ?? 12000;
+  const timeoutMs = opts.timeoutMs ?? 6500;
   try {
     return await Promise.race([
       fetchTtsBlobUrl(cleaned, { voice: opts.voice, style: opts.style }),

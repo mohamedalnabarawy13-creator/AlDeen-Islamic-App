@@ -81,7 +81,6 @@ export function QuranListenFlow({
   const [reciterQuery, setReciterQuery] = useState('');
   const [reciterRegion, setReciterRegion] = useState<'all' | 'egypt' | 'saudi' | 'arab'>('all');
   const [reciterEra, setReciterEra] = useState<'all' | 'classic' | 'contemporary'>('all');
-  const [riwayahFilter, setRiwayahFilter] = useState<string>('all');
 
   // Audio player state
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -117,14 +116,13 @@ export function QuranListenFlow({
       if (recMode === 'tajweed' && !r.style.includes('مجود')) return false;
       if (reciterRegion !== 'all' && r.region !== reciterRegion) return false;
       if (reciterEra !== 'all' && r.era !== reciterEra) return false;
-      if (riwayahFilter !== 'all' && r.riwayah !== riwayahFilter) return false;
       if (q) {
-        const hay = `${r.name} ${r.regionLabel} ${r.riwayah} ${r.style} ${r.styleCharacter || ''} ${(r.famousRecordings || []).join(' ')}`;
+        const hay = `${r.name} ${r.regionLabel} ${r.style} ${r.styleCharacter || ''} ${(r.famousRecordings || []).join(' ')}`;
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [recMode, reciterRegion, reciterEra, riwayahFilter, reciterQuery]);
+  }, [recMode, reciterRegion, reciterEra, reciterQuery]);
 
   const availableSurahList = useMemo(() => {
     const q = surahQuery.trim();
@@ -133,11 +131,6 @@ export function QuranListenFlow({
       : SURAHS;
     return base.filter((s) => !q || s.name.includes(q) || String(s.number).includes(q));
   }, [reciter, surahQuery]);
-
-  const riwayatOptions = useMemo(
-    () => ['all', ...Array.from(new Set(RECITERS.map((r) => r.riwayah)))],
-    []
-  );
 
   const isSpecialLocalFatihah =
     surah.number === 1 && reciter.id === 'minshawi-mojawad';
@@ -330,9 +323,9 @@ export function QuranListenFlow({
             {step === 'player' && `سورة ${surah.name}`}
           </h1>
           <p className="text-xs text-[#5B6F67] dark:text-[#9CB0A7]">
-            {step === 'reciter' && `${RECITERS.length} قارئًا ومصحفًا موثقًا بروابط صوتية حقيقية · بدون اختيار مقامات يدوي`}
-            {step === 'surah' && `${reciter.riwayah} · ${reciter.style} · ${reciter.availableSurahs ? `${reciter.availableSurahs.length} سورة متاحة` : '114 سورة كاملة'}`}
-            {step === 'player' && `${reciter.name} · ${reciter.riwayah}`}
+            {step === 'reciter' && `${RECITERS.length} قارئًا ومصحفًا موثقًا بروابط صوتية حقيقية`}
+            {step === 'surah' && `${reciter.regionLabel} · ${reciter.style} · ${reciter.availableSurahs ? `${reciter.availableSurahs.length} سورة متاحة` : '114 سورة كاملة'}`}
+            {step === 'player' && `${reciter.name} · ${reciter.style}`}
           </p>
         </div>
 
@@ -436,24 +429,11 @@ export function QuranListenFlow({
                   </button>
                 ))}
               </div>
-
-              <select
-                value={riwayahFilter}
-                onChange={(e) => setRiwayahFilter(e.target.value)}
-                aria-label="تصفية بالرواية"
-                className="rounded-xl border border-[#0B2442]/20 dark:border-white/20 bg-white dark:bg-[#071A31] px-3 py-1.5 text-xs"
-              >
-                {riwayatOptions.map((rw) => (
-                  <option key={rw} value={rw}>
-                    {rw === 'all' ? 'جميع الروايات' : rw}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
 
           <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
-            تمت إزالة اختيار المقامات اليدوي؛ نعرض لك الآن البطاقة الموثقة لأسلوب كل قارئ وطابعه الصوتي والرواية وأشهر تسجيلاته دون نسب مقام غير موثق.
+            اختر قارئك المفضل بسهولة؛ نعرض لك الطابع الصوتي وأسلوب التلاوة وأشهر التسجيلات لكل شيخ بوضوح.
           </p>
 
           {/* Expanded Verified Reciters Grid */}
@@ -489,7 +469,7 @@ export function QuranListenFlow({
                       <div className="flex-1 min-w-0 space-y-0.5">
                         <p className="text-sm sm:text-base font-bold leading-snug">{r.name}</p>
                         <p className="text-[11px] font-semibold text-[#8A6721] dark:text-[#E6C677]">
-                          {r.regionLabel} · {r.style} · {r.riwayah}
+                          {r.regionLabel} · {r.style}
                         </p>
                       </div>
                       <span className="w-9 h-9 rounded-full bg-[#0B2442]/10 dark:bg-[#E6C677]/15 text-[#0B2442] dark:text-[#F3D992] flex items-center justify-center shrink-0">
@@ -545,7 +525,7 @@ export function QuranListenFlow({
                   </p>
                   <h2 className="text-lg sm:text-xl font-display font-bold truncate">{reciter.name}</h2>
                   <p className="text-xs text-white/80">
-                    {reciter.regionLabel} · {reciter.style} · رواية: <strong>{reciter.riwayah}</strong>
+                    {reciter.regionLabel} · {reciter.style}
                   </p>
                 </div>
               </div>
@@ -580,7 +560,7 @@ export function QuranListenFlow({
             </div>
 
             <p className="text-[11px] text-white/70 leading-5">
-              تنبيه أمانة علمية: الرواية القرآنية ({reciter.riwayah}) وأحكام التجويد تختلف عن الأسلوب الصوتي والتلاوة النغمية، ولا نعرض مقامًا غير موثق للتسجيل نفسه. المصدر الصوتي: {reciter.sourceLabel || 'MP3Quran'}.
+              تلاوات أصلية موثقة بجودة عالية · المصدر الصوتي: {reciter.sourceLabel || 'MP3Quran'}.
             </p>
           </div>
 
@@ -651,7 +631,7 @@ export function QuranListenFlow({
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#071A31]/95 via-[#071A31]/55 to-transparent flex flex-col justify-end p-5 text-white">
                 <p className="text-xs text-[#E6C677]">
-                  سورة {surah.number} · {surah.ayahCount} آية · {reciter.style} · {reciter.riwayah} ·{' '}
+                  سورة {surah.number} · {surah.ayahCount} آية · {reciter.style} ·{' '}
                   {isOfflineSource ? 'محفوظة دون إنترنت' : 'بث مباشر موثق'}
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-display font-bold mt-1">
@@ -841,7 +821,7 @@ export function QuranListenFlow({
                   <span>{reciter.styleCharacter || reciter.verifiedMaqamNotes}</span>
                 </p>
                 <p className="text-[11px] text-[#5B6F67] dark:text-[#9CB0A7]">
-                  المصدر الصوتي الموثق: {reciter.sourceLabel || 'MP3Quran'} · {reciter.audioQuality || 'MP3 نقي'} · الرواية: {reciter.riwayah}.
+                  المصدر الصوتي الموثق: {reciter.sourceLabel || 'MP3Quran'} · {reciter.audioQuality || 'MP3 نقي'}.
                 </p>
               </div>
             </div>

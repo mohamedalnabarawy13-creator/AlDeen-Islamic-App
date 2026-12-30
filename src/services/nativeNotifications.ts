@@ -368,6 +368,7 @@ export function syncNativeAdhanConfig(
     prayerModes: Record<Exclude<PrayerKey, 'Sunrise'>, AdhanMode>;
     adhanVoiceId: AdhanVoiceId;
     announcementEnabled: boolean;
+    vibrationEnabled?: boolean;
   }
 ): boolean {
   const b = getAndroidBridge();
@@ -380,6 +381,7 @@ export function syncNativeAdhanConfig(
       voiceResName: voice.rawResName,
       voiceName: voice.name,
       announcementEnabled: Boolean(opts.announcementEnabled),
+      vibrationEnabled: opts.vibrationEnabled !== false,
       prayers: OBLIGATORY_PRAYERS.map((k) => ({
         key: k,
         name: PRAYER_LABELS[k],
@@ -407,6 +409,7 @@ export function syncNativeDhikrConfig(opts: {
   startTime: string;
   endTime: string;
   soundEnabled: boolean;
+  vibrationEnabled?: boolean;
   preferredVoiceId?: string;
 }): boolean {
   const b = getAndroidBridge();
@@ -429,6 +432,7 @@ export function syncNativeDhikrConfig(opts: {
       startTime: (opts.startTime || '07:00').slice(0, 5),
       endTime: (opts.endTime || '23:00').slice(0, 5),
       soundEnabled: Boolean(opts.soundEnabled),
+      vibrationEnabled: opts.vibrationEnabled !== false,
       items: voiceItems,
     };
     b.syncDhikrSchedule(JSON.stringify(payload));

@@ -20,6 +20,7 @@ export function AdhanOverlay({
   cityName,
   adhanVoiceId,
   adhanBackgroundId,
+  vibrationEnabled = true,
   onDismiss,
 }: {
   open: boolean;
@@ -28,6 +29,7 @@ export function AdhanOverlay({
   cityName: string;
   adhanVoiceId?: AdhanVoiceId;
   adhanBackgroundId?: AdhanBackgroundId;
+  vibrationEnabled?: boolean;
   isPreview?: boolean;
   onDismiss: (reason: 'finished' | 'prayed') => void;
 }) {
@@ -74,13 +76,20 @@ export function AdhanOverlay({
       }
     };
 
+    if (vibrationEnabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate([220, 120, 220]);
+      } catch {
+        // ignore vibration errors
+      }
+    }
     void startRealAdhan();
     return () => {
       cancelled = true;
       audioRef.current?.pause();
       if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
     };
-  }, [open, voice.url]);
+  }, [open, voice.url, vibrationEnabled]);
 
   if (!open) return null;
 
@@ -186,6 +195,7 @@ export function DhikrReminderBanner({
   repeats,
   dhikrVoiceId,
   soundEnabled = true,
+  vibrationEnabled = true,
   onClose,
 }: {
   open: boolean;
@@ -193,6 +203,7 @@ export function DhikrReminderBanner({
   repeats: number;
   dhikrVoiceId?: string;
   soundEnabled?: boolean;
+  vibrationEnabled?: boolean;
   onClose: () => void;
 }) {
   const [cycle, setCycle] = useState(0);
@@ -275,6 +286,14 @@ export function DhikrReminderBanner({
       }
     };
 
+    if (vibrationEnabled && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate([80, 50, 80]);
+      } catch {
+        // ignore vibration errors
+      }
+    }
+
     el?.addEventListener('ended', handleEnded);
     if (soundEnabled) {
       void playNext();
@@ -293,7 +312,7 @@ export function DhikrReminderBanner({
       el?.removeEventListener('ended', handleEnded);
       el?.pause();
     };
-  }, [open, phrase, repeats, voice.url, voice.durationSec, soundEnabled]);
+  }, [open, phrase, repeats, voice.url, voice.durationSec, soundEnabled, vibrationEnabled]);
 
   if (!open) return null;
 

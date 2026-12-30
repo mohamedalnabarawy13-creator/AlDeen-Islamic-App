@@ -11,7 +11,7 @@ import {
 import { ADHAN_BACKGROUNDS, ADHAN_VOICES } from '../data/adhanConfig';
 import { APP_ASSETS } from '../data/assets';
 import { REAL_DHIKR_VOICES } from '../data/dhikrVoices';
-import { prefetchSpeech, SALAWAT_STYLE } from '../services/fastSpeech';
+import { prefetchSpeech, SALAWAT_STYLE, unlockAudioPlayback } from '../services/fastSpeech';
 import { fetchMushafPage } from '../services/quranService';
 
 const CORE_DATA_READY_KEY = 'aldeen_core_data_ready_v2';
@@ -48,6 +48,7 @@ export function DataDownloadGate({ onComplete }: { onComplete: () => void }) {
   const [finished, setFinished] = useState(false);
 
   const startDownload = async () => {
+    unlockAudioPlayback();
     setErrorMsg('');
     if (!navigator.onLine) {
       setErrorMsg('لا يوجد اتصال بالإنترنت حاليًا. يرجى الاتصال بالإنترنت ثم إعادة الضغط على «تنزيل البيانات».');
@@ -102,8 +103,8 @@ export function DataDownloadGate({ onComplete }: { onComplete: () => void }) {
           bump(`تم حفظ ${voice.name} للعمل فورًا دون إنترنت`);
         }
 
-        // 2b. Pre-cache all 8 exact single-phrase reverent Dhikr MP3s
-        setStatusLabel('جارٍ حفظ أصوات الذِّكر والصلاة على النبي (8 مقاطع)...');
+        // 2b. Pre-cache all mosque-style & reverent Dhikr MP3s
+        setStatusLabel(`جارٍ حفظ أصوات الذِّكر والصلاة على النبي (${REAL_DHIKR_VOICES.length} مقطعًا)...`);
         await Promise.allSettled(
           REAL_DHIKR_VOICES.map(async (dv) => {
             try {
@@ -221,7 +222,7 @@ export function DataDownloadGate({ onComplete }: { onComplete: () => void }) {
         <div className="rounded-2xl bg-[#040F1E]/60 border border-[#E6C677]/30 p-4 text-right space-y-2.5 text-xs sm:text-sm text-white/90">
           <div className="flex items-center gap-2.5">
             <Volume2 className="w-4 h-4 text-[#F3D992] shrink-0" />
-            <span>٤ أصوات أذان حقيقية + ٨ مقاطع ذكر خاشعة دقيقة</span>
+            <span>٤ أصوات أذان حقيقية + {REAL_DHIKR_VOICES.length} مقطع ذكر وصلاة على النبي</span>
           </div>
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-4 h-4 text-[#F3D992] shrink-0" />

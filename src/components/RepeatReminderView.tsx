@@ -86,6 +86,9 @@ export function RepeatReminderView({
   const [draftSoundEnabled, setDraftSoundEnabled] = useState<boolean>(
     settings.dhikrSoundEnabled !== false
   );
+  const [draftVibrationEnabled, setDraftVibrationEnabled] = useState<boolean>(
+    settings.vibrationEnabled !== false
+  );
   const [previewingId, setPreviewingId] = useState<string | null>(null);
   const previewAudioRef = React.useRef<HTMLAudioElement | null>(null);
 
@@ -185,6 +188,7 @@ export function RepeatReminderView({
         dhikrStartTime: draftStartTime,
         dhikrEndTime: draftEndTime,
         dhikrSoundEnabled: draftSoundEnabled,
+        vibrationEnabled: draftVibrationEnabled,
       });
 
       const nativeAlarmSynced = syncNativeDhikrConfig({
@@ -195,6 +199,7 @@ export function RepeatReminderView({
         startTime: draftStartTime,
         endTime: draftEndTime,
         soundEnabled: draftSoundEnabled,
+        vibrationEnabled: draftVibrationEnabled,
         preferredVoiceId: draftVoiceId,
       });
 
@@ -244,6 +249,7 @@ export function RepeatReminderView({
       startTime: draftStartTime,
       endTime: draftEndTime,
       soundEnabled: draftSoundEnabled,
+      vibrationEnabled: draftVibrationEnabled,
     });
     if (isNative) {
       await scheduleNativeDhikrNotifications(false, draftMinutes, []).catch(() => {});
@@ -438,6 +444,42 @@ export function RepeatReminderView({
                   <Bell className="w-4 h-4" />
                   <span>إشعار صامت فقط</span>
                 </button>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <p className="text-xs font-semibold text-[#3C4F67] dark:text-[#BFD0E4]">
+                  اهتزاز الهاتف عند التذكير بموعد الأذان أو الذكر:
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftVibrationEnabled(true);
+                      onUpdateSettings({ vibrationEnabled: true });
+                    }}
+                    className={`min-h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      draftVibrationEnabled
+                        ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677]'
+                        : 'border-[#0B2442]/15 dark:border-white/15 bg-[#F4F6FA] dark:bg-[#040F1E]'
+                    }`}
+                  >
+                    <span>يهتز الهاتف</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftVibrationEnabled(false);
+                      onUpdateSettings({ vibrationEnabled: false });
+                    }}
+                    className={`min-h-[42px] px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      !draftVibrationEnabled
+                        ? 'bg-[#0B2442] text-[#F3D992] border-[#E6C677]'
+                        : 'border-[#0B2442]/15 dark:border-white/15 bg-[#F4F6FA] dark:bg-[#040F1E]'
+                    }`}
+                  >
+                    <span>بدون اهتزاز</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

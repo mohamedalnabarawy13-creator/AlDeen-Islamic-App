@@ -262,6 +262,7 @@ export default function App() {
       prayerModes: settings.prayerModes,
       adhanVoiceId: settings.adhanVoice,
       announcementEnabled: settings.adhanAnnouncementEnabled !== false,
+      vibrationEnabled: settings.vibrationEnabled !== false,
     });
     if (nativeAdhanOk) {
       // Disable legacy Capacitor prayer notifications so they never double-fire
@@ -294,6 +295,7 @@ export default function App() {
     settings.prayerModes,
     settings.adhanVoice,
     settings.adhanAnnouncementEnabled,
+    settings.vibrationEnabled,
     settings.pinnedPrayerBarEnabled,
     settings.pinnedDhikrBarEnabled,
     settings.dhikrReminderCustomPhrase,
@@ -330,6 +332,7 @@ export default function App() {
       startTime: settings.dhikrStartTime || '07:00',
       endTime: settings.dhikrEndTime || '23:00',
       soundEnabled: settings.dhikrSoundEnabled !== false,
+      vibrationEnabled: settings.vibrationEnabled !== false,
       preferredVoiceId: settings.dhikrVoiceId,
     });
     if (nativeDhikrOk) {
@@ -354,6 +357,7 @@ export default function App() {
     settings.dhikrStartTime,
     settings.dhikrEndTime,
     settings.dhikrSoundEnabled,
+    settings.vibrationEnabled,
   ]);
 
   // Periodic Salawat & Dhikr Voice Reminder scheduler
@@ -1066,6 +1070,7 @@ export default function App() {
         cityName={adhanAlert?.cityName || 'القاهرة'}
         adhanVoiceId={settings.adhanVoice}
         adhanBackgroundId={settings.adhanBackgroundId}
+        vibrationEnabled={settings.vibrationEnabled !== false}
         isPreview={adhanAlert?.isPreview}
         onDismiss={() => setAdhanAlert(null)}
       />
@@ -1077,6 +1082,7 @@ export default function App() {
         repeats={dhikrAlert?.repeats || 1}
         dhikrVoiceId={settings.dhikrVoiceId}
         soundEnabled={settings.dhikrSoundEnabled !== false}
+        vibrationEnabled={settings.vibrationEnabled !== false}
         onClose={() => setDhikrAlert(null)}
       />
 

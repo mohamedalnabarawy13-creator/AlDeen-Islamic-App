@@ -538,6 +538,7 @@ jobs:
                       String city = obj.optString("cityName", "القاهرة");
                       String voiceRes = obj.optString("voiceResName", "adhan_makkah");
                       boolean announce = obj.optBoolean("announcementEnabled", true);
+                      boolean vibrate = obj.optBoolean("vibrationEnabled", true);
                       JSONArray prayers = obj.optJSONArray("prayers");
                       if (prayers == null) return;
 
@@ -549,16 +550,16 @@ jobs:
                           String key = p.optString("key", "Prayer" + i);
                           String name = p.optString("name", "الصلاة");
                           String announceRes = p.optString("announceResName", "");
-                          scheduleOne(ctx, REQ_BASE + i, key, name, time, city, voiceRes, announce, announceRes, false);
+                          scheduleOne(ctx, REQ_BASE + i, key, name, time, city, voiceRes, announce, announceRes, vibrate, false);
                       }}
                   }} catch (Throwable ignored) {{}}
               }}
 
-              public static void rescheduleTomorrow(Context ctx, int reqCode, String key, String name, String time, String city, String voiceRes, boolean announce, String announceRes) {{
-                  scheduleOne(ctx, reqCode, key, name, time, city, voiceRes, announce, announceRes, true);
+              public static void rescheduleTomorrow(Context ctx, int reqCode, String key, String name, String time, String city, String voiceRes, boolean announce, String announceRes, boolean vibrate) {{
+                  scheduleOne(ctx, reqCode, key, name, time, city, voiceRes, announce, announceRes, vibrate, true);
               }}
 
-              private static void scheduleOne(Context ctx, int reqCode, String key, String name, String time, String city, String voiceRes, boolean announce, String announceRes, boolean forceTomorrow) {{
+              private static void scheduleOne(Context ctx, int reqCode, String key, String name, String time, String city, String voiceRes, boolean announce, String announceRes, boolean vibrate, boolean forceTomorrow) {{
                   try {{
                       String[] parts = time.split(":");
                       if (parts.length < 2) return;
@@ -585,6 +586,7 @@ jobs:
                       intent.putExtra("voiceResName", voiceRes);
                       intent.putExtra("announcementEnabled", announce);
                       intent.putExtra("announceResName", announceRes);
+                      intent.putExtra("vibrationEnabled", vibrate);
 
                       int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
                       PendingIntent pi = PendingIntent.getBroadcast(ctx, reqCode, intent, flags);
@@ -631,6 +633,7 @@ jobs:
                       String city = intent.getStringExtra("cityName");
                       String voiceRes = intent.getStringExtra("voiceResName");
                       boolean announce = intent.getBooleanExtra("announcementEnabled", true);
+                      boolean vibrate = intent.getBooleanExtra("vibrationEnabled", true);
                       String announceRes = intent.getStringExtra("announceResName");
 
                       Intent svc = new Intent(context, AdhanPlaybackService.class);
@@ -640,6 +643,7 @@ jobs:
                       svc.putExtra("cityName", city != null ? city : "القاهرة");
                       svc.putExtra("voiceResName", voiceRes != null ? voiceRes : "adhan_makkah");
                       svc.putExtra("announcementEnabled", announce);
+                      svc.putExtra("vibrationEnabled", vibrate);
                       svc.putExtra("announceResName", announceRes != null ? announceRes : "");
                       ContextCompat.startForegroundService(context, svc);
 
@@ -654,7 +658,8 @@ jobs:
                               city != null ? city : "القاهرة",
                               voiceRes != null ? voiceRes : "adhan_makkah",
                               announce,
-                              announceRes != null ? announceRes : ""
+                              announceRes != null ? announceRes : "",
+                              vibrate
                           );
                       }}
                       PrayerNotificationHelper.updateFromPrefs(context);
@@ -707,9 +712,10 @@ jobs:
                   String cityName = intent != null ? intent.getStringExtra("cityName") : "القاهرة";
                   String voiceRes = intent != null ? intent.getStringExtra("voiceResName") : "adhan_makkah";
                   boolean announce = intent == null || intent.getBooleanExtra("announcementEnabled", true);
+                  boolean vibrate = intent == null || intent.getBooleanExtra("vibrationEnabled", true);
                   String announceRes = intent != null ? intent.getStringExtra("announceResName") : "";
 
-                  Notification notif = buildNotification(prayerName, prayerTime, cityName);
+                  Notification notif = buildNotification(prayerName, prayerTime, cityName, vibrate);
                   try {{
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {{
                           startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -725,13 +731,14 @@ jobs:
                   return START_NOT_STICKY;
               }}
 
-              private Notification buildNotification(String prayerName, String prayerTime, String cityName) {{
+              private Notification buildNotification(String prayerName, String prayerTime, String cityName, boolean vibrate) {{
+                  String chId = vibrate ? "aldeen_adhan_live_vib" : "aldeen_adhan_live_novib";
                   NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                   if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
-                      NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تشغيل الأذان المباشر", NotificationManager.IMPORTANCE_HIGH);
+                      NotificationChannel ch = new NotificationChannel(chId, vibrate ? "تشغيل الأذان المباشر (باهتزاز)" : "تشغيل الأذان المباشر (بدون اهتزاز)", NotificationManager.IMPORTANCE_HIGH);
                       ch.setDescription("تشغيل صوت الأذان الكامل مع زر إيقاف فوري");
                       ch.setSound(null, null);
-                      ch.enableVibration(true);
+                      ch.enableVibration(vibrate);
                       ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                       nm.createNotificationChannel(ch);
                   }}
@@ -745,7 +752,7 @@ jobs:
                   PendingIntent stopPi = PendingIntent.getService(this, 9103, stopIntent, piFlags);
 
                   int iconRes = getApplicationInfo().icon;
-                  NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL_ID)
+                  NotificationCompat.Builder b = new NotificationCompat.Builder(this, chId)
                       .setSmallIcon(iconRes)
                       .setContentTitle("حان الآن موعد صلاة " + prayerName)
                       .setContentText((prayerTime.isEmpty() ? "" : prayerTime + " · ") + "بتوقيت " + cityName)
@@ -1020,6 +1027,7 @@ jobs:
                       if (!obj.optBoolean("enabled", false)) return;
 
                       boolean soundEnabled = obj.optBoolean("soundEnabled", true);
+                      boolean vibrationEnabled = obj.optBoolean("vibrationEnabled", true);
                       JSONArray items = obj.optJSONArray("items");
                       String phrase = "اللهم صلِّ على سيّدنا محمد";
                       String rawRes = "dhikr_salawat_fast";
@@ -1032,14 +1040,19 @@ jobs:
 
                       NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                       if (nm != null) {{
-                          String channelId = soundEnabled ? ("aldeen_dhikr_snd_" + rawRes) : "aldeen_dhikr_silent";
+                          String vibSuffix = vibrationEnabled ? "_vib" : "_novib";
+                          String channelId = soundEnabled
+                              ? ("aldeen_dhikr_snd_" + rawRes + vibSuffix)
+                              : ("aldeen_dhikr_silent" + vibSuffix);
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
                               NotificationChannel existing = nm.getNotificationChannel(channelId);
                               if (existing == null) {{
                                   NotificationChannel ch = new NotificationChannel(
                                       channelId,
-                                      soundEnabled ? ("تذكير الذكر (" + rawRes + ")") : "تذكير الذكر (صامت)",
-                                      soundEnabled ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW
+                                      soundEnabled
+                                          ? ("تذكير الذكر (" + rawRes + (vibrationEnabled ? " · اهتزاز" : "") + ")")
+                                          : ("تذكير الذكر صامت" + (vibrationEnabled ? " (باهتزاز)" : "")),
+                                      soundEnabled ? NotificationManager.IMPORTANCE_HIGH : (vibrationEnabled ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_LOW)
                                   );
                                   ch.setDescription("تذكير لطيف وسريع بالذكر والصلاة على النبي ﷺ");
                                   if (soundEnabled) {{
@@ -1052,11 +1065,10 @@ jobs:
                                               .build();
                                           ch.setSound(soundUri, attrs);
                                       }}
-                                      ch.enableVibration(true);
                                   }} else {{
                                       ch.setSound(null, null);
-                                      ch.enableVibration(false);
                                   }}
+                                  ch.enableVibration(vibrationEnabled);
                                   nm.createNotificationChannel(ch);
                               }}
                           }}
